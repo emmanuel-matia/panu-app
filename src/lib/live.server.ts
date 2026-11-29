@@ -1,6 +1,6 @@
 export type SDP = { type: 'offer' | 'answer'; sdp: string };
 import { createPublicServerClient } from './supabase-public.server';
-import { LIVE_VIEWER_TTL_MS, watchIdentity } from './live-rules';
+import { LIVE_VIEWER_TTL_MS, liveViewIdentity, watchIdentity } from './live-rules';
 export async function watchHash(token: string) {
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))).map(b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -20,6 +20,11 @@ export async function leaveWatch(token: string) {
  if(s) await closeSession(s.rtc_session_id);
 }
 export async function liveDb() { return (await import('@/integrations/supabase/client.server')).supabaseAdmin; }
+export async function recordLiveView(db: Awaited<ReturnType<typeof liveDb>>, streamId: string, userId: string | null, visitorSessionId: string) {
+ const viewerKey=await watchHash(liveViewIdentity(userId,visitorSessionId));
+ const {error}=await db.from('live_view_visits').upsert({stream_id:streamId,viewer_key:viewerKey,user_id:userId,visitor_session_id:visitorSessionId,last_viewed_at:new Date().toISOString()},{onConflict:'stream_id,viewer_key',ignoreDuplicates:false});
+ if(error) throw new Error('Vue du direct non enregistrée.');
+}
 export async function cf(path: string, body?: unknown, method = 'POST') {
  const app=process.env['CF_REALTIME_APP_ID'], secret=process.env['CF_REALTIME_APP_SECRET'];
  if(!app || !secret) throw new Error('Service de diffusion non configuré.');
@@ -47,5 +52,7 @@ export async function audienceCounts(id:string) {
  const {data:rows,error}=await db.from('live_watch_sessions').select('user_id,token_hash,visitor_session_id').eq('stream_id',id).is('left_at',null).gt('last_seen_at',new Date(Date.now()-LIVE_VIEWER_TTL_MS).toISOString());
  if(error) throw new Error('Compteur indisponible.');
  const watching=(rows??[]).filter(r=>r.user_id!==s?.host_id);
- return {viewersCount:new Set(watching.map(r=>watchIdentity(r.user_id,r.visitor_session_id??r.token_hash))).size,anonymousCount:new Set(watching.filter(r=>!r.user_id).map(r=>r.visitor_session_id??r.token_hash)).size};
+ const {count,error:viewsError}=await db.from('live_view_visits').select('viewer_key',{count:'exact',head:true}).eq('stream_id',id);
+ if(viewsError) throw new Error('Vues totales indisponibles.');
+ return {viewersCount:new Set(watching.map(r=>watchIdentity(r.user_id,r.visitor_session_id??r.token_hash))).size,anonymousCount:new Set(watching.filter(r=>!r.user_id).map(r=>r.visitor_session_id??r.token_hash)).size,totalViews:count??0};
 }

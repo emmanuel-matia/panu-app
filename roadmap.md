@@ -1,5 +1,12 @@
 # PANU — Roadmap
 
+## Finalisation PANU LIVE — 29 novembre 2026
+- [ ] Conserver Cloudflare Calls et les commandes existantes ; invitations externes et membres PANU réelles, sans déclarer une arrivée avant la lecture effective.
+- [ ] Étendre le panel à dix invités en plus de l’hôte, avec demandes, contrôles micro/caméra et grille dynamique réelle.
+- [ ] Séparer vues totales dédupliquées et spectateurs actuellement en lecture ; notifications d’arrivée discrètes et non répétées.
+- [ ] Enregistrer le flux réel de l’hôte, proposer téléchargement, copie privée autorisée, lecture, partage et publication du replay sans annoncer une sauvegarde non confirmée.
+- [ ] Tester règles, sécurité, parcours navigateur et préciser les essais multi-appareils/WhatsApp/Facebook/Android restant nécessaires ; ne modifier aucun autre module.
+
 ## CRÉER — première étape, 28 novembre 2026
 - [ ] Réorganiser les accès classiques selon les captures : vidéo, photos, texte, caméra, Story, Reel et brouillons ; Studio IA indépendant.
 - [ ] Connecter l’import audio personnel et les réglages compatibles aux moteurs existants ; aucun catalogue musical fictif.

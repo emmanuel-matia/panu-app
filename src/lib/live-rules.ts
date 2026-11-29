@@ -1,6 +1,15 @@
 export const LIVE_COMMENT_MAX = 500;
 export const LIVE_COMMENT_INTERVAL_SECONDS = 3;
 export const LIVE_VIEWER_TTL_MS = 15_000;
+export const LIVE_PANEL_MAX_GUESTS = 10;
+export function panelGridClass(count: number, layout: 'grid' | 'panel' = 'grid'): string {
+ if (layout === 'panel' || count > 4) return 'grid-cols-3';
+ return count <= 1 ? 'grid-cols-1' : 'grid-cols-2';
+}
+export function liveViewIdentity(userId: string | null, visitorSessionId: string): string {
+ if (!visitorSessionId) throw new Error('Session visiteur requise.');
+ return userId ? `user:${userId}` : `visitor:${visitorSessionId}`;
+}
 export function watchIdentity(userId: string | null, tokenHash: string): string { return userId ?? tokenHash; }
 export function isWatchingLive(state: { playing: boolean; paused: boolean; connected: boolean; visible: boolean; readyState: number }): boolean {
   return state.playing && !state.paused && state.connected && state.visible && state.readyState >= 3;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Flag, LogOut, Radio, ShieldAlert, Smartphone, Users, Volume2 } from "lucide-react";
+import { Eye, Flag, Gift, LogOut, Radio, ShieldAlert, Smartphone, Users, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,9 @@ import { ShareMenu } from "@/components/share/ShareMenu";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { joinLive, liveAnswer, publicLives, stopReportedLive, viewerPresence, type LiveSummary } from "@/lib/live.functions";
-import { isWatchingLive, liveAndroidIntent, liveShareTitle } from "@/lib/live-rules";
+import { isWatchingLive, liveAndroidIntent, liveShareTitle, panelGridClass } from "@/lib/live-rules";
+import { LiveInviteMenu } from "./LiveInviteMenu";
+import { LiveGiftPanel } from "./LiveGiftPanel";
 import { waitIce } from "@/lib/live-peer";
 import { useLivePanel } from '@/hooks/useLivePanel';
 import { MemberPrompt } from '@/components/auth/MemberPrompt';
@@ -37,6 +39,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   const [muted, setMuted] = useState(true);
   const [reportOpen, setReportOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [giftOpen, setGiftOpen] = useState(false);
 
   const liveQuery = useQuery({
     queryKey: ["live", id],
@@ -200,7 +203,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
             poster={live.coverUrl ?? undefined}
             className="h-full w-full object-cover"
           />
-          {panel.remote.size || panel.connected ? <div className={'absolute inset-x-3 top-32 grid h-[40%] gap-2 '+(panel.data?.layout==='panel'?'grid-cols-3':'grid-cols-2')}>{panel.connected&&panel.local?<PanelMedia stream={panel.local} name="Vous" muted cameraOff={panel.mine?.cameraOff}/>:null}{Array.from(panel.remote).map(([uid,m])=><PanelMedia key={uid} stream={m} name={panel.data?.members.find(x=>x.userId===uid)?.displayName??'Intervenant'} muted={muted} cameraOff={panel.data?.members.find(x=>x.userId===uid)?.cameraOff}/>)}</div>:null}
+          {panel.remote.size || panel.connected ? <div className={'absolute inset-x-3 top-32 grid h-[40%] gap-2 '+(panel.data?.layout==='panel'?panelGridClass(panel.remote.size + (panel.connected ? 1 : 0),panel.data?.layout))}>{panel.connected&&panel.local?<PanelMedia stream={panel.local} name="Vous" muted cameraOff={panel.mine?.cameraOff}/>:null}{Array.from(panel.remote).map(([uid,m])=><PanelMedia key={uid} stream={m} name={panel.data?.members.find(x=>x.userId===uid)?.displayName??'Intervenant'} muted={muted} cameraOff={panel.data?.members.find(x=>x.userId===uid)?.cameraOff}/>)}</div>:null}
           <span
             className={`absolute left-3 top-[4.75rem] rounded-md px-2 py-1 text-xs font-bold ${
               live.status === "live" ? "bg-destructive text-destructive-foreground" : "bg-background/80"
@@ -209,10 +212,10 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
             {badge}
             {live.sourceKind === "prerecorded" ? " · PRÉENREGISTRÉ" : ""}
           </span>
-          <span className="absolute right-3 top-[4.75rem] flex items-center gap-1 rounded-md bg-media-scrim px-2 py-1 text-xs font-semibold">
-            <Users className="size-3.5" />
-            {live.viewersCount}
-          </span>
+          <div className="absolute right-3 top-[4.75rem] flex flex-col items-end gap-1 text-xs font-semibold">
+            <span className="flex items-center gap-1 rounded-md bg-media-scrim px-2 py-1"><Eye className="size-3.5" />{live.totalViews.toLocaleString('fr-FR')} vues</span>
+            <span className="flex items-center gap-1 rounded-md bg-media-scrim px-2 py-1"><Users className="size-3.5" />{live.viewersCount.toLocaleString('fr-FR')} en ligne</span>
+          </div>
           {play === "playing" && muted ? (
             <Button size="sm" className="absolute right-3 top-32" onClick={() => setMuted(false)}>
               <Volume2 />
@@ -261,6 +264,8 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
         {active ? <LiveChat streamId={id} overlay /> : null}
         <div className="flex flex-wrap gap-2">
           {androidBrowser ? <Button asChild variant="outline"><a href={liveAndroidIntent(id)}><Smartphone />Ouvrir dans l’application</a></Button> : null}
+          {active && !isHost && user ? <Button variant="outline" onClick={() => setGiftOpen(true)}><Gift />Cadeau</Button> : null}
+          <LiveInviteMenu streamId={id} title={live.title} />
           <ShareMenu
             url={shareUrl}
             title={liveShareTitle({ status: live.status, hostDisplayName: live.hostDisplayName, title: live.title })}
@@ -281,6 +286,8 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
         {!active ? <p className="text-sm">Ce direct est terminé.</p> : null}
         </div>
       </section>
+
+      <Dialog open={giftOpen} onOpenChange={setGiftOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>Envoyer un cadeau dans ce LIVE</DialogTitle></DialogHeader><LiveGiftPanel streamId={id} /></DialogContent></Dialog>
 
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent className="max-w-md">

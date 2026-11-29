@@ -295,6 +295,20 @@
       "when": 1795710915740,
       "tag": "0041_gift_notification_context_for_existing_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795916423767,
+      "tag": "0042_live_invitations_views_and_replays",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795916473229,
+      "tag": "0043_live_replay_finalization_and_view_indexes",
+      "breakpoints": true
     }
   ]
 }

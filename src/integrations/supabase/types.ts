@@ -1217,6 +1217,10 @@ export type Database = {
           panel_layout: string
           panel_open: boolean
           peak_viewers: number
+          replay_duration: number | null
+          replay_mime: string | null
+          replay_path: string | null
+          replay_post_id: string | null
           source_kind: string
           started_at: string
           status: string
@@ -1236,6 +1240,10 @@ export type Database = {
           panel_layout?: string
           panel_open?: boolean
           peak_viewers?: number
+          replay_duration?: number | null
+          replay_mime?: string | null
+          replay_path?: string | null
+          replay_post_id?: string | null
           source_kind?: string
           started_at?: string
           status?: string
@@ -1255,6 +1263,10 @@ export type Database = {
           panel_layout?: string
           panel_open?: boolean
           peak_viewers?: number
+          replay_duration?: number | null
+          replay_mime?: string | null
+          replay_path?: string | null
+          replay_post_id?: string | null
           source_kind?: string
           started_at?: string
           status?: string
@@ -1267,6 +1279,62 @@ export type Database = {
             columns: ["host_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_streams_replay_post_id_fkey"
+            columns: ["replay_post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_view_visits: {
+        Row: {
+          first_viewed_at: string
+          last_viewed_at: string
+          stream_id: string
+          user_id: string | null
+          viewer_key: string
+          visitor_session_id: string | null
+        }
+        Insert: {
+          first_viewed_at?: string
+          last_viewed_at?: string
+          stream_id: string
+          user_id?: string | null
+          viewer_key: string
+          visitor_session_id?: string | null
+        }
+        Update: {
+          first_viewed_at?: string
+          last_viewed_at?: string
+          stream_id?: string
+          user_id?: string | null
+          viewer_key?: string
+          visitor_session_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_view_visits_stream_id_fkey"
+            columns: ["stream_id"]
+            isOneToOne: false
+            referencedRelation: "live_streams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_view_visits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_view_visits_visitor_session_id_fkey"
+            columns: ["visitor_session_id"]
+            isOneToOne: false
+            referencedRelation: "visitor_sessions"
             referencedColumns: ["id"]
           },
         ]
@@ -1371,6 +1439,7 @@ export type Database = {
           created_at: string
           gift_send_id: string | null
           id: string
+          live_id: string | null
           post_id: string | null
           read_at: string | null
           type: string
@@ -1381,6 +1450,7 @@ export type Database = {
           created_at?: string
           gift_send_id?: string | null
           id?: string
+          live_id?: string | null
           post_id?: string | null
           read_at?: string | null
           type: string
@@ -1391,6 +1461,7 @@ export type Database = {
           created_at?: string
           gift_send_id?: string | null
           id?: string
+          live_id?: string | null
           post_id?: string | null
           read_at?: string | null
           type?: string
@@ -1409,6 +1480,13 @@ export type Database = {
             columns: ["gift_send_id"]
             isOneToOne: false
             referencedRelation: "gift_sends"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_live_id_fkey"
+            columns: ["live_id"]
+            isOneToOne: false
+            referencedRelation: "live_streams"
             referencedColumns: ["id"]
           },
           {
@@ -2735,6 +2813,7 @@ export type Database = {
           started_at: string
           status: string
           title: string
+          total_views: number
           viewers_count: number
         }[]
       }
@@ -2950,6 +3029,8 @@ export type Database = {
           actor_username: string
           created_at: string
           id: string
+          live_id: string
+          live_title: string
           post_id: string
           post_title: string
           read_at: string
@@ -3042,6 +3123,17 @@ export type Database = {
           volume: number
         }[]
       }
+      live_finalize_replay: {
+        Args: {
+          _duration: number
+          _mime: string
+          _path: string
+          _publish: boolean
+          _stream: string
+          _title: string
+        }
+        Returns: string
+      }
       live_host_audience: {
         Args: { _id: string }
         Returns: {
@@ -3050,6 +3142,10 @@ export type Database = {
           user_id: string
           username: string
         }[]
+      }
+      live_invite_member: {
+        Args: { _stream: string; _target: string }
+        Returns: Json
       }
       mark_notifications_read: { Args: never; Returns: undefined }
       match_contacts: {

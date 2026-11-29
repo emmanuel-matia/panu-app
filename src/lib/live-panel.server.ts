@@ -23,7 +23,7 @@ export async function panelStateFor(streamId: string, userId: string) {
  const avatars=await signStoragePaths('avatars',(profiles??[]).map(p=>({path:p.avatar_url,ownerId:p.id})),60,256);
  return {open:stream.panel_open,capacity:stream.panel_capacity,layout:stream.panel_layout as 'grid'|'panel',hostId:stream.host_id,members:permitted.map(r=>{const p=profiles?.find(p=>p.id===r.user_id);return {userId:r.user_id,status:(r.status==='rejected' && r.invite_expires_at && Date.parse(r.invite_expires_at)<=Date.now()?'expired':r.status) as PanelStatus,muted:r.muted_by_host,cameraOff:r.camera_off_by_host,version:r.updated_at,username:p?.username??'',displayName:p?.display_name??'Membre PANU',avatarUrl:avatars.get(p?.avatar_url??'')??null};})};
 }
-export async function panelCommandFor(streamId:string,actor:string,action:PanelAction,target:string,muted:boolean,layout:'grid'|'panel',capacity=4) {
+export async function panelCommandFor(streamId:string,actor:string,action:PanelAction,target:string,muted:boolean,layout:'grid'|'panel',capacity=10) {
  const {db,stream}=await panelAccess(streamId,actor);
  await expirePanelMembers(streamId);
  const {data:member}=await db.from('live_panel_members').select('*').eq('stream_id',streamId).eq('user_id',target).maybeSingle();

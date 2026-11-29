@@ -34,6 +34,7 @@ const LABEL: Record<string, string> = {
   follow: "s'est abonné(e) à vous",
   referral: "s'est inscrit(e) avec votre invitation",
   gift: "vous a envoyé un cadeau",
+  live_invite: "vous invite à rejoindre son LIVE",
 };
 
 function timeAgo(iso: string): string {
@@ -117,7 +118,7 @@ function NotificationsPage() {
                 avatarUrl={n.actor_avatar_url ? (avatars[n.actor_avatar_url] ?? null) : null}
                 subtitle={`${gift ? `vous a envoyé ${gift.giftName}${gift.message ? ` · ${gift.message}` : ''}` : LABEL[n.type] ?? "activité"}${n.post_title ? ` « ${n.post_title} »` : ""} · ${timeAgo(n.created_at)}`}
                 action={
-                  gift?.targetKind==='post' ? <Link to="/p/$postId" params={{postId:gift.targetId}} className="shrink-0 text-xs font-semibold text-accent">Voir</Link> : gift?.targetKind==='live' ? <Link to="/live/$streamId" params={{streamId:gift.targetId}} className="shrink-0 text-xs font-semibold text-accent">Direct</Link> : n.type==='gift' ? (
+                  n.type==='live_invite' && n.live_id ? <Link to="/live/$streamId" params={{streamId:n.live_id}} className="shrink-0 text-xs font-semibold text-accent">Rejoindre</Link> : gift?.targetKind==='post' ? <Link to="/p/$postId" params={{postId:gift.targetId}} className="shrink-0 text-xs font-semibold text-accent">Voir</Link> : gift?.targetKind==='live' ? <Link to="/live/$streamId" params={{streamId:gift.targetId}} className="shrink-0 text-xs font-semibold text-accent">Direct</Link> : n.type==='gift' ? (
                     <Link to="/cadeaux" className="shrink-0 text-xs font-semibold text-accent">Cadeaux</Link>
                   ) : n.post_id ? (
                     <Link to="/p/$postId" params={{ postId: n.post_id }} className="shrink-0 text-xs font-semibold text-accent">
