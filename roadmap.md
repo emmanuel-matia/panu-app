@@ -240,3 +240,10 @@
 ## Modèles Musique (terminé, en attente de validation)
 - [x] Galerie /modeles/musique, 8 modèles, chanson IA, paroles, voix chantée, clip vertical, téléchargement, publication, réglages admin
 - [x] Trouver un domaine personnalisé pour PANU (liste envoyée ; achat : en attente du choix de l’utilisateur)
+
+## PANU LIVE / CALL via LiveKit (en attente : Lovable Cloud en pause, crédits Cloud épuisés)
+- [x] Clés LiveKit vérifiées, salle créée/supprimée, jeton vérifié (test serveur réel)
+- [ ] Tables calls / call_participants + jetons serveur sécurisés
+- [ ] Pages PANU CALL (audio, vidéo, groupe)
+- [ ] Bascule de la diffusion LIVE (hôte + invités interactifs, spectateurs réception seule)
+- [ ] Webhook LiveKit

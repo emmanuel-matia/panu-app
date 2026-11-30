@@ -203,7 +203,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
             poster={live.coverUrl ?? undefined}
             className="h-full w-full object-cover"
           />
-          {panel.remote.size || panel.connected ? <div className={'absolute inset-x-3 top-32 grid h-[40%] gap-2 '+(panel.data?.layout==='panel'?panelGridClass(panel.remote.size + (panel.connected ? 1 : 0),panel.data?.layout))}>{panel.connected&&panel.local?<PanelMedia stream={panel.local} name="Vous" muted cameraOff={panel.mine?.cameraOff}/>:null}{Array.from(panel.remote).map(([uid,m])=><PanelMedia key={uid} stream={m} name={panel.data?.members.find(x=>x.userId===uid)?.displayName??'Intervenant'} muted={muted} cameraOff={panel.data?.members.find(x=>x.userId===uid)?.cameraOff}/>)}</div>:null}
+          {panel.remote.size || panel.connected ? <div className={'absolute inset-x-3 top-32 grid h-[40%] gap-2 '+panelGridClass(panel.remote.size + (panel.connected ? 1 : 0),panel.data?.layout)}>{panel.connected&&panel.local?<PanelMedia stream={panel.local} name="Vous" muted cameraOff={panel.mine?.cameraOff}/>:null}{Array.from(panel.remote).map(([uid,m])=><PanelMedia key={uid} stream={m} name={panel.data?.members.find(x=>x.userId===uid)?.displayName??'Intervenant'} muted={muted} cameraOff={panel.data?.members.find(x=>x.userId===uid)?.cameraOff}/>)}</div>:null}
           <span
             className={`absolute left-3 top-[4.75rem] rounded-md px-2 py-1 text-xs font-bold ${
               live.status === "live" ? "bg-destructive text-destructive-foreground" : "bg-background/80"
