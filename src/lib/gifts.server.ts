@@ -22,5 +22,5 @@ export async function resolveGiftHistory(raw: unknown) {
     { path: r.sender_avatar_path, ownerId: r.sender_id }, { path: r.recipient_avatar_path, ownerId: r.recipient_id },
     ...[r.image_path,r.animation_path].filter((p):p is string=>Boolean(p)&&!p?.startsWith('/')).map((path)=>({path,ownerId:path.split('/')[0]})),
   ]),600);
-  return rows.map((r)=>({...r,imageUrl:r.image_path.startsWith('/__l5e/assets-v1/')?r.image_path:signed.get(r.image_path)??null,senderAvatarUrl:r.sender_avatar_path?signed.get(r.sender_avatar_path)??null:null,recipientAvatarUrl:r.recipient_avatar_path?signed.get(r.recipient_avatar_path)??null:null}));
+  return rows.map((r)=>({...r,imageUrl:r.image_path.startsWith('/__l5e/assets-v1/')?r.image_path:signed.get(r.image_path)??null,animationUrl:r.animation_path?signed.get(r.animation_path)??null:null,senderAvatarUrl:r.sender_avatar_path?signed.get(r.sender_avatar_path)??null:null,recipientAvatarUrl:r.recipient_avatar_path?signed.get(r.recipient_avatar_path)??null:null}));
 }

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Coins, Gift } from 'lucide-react';
 import { getGiftCatalogue, getGiftHistory } from '@/lib/gifts.functions';
-import type { GiftHistoryEntry } from '@/lib/gifts-data';
 import { GiftArtwork } from '@/features/gifts/GiftArtwork';
 import { GiftComposer } from '@/features/gifts/GiftComposer';
 import { GiftHistory } from '@/features/gifts/GiftHistory';
@@ -28,14 +27,14 @@ export function LiveGiftArrivals({ streamId }: { streamId: string }) {
  const { user } = useAuth();
  const query = useQuery({ queryKey: ['gift-history', user?.id, 'received', 0], queryFn: () => getGiftHistory({ data: { direction: 'received', offset: 0 } }), enabled: Boolean(user), refetchInterval: 4000 });
  const seen = useRef<Set<string> | null>(null);
- const [current, setCurrent] = useState<GiftHistoryEntry | null>(null);
+ const [current, setCurrent] = useState<NonNullable<typeof query.data>[number] | null>(null);
  useEffect(() => {
   const rows = query.data?.filter((row) => row.target_kind === 'live' && row.target_id === streamId) ?? [];
   if (!query.data) return;
   if (!seen.current) { seen.current = new Set(rows.map((row) => row.id)); return; }
   const fresh = rows.find((row) => !seen.current!.has(row.id));
   rows.forEach((row) => seen.current!.add(row.id));
-  if (fresh) { setCurrent(fresh); const timer = setTimeout(() => setCurrent(null), 4500); return () => clearTimeout(timer); }
+  if (!fresh) return; setCurrent(fresh); const timer = setTimeout(() => setCurrent(null), 4500); return () => clearTimeout(timer);
  }, [query.data, streamId]);
  useEffect(() => { seen.current = null; setCurrent(null); }, [streamId]);
  if (!current) return null;

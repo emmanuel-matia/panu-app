@@ -139,7 +139,7 @@ export class BrowserLiveRecorder {
   if (recorder.state === 'inactive') { this.cleanup(); throw this.failed ?? new Error('Enregistrement déjà arrêté.'); }
   const result = new Promise<LiveRecordingResult>((resolve, reject) => {
    recorder.addEventListener('stop', () => {
-    const blob = new Blob(this.chunks, { type: this.mime });
+    const blob = new Blob(this.chunks, { type: this.mime ?? '' });
     if (this.failed || !blob.size || blob.size > LIVE_REPLAY_MAX_BYTES) reject(this.failed ?? new Error('Aucune donnée vidéo enregistrée.'));
     else resolve({ blob, mime: this.mime!, duration: Math.max(0, (Date.now() - this.startedAt) / 1000) });
    }, { once: true });
