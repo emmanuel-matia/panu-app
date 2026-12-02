@@ -1,0 +1,1 @@
+- LIVE member invitations = `live_invite_member` notification + `live_panel_members` seat (invited, 5 min); `LiveInviteBridge` (root) owns the only `panu-panel:<uid>` doorbell subscription and re-dispatches `panu-panel-changed` to `useLivePanel` — why: duplicate channels on one topic cancel each other; invites must reach members on any page.
