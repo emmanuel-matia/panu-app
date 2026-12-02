@@ -48,7 +48,7 @@ export const joinLive=createServerFn({method:'POST'}).inputValidator((i:unknown)
  if(!rows?.some(s=>s.status==='live'||s.status==='paused')) throw new Error('Direct terminé ou accès refusé.');
  const bearer=getRequestHeader('authorization')?.match(/^Bearer (.+)$/i)?.[1];
  const userId=verifiedId;
- const db=await liveDb();const {data:s}=await db.from('live_streams').select('cf_session_id,video_track,audio_track').eq('id',data.streamId).single();if(!s?.cf_session_id) throw new Error('Direct indisponible.');
+ const db=await liveDb();const {count:open}=await db.from('live_watch_sessions').select('token_hash',{count:'exact',head:true}).eq('stream_id',data.streamId).eq('visitor_session_id',visitor.id).is('left_at',null).gt('created_at',new Date(Date.now()-60_000).toISOString());if((open??0)>=3) throw new Error('Trop de connexions, réessayez dans un instant.');const {data:s}=await db.from('live_streams').select('cf_session_id,video_track,audio_track').eq('id',data.streamId).single();if(!s?.cf_session_id) throw new Error('Direct indisponible.');
  const session=await cf('/sessions/new');if(!session.sessionId) throw new Error('Session indisponible.');
  const token=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
  try {const pulled=await cf(`/sessions/${session.sessionId}/tracks/new`,{tracks:[s.video_track,s.audio_track].filter(Boolean).map(trackName=>({location:'remote',sessionId:s.cf_session_id,trackName}))});if(!pulled.sessionDescription) throw new Error('Flux indisponible.');

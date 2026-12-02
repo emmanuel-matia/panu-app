@@ -47,7 +47,7 @@ export function toBrowserUrl(signedUrl: string): string {
   return url ? signedUrl.replace(url, publicBase) : signedUrl;
 }
 
-const SIGNED_URL_TTL_SECONDS = 60 * 60 * 6;
+const SIGNED_URL_TTL_SECONDS = 60 * 15;
 
 /** Côté des avatars réduits (px) : net à l'écran et assez grand pour les cartes de partage. */
 export const AVATAR_THUMB_PX = 256;

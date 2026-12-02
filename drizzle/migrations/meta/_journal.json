@@ -309,6 +309,13 @@
       "when": 1795916473229,
       "tag": "0043_live_replay_finalization_and_view_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796230775226,
+      "tag": "0044_tighten_live_role_post_functions",
+      "breakpoints": true
     }
   ]
 }

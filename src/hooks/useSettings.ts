@@ -69,7 +69,7 @@ export function useSettings() {
         notify_follows: next.notify_follows,
         notify_messages: next.notify_messages,
         default_allow_remix: next.default_allow_remix,
-        prefs: next.prefs as unknown as Json,
+        prefs: next.prefs as unknown as NonNullable<Json>,
         updated_at: new Date().toISOString(),
       });
       if (error) throw error;
