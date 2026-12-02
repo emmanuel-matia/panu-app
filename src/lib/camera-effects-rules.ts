@@ -4,6 +4,22 @@ export type CaptureMode = "photo" | "texte" | "15s" | "60s" | "10min";
 export const CAPTURE_LIMITS: Record<CaptureMode, number> = { photo: 0, texte: 0, "15s": 15, "60s": 60, "10min": 600 };
 export function captureLimitSeconds(mode: CaptureMode): number { return CAPTURE_LIMITS[mode]; }
 
+/** Bound pixel work on mobile while retaining the sensor aspect ratio. */
+export function cameraFrameSize(width: number, height: number): { width: number; height: number } {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return { width: 0, height: 0 };
+  const scale = Math.min(1, 1280 / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+export function cameraFileExtension(mime: string): string {
+  if (mime.startsWith("image/png")) return "png";
+  if (mime.startsWith("image/webp")) return "webp";
+  if (mime.startsWith("image/")) return "jpg";
+  return mime.includes("mp4") ? "mp4" : "webm";
+}
+export function recordingCanStop(state: RecordingState | undefined): boolean {
+  return state === "recording" || state === "paused";
+}
+
 export type EffectCategory = "pour-toi" | "nouveau" | "tendances" | "accessoires" | "visage" | "retouche" | "ecran-vert" | "beaute" | "ia" | "animes";
 export const EFFECT_CATEGORIES: { id: EffectCategory; label: string }[] = [
   { id: "pour-toi", label: "Pour toi" }, { id: "nouveau", label: "Nouveau" }, { id: "tendances", label: "Tendances" },

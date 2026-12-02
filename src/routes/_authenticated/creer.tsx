@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Camera, Clapperboard, FolderOpen, Image, Music, PenLine, Plus, Sparkles, Video } from "lucide-react";
+import { Camera, Clapperboard, FolderOpen, Image, Music, PenLine, ArrowRight, Sparkles, Video } from "lucide-react";
 import { useState } from "react";
 import { ActionButton } from "@/components/common/ActionButton";
 import { CreationDrafts } from "@/components/create/CreationDrafts";
@@ -43,27 +43,42 @@ function Item({ icon: Icon, titre, detail }: { icon: typeof Video; titre: string
 
 function CreerPage() {
   const [drafts, setDrafts] = useState(false);
+  const [studio, setStudio] = useState(false);
   return (
     <AppShell title="Créer">
       <div className="space-y-6 px-4 py-5">
-        <section className="space-y-4">
-          <h1 className="text-lg font-semibold">Publier un contenu</h1>
+        <section aria-label="Espaces de création" className="grid grid-cols-2 gap-3">
+          <Link to="/creer/camera" className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+            <Camera className="size-9 text-accent" strokeWidth={1.5} />
+            <h1 className="text-base font-bold">CAMÉRA</h1>
+            <span className="text-sm text-muted-foreground">Photo et vidéo</span>
+            <ArrowRight className="mt-auto size-5 text-accent" />
+          </Link>
+          <ActionButton variant="outline" aria-expanded={studio} onClick={() => setStudio(!studio)} className="h-auto min-w-0 flex-col items-start gap-3 rounded-lg p-4 text-left whitespace-normal">
+            <Clapperboard className="size-9 text-accent" strokeWidth={1.5} />
+            <span className="text-base font-bold">STUDIO DE CRÉATION</span>
+            <span className="text-sm font-normal text-muted-foreground">Photos, vidéos et son</span>
+            <ArrowRight className="mt-auto size-5 text-accent" />
+          </ActionButton>
+        </section>
+        {studio ? <section aria-label="Studio de création" className="grid grid-cols-2 gap-3 border-y border-border py-4">
+          <Link to="/creer/publication" search={{ type: "photos" }} className={className}><Item icon={Image} titre="Photos et montage" detail="" /></Link>
+          <Link to="/creer/video" className={className}><Item icon={Video} titre="Montage vidéo" detail="" /></Link>
+          <Link to="/creer/video" search={{ audio: true }} className={className}><Item icon={Music} titre="Importer un son" detail="" /></Link>
+          <ActionButton variant="ghost" onClick={() => setDrafts(!drafts)} aria-expanded={drafts} className="h-auto flex-col py-3"><Item icon={FolderOpen} titre="Brouillons" detail="" /></ActionButton>
+        </section> : null}
+        {!studio ? <section className="space-y-4">
+          <h2 className="text-lg font-semibold">Publier un contenu</h2>
           <div className="grid grid-cols-4 gap-1">
-            <Link to="/creer/video" className={className}><Item icon={Video} titre="Importer vidéo" detail="" /></Link>
+            <Link to="/creer/video" className={className}><Item icon={Video} titre="Vidéo / Reel" detail="" /></Link>
             <Link to="/creer/publication" search={{ type: "photos" }} className={className}><Item icon={Image} titre="Photos" detail="" /></Link>
             <Link to="/creer/publication" search={{ type: "texte" }} className={className}><Item icon={PenLine} titre="Texte" detail="" /></Link>
             <Link to="/creer/story" className={className}><Item icon={Clapperboard} titre="Story" detail="" /></Link>
           </div>
-          <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
-            <Link to="/creer/video" className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-lg bg-primary px-3 text-center text-primary-foreground"><Plus className="size-7" /><span className="font-semibold">Nouveau Reel / vidéo</span></Link>
-            <ActionButton variant="outline" className="h-auto min-h-28 flex-col gap-2 rounded-lg px-2" aria-expanded={drafts} onClick={() => setDrafts(!drafts)}><FolderOpen className="size-7" /><span>Brouillons</span></ActionButton>
-          </div>
+          {!studio ? <ActionButton variant="outline" className="w-full gap-2" aria-expanded={drafts} onClick={() => setDrafts(!drafts)}><FolderOpen className="size-5" />Brouillons</ActionButton> : null}
           {drafts ? <CreationDrafts /> : null}
-          <div className="grid grid-cols-2 gap-3 border-y border-border py-4">
-            <Link to="/creer/video" search={{ capture: "camera" }} className="flex items-center justify-center gap-2 py-2 text-sm font-semibold"><Camera className="size-5" /> Caméra</Link>
-            <Link to="/creer/video" search={{ audio: true }} className="flex items-center justify-center gap-2 py-2 text-sm font-semibold"><Music className="size-5" /> Ajouter un son</Link>
-          </div>
-        </section>
+        </section> : null}
+        {studio && drafts ? <CreationDrafts /> : null}
         <section className="space-y-3 border-t border-border pt-5">
           <h2 className="text-lg font-semibold">Créer avec l’IA</h2>
           <Link to="/creer/video" search={{ mode: "ai" }} className="flex items-center gap-3 py-3"><Sparkles className="size-7 text-accent" /><span className="font-semibold">Studio IA</span><span className="ml-auto text-sm text-muted-foreground">Ouvrir →</span></Link>

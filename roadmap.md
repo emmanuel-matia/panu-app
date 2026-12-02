@@ -1,5 +1,13 @@
 # PANU — Roadmap
 
+## CRÉER — finalisation par étapes, 2 décembre 2026
+- [ ] Étape 1 : connecter CAMÉRA et STUDIO DE CRÉATION aux outils existants ; fiabiliser capture, pause/reprise, imports et ressources ; tester sans modifier les autres modules.
+- [ ] Valider les parcours avec un compte réel et publication : bloqué tant que Lovable Cloud ne permet pas la connexion.
+- [ ] Étape 2 après validation : détection locale du visage, accessoires et maquillage réellement intégrés ; aucun fournisseur biométrique externe.
+- [ ] Étape 3 après validation : éditeur photo à calques et exports PNG/JPG avec réutilisation de la publication existante.
+- [ ] Étape 4 après validation : montage vidéo/audio multipiste, voix, transitions, sauvegardes et export réel.
+- [ ] Étape 5 : essais physiques Android, caméra avant/arrière, sauvegarde téléphone et publication ; appareil requis. Bibliothèque musicale conditionnée à des droits vérifiés.
+
 ## Finalisation PANU LIVE — 29 novembre 2026
 - [ ] Conserver Cloudflare Calls et les commandes existantes ; invitations externes et membres PANU réelles, sans déclarer une arrivée avant la lecture effective.
 - [ ] Étendre le panel à dix invités en plus de l’hôte, avec demandes, contrôles micro/caméra et grille dynamique réelle.
