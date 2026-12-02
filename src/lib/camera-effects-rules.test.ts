@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureLimitSeconds, chromaAlpha, effectsFor, EFFECT_CATEGORIES, cameraFrameSize, cameraFileExtension, recordingCanStop } from "./camera-effects-rules";
+import { captureLimitSeconds, chromaAlpha, effectsFor, EFFECT_CATEGORIES, cameraFrameSize, cameraFileExtension, recordingCanStop, facePose, toCanvas } from "./camera-effects-rules";
 describe("camera rules", () => {
   it("preserves camera proportions and caps pixel work at 1280", () => {
     expect(cameraFrameSize(1080, 1920)).toEqual({ width: 720, height: 1280 });
@@ -25,5 +25,18 @@ describe("camera rules", () => {
   });
   it("every category except accessories and AI has real effects", () => {
     for (const c of EFFECT_CATEGORIES) if (c.id !== "accessoires" && c.id !== "ia") expect(effectsFor(c.id).length).toBeGreaterThan(0);
+  });
+  it("places accessories from eye corners, level or tilted", () => {
+    expect(facePose({ x: 100, y: 200 }, { x: 200, y: 200 })).toEqual({ cx: 150, cy: 200, span: 100, angle: 0 });
+    expect(facePose({ x: 0, y: 0 }, { x: 0, y: 50 }).angle).toBeCloseTo(Math.PI / 2);
+  });
+  it("mirrors landmarks only for the front camera", () => {
+    expect(toCanvas({ x: 0.25, y: 0.5 }, 400, 800, true)).toEqual({ x: 300, y: 400 });
+    expect(toCanvas({ x: 0.25, y: 0.5 }, 400, 800, false)).toEqual({ x: 100, y: 400 });
+  });
+  it("offers real face accessories and beauty makeup", () => {
+    expect(effectsFor("accessoires").every((e) => e.kind === "face")).toBe(true);
+    expect(effectsFor("accessoires").length).toBeGreaterThan(0);
+    expect(effectsFor("beaute").some((e) => e.face === "rouge-levres")).toBe(true);
   });
 });

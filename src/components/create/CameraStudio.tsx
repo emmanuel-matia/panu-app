@@ -6,7 +6,38 @@ import { resolveMime, validateImageFile } from "@/lib/media-rules";
 import { resolveVideoMime, validateVideoFile, VIDEO_MAX_BYTES } from "@/lib/video-rules";
 import { useAuth } from "@/hooks/useAuth";
 import { saveDraft } from "@/lib/create-drafts";
-import { CAMERA_EFFECTS, cameraFrameSize, cameraFileExtension, recordingCanStop, captureLimitSeconds, chromaAlpha, EFFECT_CATEGORIES, effectsFor, type CameraEffect, type CaptureMode, type EffectCategory } from "@/lib/camera-effects-rules";
+import { CAMERA_EFFECTS, cameraFrameSize, cameraFileExtension, recordingCanStop, captureLimitSeconds, chromaAlpha, facePose, toCanvas, EFFECT_CATEGORIES, effectsFor, type CameraEffect, type CaptureMode, type EffectCategory } from "@/lib/camera-effects-rules";
+
+import { loadFaceTracker } from "@/lib/face-tracker";
+import type { FaceLandmarker, NormalizedLandmark } from "@mediapipe/tasks-vision";
+
+const LIPS = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146];
+function drawFace(ctx: CanvasRenderingContext2D, kind: string, lm: NormalizedLandmark[], w: number, h: number, mirrored: boolean) {
+  const P = (i: number) => toCanvas(lm[i] ?? { x: 0, y: 0 }, w, h, mirrored);
+  const a = P(33), b = P(263); const { cx, cy, span, angle } = facePose(a.x < b.x ? a : b, a.x < b.x ? b : a);
+  ctx.save();
+  if (kind === "rouge-levres") { ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = "rgba(200,20,60,0.55)"; ctx.beginPath(); LIPS.forEach((i, k) => { const p = P(i); if (k) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }); ctx.closePath(); ctx.fill(); ctx.restore(); return; }
+  if (kind === "blush") { for (const i of [50, 280]) { const p = P(i); const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, span * 0.35); g.addColorStop(0, "rgba(255,90,120,0.45)"); g.addColorStop(1, "rgba(255,90,120,0)"); ctx.fillStyle = g; ctx.fillRect(p.x - span, p.y - span, span * 2, span * 2); } ctx.restore(); return; }
+  ctx.translate(cx, cy); ctx.rotate(angle);
+  if (kind === "lunettes") {
+    ctx.lineWidth = span * 0.06; ctx.strokeStyle = "#111"; ctx.fillStyle = "rgba(20,20,40,0.55)";
+    for (const x of [-span / 2, span / 2]) { ctx.beginPath(); ctx.ellipse(x, 0, span * 0.32, span * 0.24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(-span * 0.18, -span * 0.04); ctx.quadraticCurveTo(0, -span * 0.12, span * 0.18, -span * 0.04); ctx.stroke();
+  } else if (kind === "couronne" || kind === "oreilles-chat") {
+    const top = -span * 1.15;
+    if (kind === "couronne") {
+      const g = ctx.createLinearGradient(0, top - span * 0.5, 0, top); g.addColorStop(0, "#ffe680"); g.addColorStop(1, "#d4a017"); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(-span * 0.7, top); [-0.7, -0.35, 0, 0.35, 0.7].forEach((x, i) => { ctx.lineTo(span * (x - 0.17), top - span * 0.2); ctx.lineTo(span * x, top - span * (i % 2 ? 0.45 : 0.6)); }); ctx.lineTo(span * 0.7, top); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#c0154a"; ctx.beginPath(); ctx.arc(0, top - span * 0.15, span * 0.07, 0, Math.PI * 2); ctx.fill();
+    } else {
+      for (const s of [-1, 1]) { ctx.fillStyle = "#3a2a22"; ctx.beginPath(); ctx.moveTo(s * span * 0.25, top + span * 0.15); ctx.lineTo(s * span * 0.65, top - span * 0.55); ctx.lineTo(s * span * 0.85, top + span * 0.2); ctx.closePath(); ctx.fill(); ctx.fillStyle = "#f6a5b8"; ctx.beginPath(); ctx.moveTo(s * span * 0.38, top + span * 0.1); ctx.lineTo(s * span * 0.63, top - span * 0.35); ctx.lineTo(s * span * 0.75, top + span * 0.12); ctx.closePath(); ctx.fill(); }
+    }
+  } else if (kind === "moustache") {
+    const m = P(164); ctx.rotate(-angle); ctx.translate(m.x - cx, m.y - cy); ctx.rotate(angle); ctx.fillStyle = "#1b120c";
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(s * span * 0.25, -span * 0.12, s * span * 0.5, span * 0.05, s * span * 0.62, -span * 0.08); ctx.bezierCurveTo(s * span * 0.45, span * 0.18, s * span * 0.2, span * 0.12, 0, span * 0.05); ctx.fill(); }
+  }
+  ctx.restore();
+}
 
 type Particle = { x: number; y: number; vy: number; vx: number; size: number; spin: number };
 const MODES: { id: CaptureMode; label: string }[] = [{ id: "10min", label: "10 min" }, { id: "60s", label: "60 s" }, { id: "15s", label: "15 s" }, { id: "photo", label: "PHOTO" }, { id: "texte", label: "TEXTE" }];
@@ -60,6 +91,13 @@ export function CameraStudio() {
   const [result, setResult] = useState<{ blob: Blob; url: string; kind: "image" | "video" } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const effectRef = useRef(effect); effectRef.current = effect;
+  const tracker = useRef<FaceLandmarker | null>(null); const lastFace = useRef<NormalizedLandmark[] | null>(null);
+  const [faceState, setFaceState] = useState<"off" | "loading" | "ready" | "error">("off");
+  useEffect(() => {
+    if (effect?.kind !== "face" || tracker.current) return;
+    setFaceState("loading");
+    loadFaceTracker().then((t) => { tracker.current = t; setFaceState("ready"); }).catch(() => setFaceState("error"));
+  }, [effect]);
   const chromaRef = useRef({ similarity, smoothness }); chromaRef.current = { similarity, smoothness };
 
   useEffect(() => {
@@ -132,6 +170,10 @@ export function CameraStudio() {
             ctx.clearRect(0, 0, c.width, c.height);
             if (bgImage.current) ctx.drawImage(bgImage.current, 0, 0, c.width, c.height); else { ctx.fillStyle = "#111"; ctx.fillRect(0, 0, c.width, c.height); }
             ctx.drawImage(wk, 0, 0);
+          }
+          if (e?.face && tracker.current) {
+            try { const r = tracker.current.detectForVideo(v, performance.now()); lastFace.current = r.faceLandmarks[0] ?? null; } catch { lastFace.current = null; }
+            if (lastFace.current) drawFace(ctx, e.face, lastFace.current, c.width, c.height, facing === "user");
           }
           if (e?.particle) drawParticles(ctx, particles.current, GLYPH[e.particle] ?? "✦", c.width, c.height);
           if (e?.frame) drawFrame(ctx, e.frame, c.width, c.height, t);
@@ -257,6 +299,7 @@ export function CameraStudio() {
       </div>
       {zoomRange ? <input aria-label="Zoom" type="range" min={zoomRange.min} max={zoomRange.max} step={0.1} value={zoom} onChange={(e) => { const z = Number(e.target.value); setZoom(z); applyConstraint({ zoom: z }); }} className="absolute bottom-52 left-1/2 w-48 -translate-x-1/2" /> : null}
       {mode === "texte" ? <input aria-label="Texte à afficher" maxLength={80} value={text} onChange={(e) => setText(e.target.value)} placeholder="Écrivez votre texte…" className="absolute inset-x-8 top-1/4 rounded-lg bg-background/60 p-3 text-center" /> : null}
+      {effect?.kind === "face" && faceState !== "ready" ? <p role="status" className="px-4 py-1 text-center text-xs text-muted-foreground">{faceState === "error" ? "Détection du visage indisponible sur cet appareil ou sans connexion." : "Chargement de la détection du visage (sur l’appareil)…"}</p> : null}
       {effect?.kind === "chroma" ? (
         <div className="absolute inset-x-4 top-20 mr-14 space-y-2 rounded-lg bg-background/70 p-3 text-xs backdrop-blur-sm">
           <label className="block font-semibold">Fond : {bgName ?? "aucun"} <input type="file" accept="image/*,video/*" onChange={pickBackground} className="mt-1 block w-full text-xs" /></label>
@@ -272,7 +315,7 @@ export function CameraStudio() {
             {effectsFor(category).map((e) => <ActionButton variant="ghost" key={e.id} onClick={() => setEffect(effect?.id === e.id ? null : e)} aria-pressed={effect?.id === e.id} className={`h-auto min-h-20 whitespace-normal flex flex-col items-center gap-1 rounded-lg border p-2 text-xs ${effect?.id === e.id ? "border-primary" : "border-border"}`}>
               <span className="flex size-10 items-center justify-center rounded-md bg-muted text-lg" >{e.particle ? GLYPH[e.particle] : e.frame === "roses" ? "🌹" : e.frame === "coeurs" ? "💗" : e.kind === "chroma" ? "🟩" : e.frame ? "▢" : ""}</span>{e.label}</ActionButton>)}
           </div>
-          {effectsFor(category).length === 0 ? <p className="py-3 text-center text-xs text-muted-foreground">{category === "accessoires" ? "Les accessoires qui suivent le visage arrivent avec la détection faciale (prochaine étape)." : "Les effets IA arrivent dans une prochaine étape ; utilisez le Studio IA en attendant."}</p> : null}
+          {effectsFor(category).length === 0 ? <p className="py-3 text-center text-xs text-muted-foreground">Les effets IA arrivent dans une prochaine étape ; utilisez le Studio IA en attendant.</p> : null}
           <ActionButton variant="ghost" className="mt-3 w-full rounded-lg border border-border py-2 text-sm" onClick={() => setPanel(false)}>Fermer</ActionButton>
         </div>
       ) : null}

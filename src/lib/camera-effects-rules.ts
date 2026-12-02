@@ -26,8 +26,9 @@ export const EFFECT_CATEGORIES: { id: EffectCategory; label: string }[] = [
   { id: "accessoires", label: "Accessoires" }, { id: "visage", label: "Visage" }, { id: "retouche", label: "Retouche photo" },
   { id: "ecran-vert", label: "Écran vert" }, { id: "beaute", label: "Beauté" }, { id: "ia", label: "Effets IA" }, { id: "animes", label: "Effets animés" },
 ];
-export type EffectKind = "filter" | "particles" | "frame" | "chroma";
-export type CameraEffect = { id: string; label: string; kind: EffectKind; categories: EffectCategory[]; filter?: string; particle?: "coeurs" | "roses" | "pigeons" | "etoiles"; frame?: "roses" | "coeurs" | "polaroid" | "lumiere" };
+export type EffectKind = "filter" | "particles" | "frame" | "chroma" | "face";
+export type FaceAccessory = "lunettes" | "couronne" | "oreilles-chat" | "moustache" | "rouge-levres" | "blush";
+export type CameraEffect = { id: string; label: string; kind: EffectKind; categories: EffectCategory[]; filter?: string; particle?: "coeurs" | "roses" | "pigeons" | "etoiles"; frame?: "roses" | "coeurs" | "polaroid" | "lumiere"; face?: FaceAccessory };
 export const CAMERA_EFFECTS: CameraEffect[] = [
   { id: "lissage", label: "Lissage", kind: "filter", categories: ["beaute", "visage", "pour-toi"], filter: "blur(0.6px) brightness(1.06) contrast(0.95)" },
   { id: "teint", label: "Teint chaud", kind: "filter", categories: ["beaute", "visage"], filter: "sepia(0.18) saturate(1.2) brightness(1.04)" },
@@ -46,6 +47,12 @@ export const CAMERA_EFFECTS: CameraEffect[] = [
   { id: "polaroid", label: "Polaroïd", kind: "frame", categories: ["retouche", "nouveau"], frame: "polaroid" },
   { id: "lumiere", label: "Halo lumineux", kind: "frame", categories: ["retouche", "tendances"], frame: "lumiere" },
   { id: "ecran-vert", label: "Écran vert", kind: "chroma", categories: ["ecran-vert"] },
+  { id: "lunettes", label: "Lunettes", kind: "face", categories: ["accessoires", "pour-toi"], face: "lunettes" },
+  { id: "couronne", label: "Couronne", kind: "face", categories: ["accessoires", "tendances"], face: "couronne" },
+  { id: "oreilles-chat", label: "Oreilles de chat", kind: "face", categories: ["accessoires", "visage", "nouveau"], face: "oreilles-chat" },
+  { id: "moustache", label: "Moustache", kind: "face", categories: ["accessoires", "visage"], face: "moustache" },
+  { id: "rouge-levres", label: "Rouge à lèvres", kind: "face", categories: ["beaute"], face: "rouge-levres" },
+  { id: "blush", label: "Blush", kind: "face", categories: ["beaute", "visage"], face: "blush" },
 ];
 export function effectsFor(category: EffectCategory): CameraEffect[] { return CAMERA_EFFECTS.filter((e) => e.categories.includes(category)); }
 
@@ -56,4 +63,15 @@ export function chromaAlpha(r: number, g: number, b: number, similarity: number,
   if (greenness <= threshold - smoothness) return 255;
   if (greenness >= threshold) return 0;
   return Math.round(255 * ((threshold - greenness) / Math.max(smoothness, 1e-6)));
+}
+
+export type Pt = { x: number; y: number };
+/** Face pose from the two outer eye corners (pixel space): centre, eye distance, roll angle. */
+export function facePose(leftEye: Pt, rightEye: Pt): { cx: number; cy: number; span: number; angle: number } {
+  const dx = rightEye.x - leftEye.x, dy = rightEye.y - leftEye.y;
+  return { cx: (leftEye.x + rightEye.x) / 2, cy: (leftEye.y + rightEye.y) / 2, span: Math.hypot(dx, dy), angle: Math.atan2(dy, dx) };
+}
+/** Normalised landmark to canvas pixels, mirrored for the front camera. */
+export function toCanvas(p: Pt, w: number, h: number, mirrored: boolean): Pt {
+  return { x: (mirrored ? 1 - p.x : p.x) * w, y: p.y * h };
 }
