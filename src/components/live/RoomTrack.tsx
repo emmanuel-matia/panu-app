@@ -17,9 +17,9 @@ function AudioEl({ track, muted }: { track: Track; muted: boolean }) {
   useEffect(() => { const a = el.current; if (!a) return; track.attach(a); return () => { track.detach(a); }; }, [track]);
   return <audio ref={el} autoPlay muted={muted} />;
 }
-export function GuestTile({ tile, label, host = false }: { tile: RoomTile; label?: string | undefined; host?: boolean }) {
+export function GuestTile({ tile, label, host = false, avatarUrl }: { tile: RoomTile; label?: string | undefined; host?: boolean; avatarUrl?: string | null | undefined }) {
   return <div className="relative min-h-0 overflow-hidden rounded-xl bg-media-scrim">
-    {tile.video ? <RoomVideo track={tile.video} mirror={tile.isLocal} /> : <span className="absolute inset-0 grid place-items-center text-2xl font-bold text-on-media">{tile.name[0]?.toUpperCase() ?? 'P'}</span>}
+    {tile.video && tile.camOn ? <RoomVideo track={tile.video} mirror={tile.isLocal} /> : avatarUrl ? <span className="absolute inset-0 grid place-items-center"><img src={avatarUrl} alt="" className="size-16 rounded-full object-cover" /><span className="sr-only">Caméra désactivée</span></span> : <span className="absolute inset-0 grid place-items-center text-2xl font-bold text-on-media">{tile.name[0]?.toUpperCase() ?? 'P'}</span>}
     {host ? <span className="absolute left-1.5 top-1.5 rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">Hôte</span> : null}
     <span className="absolute inset-x-0 bottom-0 flex items-center gap-1 truncate bg-media-scrim px-2 py-1 text-xs text-on-media"><span className="min-w-0 flex-1 truncate">{label ?? tile.name}</span>{tile.micOn ? null : <MicOff className="size-3 shrink-0" aria-label="Micro coupé" />}</span>
   </div>;

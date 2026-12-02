@@ -5,6 +5,7 @@ import { SwitchCamera, Zap, ZapOff, Mic, MicOff, Settings, X, Pencil, Globe, Ima
 import { useAuth } from '@/hooks/useAuth';
 import { useLivePanel } from '@/hooks/useLivePanel';
 import { PanelHostControls, SpectatorMenu } from './PanelControls';
+import { LiveInviteContent } from './LiveInviteMenu';
 import { useLiveRoom, type RoomMessage } from '@/hooks/useLiveRoom';
 import { GuestTile, RoomAudio } from './RoomTrack';
 import { LiveGiftPanel, LiveGiftArrivals } from './LiveGiftPanel';
@@ -199,7 +200,7 @@ export function LiveStudio() {
       <video ref={source} src={fileUrl ?? undefined} loop playsInline className="hidden" />
       <canvas ref={canvas} aria-label="Aperçu de la caméra" className="absolute inset-0 h-full w-full object-cover" style={{ transform: mirror ? 'scaleX(-1)' : undefined }} />
       <RoomAudio tiles={lkRoom.tiles} muted={false} />
-      {guests.length?<div className={'absolute inset-x-3 top-32 grid h-[40%] gap-2 '+(panel.data?.layout==='panel'?'grid-cols-3':'grid-cols-2')}>{guests.map(t=><GuestTile key={t.identity} tile={t}/>)}</div>:null}
+      {guests.length?<div className={'absolute inset-x-3 top-32 grid h-[40%] gap-2 '+(panel.data?.layout==='panel'?'grid-cols-3':'grid-cols-2')}>{guests.map(t=><GuestTile key={t.identity} tile={t} avatarUrl={panel.data?.members.find(m=>m.userId===t.identity)?.avatarUrl}/>)}</div>:null}
       {live && streamId ? <LiveGiftArrivals streamId={streamId} /> : null}
       <SpectatorMenu spectator={selected} onClose={()=>setSelected(null)} panel={panel}/>
       <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-media-scrim to-transparent" />
@@ -277,7 +278,7 @@ export function LiveStudio() {
       {sheet ? (
         <div className="absolute inset-0 z-10 flex items-end bg-media-scrim" onClick={() => setSheet('')}>
           <div className="w-full space-y-3 rounded-t-3xl bg-card p-5 pb-[max(env(safe-area-inset-bottom),20px)] text-card-foreground" onClick={e => e.stopPropagation()}>
-            {sheet === 'panel' ? <PanelHostControls panel={panel}/> : null}
+            {sheet === 'panel' ? <><PanelHostControls panel={panel}/>{streamId ? <div className="mt-4 border-t border-border pt-4"><LiveInviteContent streamId={streamId} title={title} members /></div> : null}</> : null}
             {sheet === 'effects' ? <EffectsPanel cat={cat} setCat={setCat} look={lk} setLook={setLk} onPhoto={f => void pickBackground(f)} note={bgNote} /> : null}
             {sheet === 'viewers' ? <><h2 className="font-semibold">{audience.data?.viewersCount ?? count} spectateurs connectés</h2><p className="text-sm text-muted-foreground">{audience.data?.anonymousCount ?? 0} visiteurs sans compte</p><div className="max-h-72 space-y-3 overflow-y-auto">{audience.data?.users.map(v=><Button key={v.id} variant="ghost" className="flex h-auto w-full justify-start gap-3 text-left" onClick={()=>setSelected(v)}>{v.avatarUrl ? <img src={v.avatarUrl} alt="" className="size-9 rounded-full object-cover"/> : <span className="grid size-9 place-items-center rounded-full bg-muted">{v.displayName.slice(0,1)}</span>}<span>{v.displayName}<span className="block text-xs text-muted-foreground">@{v.username}</span></span></Button>)}</div></> : null}
             {sheet === 'audience' ? <><h2 className="font-semibold">Qui peut voir ?</h2><p className="text-sm text-muted-foreground">Les directs PANU sont actuellement publics : tout le monde peut les regarder. Les audiences restreintes (abonnés, amis) arriveront plus tard.</p></> : null}

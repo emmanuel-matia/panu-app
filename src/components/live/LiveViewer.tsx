@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Eye, Flag, Gift, LogOut, Radio, ShieldAlert, Smartphone, Users, Volume2 } from "lucide-react";
+import { Eye, Flag, Gift, LogOut, Mic, MicOff, Video, VideoOff, Radio, ShieldAlert, Smartphone, Users, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -62,6 +62,12 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   const hostTile = lkRoom.tiles.find(t => t.identity === initial.hostId);
   const guestTiles = lkRoom.tiles.filter(t => t.identity !== initial.hostId && (t.video || t.audio));
   const panel=useLivePanel(active?id:null,user?.id,isHost,lkRoom);
+  const { rejoindre } = useSearch({ from: '/live_/$streamId' });
+  const autoJoin = useRef(false);
+  // Accepted from a PANU notification: accept the real seat, then publish camera + mic in the same LiveKit room.
+  useEffect(() => { if (!rejoindre || autoJoin.current || panel.mine?.status !== 'invited' || lkRoom.state !== 'connected') return; autoJoin.current = true; void panel.act('accept').then(ok => { if (ok) void panel.join(); }); }, [rejoindre, panel.mine?.status, lkRoom.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const avatarOf = (identity: string) => panel.data?.members.find(m => m.userId === identity)?.avatarUrl ?? null;
+  const me = lkRoom.tiles.find(t => t.isLocal);
   const catalogue = useQuery({ queryKey: ['panu-gifts', 'catalogue'], queryFn: () => getGiftCatalogue(), enabled: Boolean(giftShow) });
   const shownGift = giftShow ? catalogue.data?.find(g => g.id === giftShow.giftId) : undefined;
   /** Tap = free heart, never a paid gift, never a wallet debit. */
@@ -185,7 +191,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
             {hostTile?.video ? <RoomVideo track={hostTile.video} /> : live.coverUrl ? <img src={live.coverUrl} alt="" className="h-full w-full object-cover" /> : <span className="block h-full w-full bg-media-scrim" />}
           </button>
           <RoomAudio tiles={lkRoom.tiles} muted={muted} />
-          {guestTiles.length ? <div className={'pointer-events-none absolute inset-x-3 top-32 grid h-[40%] gap-2 '+panelGridClass(guestTiles.length,panel.data?.layout)}>{guestTiles.map(t=><GuestTile key={t.identity} tile={t} label={t.isLocal?'Vous':undefined}/>)}</div> : null}
+          {guestTiles.length ? <div className={'pointer-events-none absolute inset-x-3 top-32 grid h-[40%] gap-2 '+panelGridClass(guestTiles.length,panel.data?.layout)}>{guestTiles.map(t=><GuestTile key={t.identity} tile={t} avatarUrl={avatarOf(t.identity)} label={t.isLocal?'Vous':undefined}/>)}</div> : null}
           <div className="pointer-events-none absolute bottom-56 right-3 h-72 w-20">{hearts.map(h => <span key={h.id} className="absolute bottom-0 animate-[live-float_2.2s_ease-out_forwards] text-3xl" style={{ right: h.x }}>❤️</span>)}</div>
           {giftShow ? <div role="status" className="pointer-events-none absolute left-4 top-40 z-20 flex w-64 items-center gap-3 rounded-2xl border border-gold/40 bg-media-scrim p-3 shadow-xl backdrop-blur-md"><div className="w-20">{shownGift ? <GiftArtwork name={shownGift.name} imageUrl={shownGift.imageUrl} animationUrl={shownGift.animationUrl} animation={shownGift.animation} animate /> : <Gift className="size-12 text-gold" />}</div><div><p className="text-sm font-semibold text-gold">{giftShow.sender}</p><p className="text-xs">a envoyé {shownGift?.name ?? 'un cadeau'}</p></div></div> : null}
           <span
@@ -245,7 +251,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
         <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-media-scrim to-transparent p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {panel.error?<p role="alert" className="text-sm text-destructive">{panel.error}</p>:null}
-        {active&&!isHost?(user?<><div className="flex flex-wrap gap-2 text-foreground"><PanelInvitation panel={panel}/>{!panel.mine||['left','rejected','expired'].includes(panel.mine.status)?<Button variant="outline" disabled={!panel.data?.open} onClick={()=>void panel.act('request')}>Demander à rejoindre le panel</Button>:null}</div></>:<MemberPrompt label="Rejoindre le panel"/>):null}
+        {active&&!isHost?(user?<><div className="flex flex-wrap gap-2 text-foreground"><PanelInvitation panel={panel}/>{panel.connected&&me?<><Button variant="outline" disabled={panel.mine?.muted} aria-label={me.micOn?'Couper mon micro':'Activer mon micro'} onClick={()=>void lkRoom.setMuted('mic',me.micOn)}>{me.micOn?<Mic/>:<MicOff/>}{panel.mine?.muted?'Micro coupé par l’hôte':me.micOn?'Micro':'Micro coupé'}</Button><Button variant="outline" disabled={panel.mine?.cameraOff} aria-label={me.camOn?'Couper ma caméra':'Activer ma caméra'} onClick={()=>void lkRoom.setMuted('camera',me.camOn)}>{me.camOn?<Video/>:<VideoOff/>}{panel.mine?.cameraOff?'Caméra coupée par l’hôte':'Caméra'}</Button></>:null}{!panel.mine||['left','rejected','expired'].includes(panel.mine.status)?<Button variant="outline" disabled={!panel.data?.open} onClick={()=>void panel.act('request')}>Demander à rejoindre le panel</Button>:null}</div></>:<MemberPrompt label="Rejoindre le panel"/>):null}
         {active ? <LiveChat streamId={id} overlay /> : null}
         <div className="flex flex-wrap gap-2 text-foreground">
           {androidBrowser ? <Button asChild variant="outline"><a href={liveAndroidIntent(id)}><Smartphone />Ouvrir dans l’application</a></Button> : null}

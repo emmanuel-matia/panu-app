@@ -43,3 +43,4 @@
 - Play Billing: `play-billing.browser.ts` (capabilities/products) + `play-billing.server.ts` (Google reads); no adapter until account/order binding, exact charge proof, durable credit and consumption are validated — why: a token or catalogue price cannot authorize Coins.
 - LIVE media: one LiveKit room per stream (`livekit.server.ts`); publish grants server-side only, spectators subscribe-only, gift animations sent by server after `gift_send` — why: no forged rights/gifts.
 - Face effects: on-device MediaPipe (`face-tracker.ts`), landmarks never stored/sent — why: biometrics rule.
+- LIVE member invitations = `live_invite_member` notification + `live_panel_members` seat (invited, 5 min); `LiveInviteBridge` (root) owns the only `panu-panel:<uid>` doorbell subscription and re-dispatches `panu-panel-changed` to `useLivePanel` — why: duplicate channels on one topic cancel each other; invites must reach members on any page.

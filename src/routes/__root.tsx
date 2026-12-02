@@ -20,6 +20,7 @@ import { ConsentBanner } from "../components/layout/ConsentBanner";
 import { APPEARANCE_BOOT_SCRIPT } from "../lib/appearance";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { GiftNotificationBridge } from '../features/gifts/GiftNotificationBridge';
+import { LiveInviteBridge } from '../features/live/LiveInviteBridge';
 
 function NotFoundComponent() {
   return (
@@ -146,6 +147,7 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <GiftNotificationBridge />
+        <LiveInviteBridge />
         <PrefsEffects />
         <ConsentBanner />
         <NetworkBanner />

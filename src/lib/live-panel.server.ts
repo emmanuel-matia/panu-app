@@ -39,8 +39,9 @@ export async function panelCommandFor(streamId:string,actor:string,action:PanelA
  }
  if(action==='request'||action==='invite') {
   if(member && ['requested','invited','accepted','connected'].includes(member.status)) return {ok:true};
-  if(action==='invite') {const {data:watchers}=await db.from('live_watch_sessions').select('user_id').eq('stream_id',streamId).eq('user_id',target).is('left_at',null).gt('last_seen_at',new Date(Date.now()-15000).toISOString());if(!watchers?.length) throw new Error('Ce membre ne regarde plus le direct.');}
-  const {error}=await db.from('live_panel_members').upsert({stream_id:streamId,user_id:target,status:action==='request'?'requested':'invited',invite_expires_at:new Date(Date.now()+60000).toISOString(),last_seen_at:null,muted_by_host:false,camera_off_by_host:false,updated_at:now,cf_session_id:null,video_track:null,audio_track:null},{onConflict:'stream_id,user_id'});
+  if(action==='invite') {const {data:p}=await db.from('profiles').select('is_locked,deactivated_at').eq('id',target).maybeSingle();if(!p||p.is_locked||p.deactivated_at) throw new Error('Membre indisponible.');}
+  // Members may be invited from anywhere in the app: the invitation lasts 5 minutes, a spectator request 60 s.
+  const {error}=await db.from('live_panel_members').upsert({stream_id:streamId,user_id:target,status:action==='request'?'requested':'invited',invite_expires_at:new Date(Date.now()+(action==='invite'?300000:60000)).toISOString(),last_seen_at:null,muted_by_host:false,camera_off_by_host:false,updated_at:now,cf_session_id:null,video_track:null,audio_track:null},{onConflict:'stream_id,user_id'});
   if(error) throw new Error('Demande ou invitation non enregistrée.');
  } else {
   if(!member) throw new Error('Invité introuvable.');

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { panelState, panelCommand, panelPublish, panelHeartbeat } from '@/lib/live-panel.functions';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { PanelAction } from '@/lib/live-panel-rules';
 import type { LiveRoom } from './useLiveRoom';
@@ -30,8 +29,9 @@ export function useLivePanel(streamId: string | null, userId: string | undefined
  useEffect(()=>{if(!streamId||!connected)return;const t=setInterval(()=>void beat({data:{streamId}}).catch(e=>setError(e instanceof Error?e.message:'Présence perdue.')),10000);return()=>clearInterval(t);},[streamId,connected,beat]);
  useEffect(()=>{
   if(!userId||!streamId)return;
-  const ch=supabase.channel(`panu-panel:${userId}`,{config:{private:true}}).on('broadcast',{event:'panel_changed'},()=>{void q.refetch();}).subscribe();
-  return()=>{void supabase.removeChannel(ch);};
+  // The single private doorbell subscription lives in LiveInviteBridge; it re-dispatches here.
+  const on=()=>{void q.refetch();};window.addEventListener('panu-panel-changed',on);
+  return()=>window.removeEventListener('panu-panel-changed',on);
  },[streamId,userId]); // eslint-disable-line react-hooks/exhaustive-deps
  const oldStatuses=useRef(new Map<string,string>());
  useEffect(()=>{if(!host||!q.data)return;for(const m of q.data.members){const old=oldStatuses.current.get(m.userId);if(old&&old!==m.status&&['accepted','rejected','expired','connected'].includes(m.status))toast(`${m.displayName} : ${m.status==='accepted'?'invitation acceptée':m.status==='connected'?'a rejoint le panel':m.status==='expired'?'invitation expirée':'invitation refusée'}`);oldStatuses.current.set(m.userId,m.status);}},[host,q.data]);

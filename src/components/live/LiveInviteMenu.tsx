@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, ExternalLink, Search, Send, Share2, Smartphone, UserPlus } from 'lucide-react';
+import { Check, Circle, Copy, ExternalLink, Search, Send, Share2, Smartphone, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -22,15 +22,19 @@ export function LiveInviteContent({ streamId, title, members = false }: { stream
   queryKey: ['live-invite-candidates', streamId, search], enabled: members,
   queryFn: () => liveInviteCandidates({ data: { streamId, query: search } }),
  });
+ const [selected, setSelected] = useState<Set<string>>(new Set());
  const invite = useMutation({
-  mutationFn: (targetId: string) => sendLiveInvitation({ data: { streamId, targetId } }),
-  onSuccess: (_, targetId) => {
-   setInvited((old) => new Set(old).add(targetId));
-   toast.success('Invitation PANU enregistrée. La personne sera comptée seulement si elle rejoint réellement le direct.');
-   void cache.invalidateQueries({ queryKey: ['notifications'] });
+  mutationFn: (targetIds: string[]) => sendLiveInvitation({ data: { streamId, targetIds } }),
+  onSuccess: (result) => {
+   setInvited((old) => { const next = new Set(old); result.sent.forEach((id) => next.add(id)); return next; });
+   setSelected(new Set());
+   if (result.sent.length) toast.success(`${result.sent.length} invitation(s) envoyée(s). Chaque membre reçoit une notification PANU avec Accepter ou Refuser.`);
+   for (const f of result.failed) toast.error(f.reason);
+   void cache.invalidateQueries({ queryKey: ['live-invite-candidates', streamId] });
   },
   onError: (error) => toast.error(error.message),
  });
+ const toggle = (id: string) => setSelected((old) => { const next = new Set(old); if (next.has(id)) next.delete(id); else if (next.size < 10) next.add(id); return next; });
  const record = (channel: string) => { void publicInteraction({ data: { kind: 'live', id: streamId, action: 'share', channel } }).catch(() => undefined); };
  const encodedUrl = encodeURIComponent(url);
  const encodedText = encodeURIComponent(`${text}\n${url}`);
@@ -71,12 +75,14 @@ export function LiveInviteContent({ streamId, title, members = false }: { stream
     {candidates.isPending ? <p className="text-sm text-muted-foreground">Chargement des membres…</p> : null}
     {candidates.isError ? <p role="alert" className="text-sm text-destructive">{candidates.error.message}</p> : null}
     {candidates.data?.length === 0 ? <p className="text-sm text-muted-foreground">{search ? 'Aucun membre trouvé.' : 'Vos abonnements apparaîtront ici. Recherchez aussi un membre par son nom.'}</p> : null}
-    {candidates.data?.map((member) => <div key={member.id} className="flex items-center gap-3 rounded-xl bg-muted p-2">
+    {candidates.data?.map((member) => { const done = invited.has(member.id) || ['invited','accepted','connected'].includes(member.seat ?? ''); return <label key={member.id} className="flex cursor-pointer items-center gap-3 rounded-xl bg-muted p-2">
+     <input type="checkbox" className="size-4 accent-primary" disabled={done} checked={done || selected.has(member.id)} onChange={() => toggle(member.id)} aria-label={`Sélectionner ${member.displayName}`} />
      {member.avatarUrl ? <img src={member.avatarUrl} alt="" className="size-9 rounded-full object-cover" /> : <span className="grid size-9 place-items-center rounded-full bg-background font-semibold">{member.displayName.slice(0, 1)}</span>}
      <span className="min-w-0 flex-1 truncate text-sm">{member.displayName}<small className="block text-muted-foreground">@{member.username}</small></span>
-     <Button size="sm" disabled={invite.isPending || invited.has(member.id)} onClick={() => invite.mutate(member.id)}>{invited.has(member.id) ? <Check /> : <Send />}{invited.has(member.id) ? 'Invité' : 'Inviter'}</Button>
-    </div>)}
+     <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">{done ? <><Check className="size-3" />{member.seat === 'connected' ? 'Sur le panel' : 'Invité'}</> : member.watching ? <><Circle className="size-2 fill-primary text-primary" />Regarde le direct</> : null}</span>
+    </label>; })}
    </div>
+   <Button className="w-full" disabled={!selected.size || invite.isPending} onClick={() => invite.mutate([...selected])}><Send />{invite.isPending ? 'Envoi…' : `Inviter la sélection (${selected.size})`}</Button>
   </div> : null}
  </div>;
 }

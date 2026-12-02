@@ -11,6 +11,7 @@ import { liveShareTitle } from "@/lib/live-rules";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const Route = createFileRoute("/live_/$streamId")({
+  validateSearch: (search: Record<string, unknown>): { rejoindre?: boolean } => (search["rejoindre"] === true || search["rejoindre"] === "true" ? { rejoindre: true } : {}),
   loader: async ({ params }) => {
     if (!UUID.test(params.streamId)) return { live: null };
     const rows = await publicLives({ data: { streamId: params.streamId } }).catch(() => []);
