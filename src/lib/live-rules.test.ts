@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeViewer, watchIdentity, isWatchingLive, liveAndroidIntent, liveStatus, liveShareTitle, validLiveTracks, LIVE_COMMENT_MAX, LIVE_COMMENT_INTERVAL_SECONDS } from './live-rules';
+import { activeViewer, watchIdentity, isWatchingLive, isServerGiftBroadcast, liveAndroidIntent, liveStatus, liveShareTitle, validLiveTracks, LIVE_COMMENT_MAX, LIVE_COMMENT_INTERVAL_SECONDS } from './live-rules';
 describe('Live real-state rules', () => {
  it('counts playback only when visible, connected and receiving video', () => {
   const state = { playing:true, paused:false, connected:true, visible:true, readyState:4 };
@@ -35,4 +35,10 @@ describe('Live real-state rules', () => {
   expect(validLiveTracks([{mid:'1',kind:'audio'}])).toBe(false);
  });
  it('enforces bounded comments and spam interval', () => { expect(LIVE_COMMENT_MAX).toBe(500); expect(LIVE_COMMENT_INTERVAL_SECONDS).toBe(3); });
+ it('accepte une animation cadeau uniquement depuis le serveur après débit', () => {
+  const gift={t:'gift',id:'11111111-1111-4111-8111-111111111111',giftId:'727edc4b-56d6-4909-b58e-1cc63687a9d7'};
+  expect(isServerGiftBroadcast(gift,undefined)).toBe(true);
+  expect(isServerGiftBroadcast(gift,'spectateur-invite')).toBe(false);
+  expect(isServerGiftBroadcast({...gift,id:'reference-falsifiee'},undefined)).toBe(false);
+ });
 });

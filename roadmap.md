@@ -1,5 +1,10 @@
 # PANU — Roadmap
 
+## Rose virtuelle dans PANU LIVE — 2 décembre 2026
+- [x] Conserver la rose réelle du catalogue à 20 Coins et le débit atomique existant, sans faux mouvement.
+- [x] Ajouter l’animation rose/pétales chez l’hôte et les spectateurs uniquement après enregistrement du cadeau ; refuser les messages cadeaux fabriqués par un participant.
+- [x] Vérifier la galerie connectée, le prix, l’animation, 48 tests et la compilation ; zéro envoi/débit créé. Un vrai direct avec deux comptes réellement approvisionnés reste nécessaire pour l’essai financier de bout en bout.
+
 ## Transformation officielle de l’interface — 2 décembre 2026
 - [x] Réorganiser accueil, en-tête Communication unique, stories, accès rapides, Studio IA, sport et tendances réelles.
 - [x] Fixer les six destinations de navigation, préserver les raccourcis supplémentaires dans Plus.

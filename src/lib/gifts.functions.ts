@@ -47,7 +47,7 @@ export const sendGift = createServerFn({method:'POST'}).middleware([requireSupab
     // Animation signal sent by the server only after the atomic debit succeeded, never by the browser.
     const {data:me}=await context.supabase.from('profiles').select('display_name,username').eq('id',context.userId).single();
     const lk=await import('./livekit.server');
-    await lk.roomBroadcast(lk.liveRoomName(data.targetId),{t:'gift',id:sent.id,giftId:data.giftId,sender:me?.display_name||me?.username||'Membre PANU'});
+    await lk.roomBroadcast(lk.liveRoomName(data.targetId),{t:'gift',id:sent.id,giftId:data.giftId,sender:me?.display_name||me?.username||'Membre PANU',coinsSpent:data.expectedPrice});
   }
   return sent;
 });

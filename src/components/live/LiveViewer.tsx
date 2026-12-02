@@ -11,17 +11,17 @@ import { ShareMenu } from "@/components/share/ShareMenu";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { joinLive, publicLives, stopReportedLive, viewerPresence, type LiveSummary } from "@/lib/live.functions";
-import { isWatchingLive, liveAndroidIntent, liveShareTitle, panelGridClass } from "@/lib/live-rules";
+import { isServerGiftBroadcast, isWatchingLive, liveAndroidIntent, liveShareTitle, panelGridClass } from "@/lib/live-rules";
 import { LiveInviteMenu } from "./LiveInviteMenu";
 import { LiveGiftPanel } from "./LiveGiftPanel";
 import { useLiveRoom, type RoomMessage } from "@/hooks/useLiveRoom";
 import { GuestTile, RoomAudio, RoomVideo } from "./RoomTrack";
 import { getGiftCatalogue } from "@/lib/gifts.functions";
-import { GiftArtwork } from "@/features/gifts/GiftArtwork";
 import { useLivePanel } from '@/hooks/useLivePanel';
 import { MemberPrompt } from '@/components/auth/MemberPrompt';
 import { PanelInvitation } from './PanelControls';
 import { LiveChat } from "./LiveChat";
+import { LiveGiftAnimation } from "./LiveGiftAnimation";
 
 type PlayState = "idle" | "connecting" | "playing" | "error";
 
@@ -52,11 +52,11 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   const isHost = user?.id === live.hostId;
   const [hearts, setHearts] = useState<{ id: number; x: number }[]>([]);
   const [likes, setLikes] = useState(0);
-  const [giftShow, setGiftShow] = useState<{ id: string; giftId: string; sender: string } | null>(null);
+  const [giftShow, setGiftShow] = useState<{ id: string; giftId: string; sender: string; coinsSpent: string | null } | null>(null);
   function floatHeart() { const h = { id: Date.now() + Math.random(), x: Math.random() * 40 }; setHearts(l => [...l.slice(-16), h]); setTimeout(() => setHearts(l => l.filter(x => x.id !== h.id)), 2200); }
-  const onRoom = (m: RoomMessage) => {
+  const onRoom = (m: RoomMessage, from: string | undefined) => {
     if (m.t === 'heart') { setLikes(n => n + 1); floatHeart(); }
-    if (m.t === 'gift' && typeof m.id === 'string' && typeof m.giftId === 'string') { const g = { id: m.id, giftId: m.giftId, sender: String(m.sender ?? 'Membre PANU') }; setGiftShow(g); setTimeout(() => setGiftShow(c => (c?.id === g.id ? null : c)), 4500); }
+    if (isServerGiftBroadcast(m, from)) { const coinsSpent=typeof m.coinsSpent==='string'&&/^[1-9]\d*$/.test(m.coinsSpent)?m.coinsSpent:null; const g = { id: m.id, giftId: m.giftId, sender: String(m.sender ?? 'Membre PANU'), coinsSpent }; setGiftShow(g); setTimeout(() => setGiftShow(c => (c?.id === g.id ? null : c)), 4500); }
   };
   const lkRoom = useLiveRoom(onRoom);
   const hostTile = lkRoom.tiles.find(t => t.identity === initial.hostId);
@@ -193,7 +193,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
           <RoomAudio tiles={lkRoom.tiles} muted={muted} />
           {guestTiles.length ? <div className={'pointer-events-none absolute inset-x-3 top-32 grid h-[40%] gap-2 '+panelGridClass(guestTiles.length,panel.data?.layout)}>{guestTiles.map(t=><GuestTile key={t.identity} tile={t} avatarUrl={avatarOf(t.identity)} label={t.isLocal?'Vous':undefined}/>)}</div> : null}
           <div className="pointer-events-none absolute bottom-56 right-3 h-72 w-20">{hearts.map(h => <span key={h.id} className="absolute bottom-0 animate-[live-float_2.2s_ease-out_forwards] text-3xl" style={{ right: h.x }}>❤️</span>)}</div>
-          {giftShow ? <div role="status" className="pointer-events-none absolute left-4 top-40 z-20 flex w-64 items-center gap-3 rounded-2xl border border-gold/40 bg-media-scrim p-3 shadow-xl backdrop-blur-md"><div className="w-20">{shownGift ? <GiftArtwork name={shownGift.name} imageUrl={shownGift.imageUrl} animationUrl={shownGift.animationUrl} animation={shownGift.animation} animate /> : <Gift className="size-12 text-gold" />}</div><div><p className="text-sm font-semibold text-gold">{giftShow.sender}</p><p className="text-xs">a envoyé {shownGift?.name ?? 'un cadeau'}</p></div></div> : null}
+          {giftShow ? shownGift ? <LiveGiftAnimation gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coinsSpent} /> : <div role="status" className="pointer-events-none absolute left-4 top-40 z-20 flex w-64 items-center gap-3 rounded-2xl border border-gold/40 bg-media-scrim p-3 shadow-xl backdrop-blur-md"><Gift className="size-12 text-gold" /><div><p className="text-sm font-semibold text-gold">{giftShow.sender}</p><p className="text-xs">a envoyé un cadeau</p></div></div> : null}
           <span
             className={`absolute left-3 top-[4.75rem] rounded-md px-2 py-1 text-xs font-bold ${
               live.status === "live" ? "bg-destructive text-destructive-foreground" : "bg-background/80"

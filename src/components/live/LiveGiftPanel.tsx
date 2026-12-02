@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Coins, Gift } from 'lucide-react';
+import { Coins } from 'lucide-react';
 import { getGiftCatalogue, getGiftHistory } from '@/lib/gifts.functions';
 import { GiftArtwork } from '@/features/gifts/GiftArtwork';
 import { GiftComposer } from '@/features/gifts/GiftComposer';
 import { GiftHistory } from '@/features/gifts/GiftHistory';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
+import { LiveGiftAnimation } from './LiveGiftAnimation';
 
 export function LiveGiftPanel({ streamId, host = false }: { streamId: string; host?: boolean }) {
  const [selected, setSelected] = useState<string | null>(null);
@@ -38,5 +39,5 @@ export function LiveGiftArrivals({ streamId }: { streamId: string }) {
  }, [query.data, streamId]);
  useEffect(() => { seen.current = null; setCurrent(null); }, [streamId]);
  if (!current) return null;
- return <div role="status" className="pointer-events-none absolute left-4 top-40 z-20 flex w-64 items-center gap-3 rounded-2xl border border-gold/40 bg-media-scrim p-3 text-on-media shadow-xl backdrop-blur-md"><div className="w-20"><GiftArtwork name={current.gift_name} imageUrl={current.imageUrl} animationUrl={current.animationUrl} animation={current.animation} animate /></div><div><p className="flex items-center gap-1 text-sm font-semibold text-gold"><Gift className="size-4" />{current.gift_name}</p><p className="text-xs">De {current.sender_name}</p><p className="text-xs">{BigInt(current.coins_spent).toLocaleString('fr-FR')} Coins réellement débités</p></div></div>;
+ return <LiveGiftAnimation gift={{name:current.gift_name,imageUrl:current.imageUrl,animationUrl:current.animationUrl,animation:current.animation}} senderName={current.sender_name} coinsSpent={current.coins_spent} />;
 }

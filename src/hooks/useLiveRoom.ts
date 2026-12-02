@@ -3,7 +3,7 @@ import type { Room, Participant, Track, LocalTrack } from 'livekit-client';
 
 export type RoomTile = { identity: string; name: string; isLocal: boolean; video: Track | null; audio: Track | null; camOn: boolean; micOn: boolean };
 export type RoomState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
-export type RoomMessage = { t: 'heart' } | { t: 'gift'; id: string; giftId: string; sender: string } | { t: string; [k: string]: unknown };
+export type RoomMessage = { t: 'heart' } | { t: 'gift'; id: string; giftId: string; sender: string; coinsSpent?: string } | { t: string; [k: string]: unknown };
 
 /** One LiveKit room per call/live. livekit-client is loaded in the browser only. */
 export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefined) => void) {

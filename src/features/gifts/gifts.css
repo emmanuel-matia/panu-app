@@ -5,3 +5,34 @@
 .panu-gift-float { animation: panu-gift-float 3s ease-in-out infinite; }
 .panu-gift-sparkle { animation: panu-gift-sparkle 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { [class*='panu-gift-'] { animation: none; } }
+
+/* Rose réellement envoyée : floraison centrale et pétales, sans interrompre la vidéo. */
+@keyframes panu-live-rose-arrival {
+  0% { opacity: 0; transform: scale(.2) rotate(-14deg); }
+  18% { opacity: 1; transform: scale(1.12) rotate(4deg); }
+  34%, 100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes panu-live-rose-halo {
+  0% { opacity: 0; transform: scale(.35); }
+  25%, 70% { opacity: .8; transform: scale(1); }
+  100% { opacity: .35; transform: scale(1.12); }
+}
+@keyframes panu-live-rose-petal {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--rose-angle)) translateY(-1rem) scale(.25); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--rose-angle)) translateY(-9rem) rotate(70deg) scale(.75); }
+}
+.panu-live-rose-stage { position: absolute; inset: 0; display: grid; place-items: center; }
+.panu-live-rose-halo { position: absolute; width: min(72vw, 22rem); aspect-ratio: 1; border-radius: 9999px; background: radial-gradient(circle, color-mix(in oklab, var(--color-live-rose) 34%, transparent), transparent 68%); box-shadow: 0 0 5rem color-mix(in oklab, var(--color-live-rose) 38%, transparent); animation: panu-live-rose-halo 4.5s ease-out both; }
+.panu-live-rose-art { z-index: 1; width: min(46vw, 13rem); filter: drop-shadow(0 1rem 1.5rem var(--color-media-scrim)); animation: panu-live-rose-arrival 4.5s cubic-bezier(.2,.8,.2,1) both; }
+.panu-live-rose-petal { position: absolute; left: 50%; top: 50%; width: 1.05rem; height: 1.65rem; border-radius: 75% 25% 65% 35%; background: var(--color-live-rose); box-shadow: 0 0 .75rem color-mix(in oklab, var(--color-gold) 45%, transparent); animation: panu-live-rose-petal 2.8s var(--rose-delay) ease-out both; }
+.panu-live-rose-petal-1 { --rose-angle: 0deg; --rose-delay: 0ms; }
+.panu-live-rose-petal-2 { --rose-angle: 45deg; --rose-delay: 90ms; }
+.panu-live-rose-petal-3 { --rose-angle: 90deg; --rose-delay: 180ms; }
+.panu-live-rose-petal-4 { --rose-angle: 135deg; --rose-delay: 270ms; }
+.panu-live-rose-petal-5 { --rose-angle: 180deg; --rose-delay: 120ms; }
+.panu-live-rose-petal-6 { --rose-angle: 225deg; --rose-delay: 210ms; }
+.panu-live-rose-petal-7 { --rose-angle: 270deg; --rose-delay: 60ms; }
+.panu-live-rose-petal-8 { --rose-angle: 315deg; --rose-delay: 240ms; }
+@media (prefers-reduced-motion: reduce) { .panu-live-rose-petal { display: none; } }
+:root[data-motion="reduce"] .panu-live-rose-petal { display: none; }

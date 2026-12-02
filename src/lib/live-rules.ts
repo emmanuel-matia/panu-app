@@ -2,6 +2,11 @@ export const LIVE_COMMENT_MAX = 500;
 export const LIVE_COMMENT_INTERVAL_SECONDS = 3;
 export const LIVE_VIEWER_TTL_MS = 15_000;
 export const LIVE_PANEL_MAX_GUESTS = 10;
+/** Seule l'API serveur LiveKit n'a pas de participant émetteur : les invités ne peuvent pas fabriquer un cadeau. */
+export function isServerGiftBroadcast(message: { t: string; id?: unknown; giftId?: unknown }, participantId: string | undefined): message is { t: 'gift'; id: string; giftId: string; sender?: unknown; coinsSpent?: unknown } {
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ return participantId===undefined && message.t==='gift' && typeof message.id==='string' && uuid.test(message.id) && typeof message.giftId==='string' && uuid.test(message.giftId);
+}
 export function panelGridClass(count: number, layout: 'grid' | 'panel' = 'grid'): string {
  if (layout === 'panel' || count > 4) return 'grid-cols-3';
  return count <= 1 ? 'grid-cols-1' : 'grid-cols-2';

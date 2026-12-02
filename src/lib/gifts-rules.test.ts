@@ -9,6 +9,7 @@ const prices = [
 describe('Grille de cadeaux approuvée', () => {
   for (const [name,price] of prices) it(`${name} coûte ${price} Coins`, () => { expect(catalogue.find((g) => g.name === name)?.price_coins).toBe(String(price)); });
   it('contient exactement 18 identifiants uniques', () => { expect(catalogue).toHaveLength(18); expect(new Set(catalogue.map((g) => g.slug)).size).toBe(18); });
+  it('rend la rose réelle disponible et animée sans changer son prix', () => { const rose=catalogue.find((g)=>g.slug==='rose'); expect(rose).toMatchObject({name:'Rose',price_coins:'20',active:true,available:true,animation:'float'}); });
   it('valide chaque cadeau réel', () => { for (const g of catalogue) expect(giftConfigSchema.safeParse({...g,animation_path:null}).success).toBe(true); });
 });
 describe('Partage et règles financières', () => {
