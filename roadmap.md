@@ -1,5 +1,14 @@
 # PANU — Roadmap
 
+## Transformation officielle de l’interface — 2 décembre 2026
+- [x] Réorganiser accueil, en-tête Communication unique, stories, accès rapides, Studio IA, sport et tendances réelles.
+- [x] Fixer les six destinations de navigation, préserver les raccourcis supplémentaires dans Plus.
+- [x] Vérifier les trois thèmes, six destinations, cinq outils IA/Montage, commentaires et affichage 320–1280 px avec session ; 50 tests réussis.
+- [x] Signaler les modules absents et les contenus sportifs non fournis sans fabriquer leur disponibilité.
+- [ ] Bannière FC Barcelona administrable : attend image autorisée et publication cible du fondateur ; aucun module de bannière existant.
+- [ ] PANU TV, Emploi et communication privée : modules absents, commandes explicitement indisponibles ; développement distinct requis.
+- Rapport : `.lovable/reviews/home-transformation-validation.md`.
+
 ## CRÉER — finalisation par étapes, 2 décembre 2026
 - [ ] Étape 1 : connecter CAMÉRA et STUDIO DE CRÉATION aux outils existants ; fiabiliser capture, pause/reprise, imports et ressources ; tester sans modifier les autres modules.
 - [ ] Valider les parcours avec un compte réel et publication : bloqué tant que Lovable Cloud ne permet pas la connexion.

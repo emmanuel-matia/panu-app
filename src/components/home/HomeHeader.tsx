@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Bell, Search } from "lucide-react";
 
+import { CommunicationMenu } from "./CommunicationMenu";
 import { ProfileAvatar, useAvatarUrl } from "@/components/profile/ProfileAvatar";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,12 +25,10 @@ export function HomeHeader() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-background/90 px-4 py-3 backdrop-blur-md">
-      <div className="mx-auto flex w-full max-w-2xl items-center gap-2">
+      <div className="mx-auto flex w-full max-w-2xl items-center gap-2 max-[360px]:gap-1">
         <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="PANU — accueil">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-brand font-display text-lg font-bold text-primary-foreground shadow-glow">
-            P
-          </span>
-          <span className="font-display text-lg font-bold tracking-tight text-foreground max-[360px]:hidden">PANU</span>
+          <img src="/icons/icon-192.png" alt="" width="40" height="40" className="size-10 rounded-xl" />
+          <span className="font-display text-xl font-bold text-foreground max-[380px]:hidden">PANU</span>
         </Link>
         <Link
           to="/decouvrir"
@@ -38,6 +37,7 @@ export function HomeHeader() {
           <Search className="size-4 shrink-0" strokeWidth={1.75} />
           <span className="truncate">Rechercher</span>
         </Link>
+        <CommunicationMenu />
         <Link
           to="/notifications"
           aria-label="Notifications"

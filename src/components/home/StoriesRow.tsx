@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, ChevronRight, Eye, Loader2, Plus, Share2, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { ProfileAvatar, useAvatarUrl } from "@/components/profile/ProfileAvatar";
 import { timeAgo } from "@/components/video/time";
 import { useAuth } from "@/hooks/useAuth";
@@ -59,24 +60,25 @@ export function StoriesRow() {
   const mine = groups.find((g) => g.authorId === user?.id);
   const others = groups.filter((g) => g.authorId !== user?.id);
 
-  const bubble = "flex w-16 shrink-0 flex-col items-center gap-1";
+  const bubble = "flex w-20 shrink-0 flex-col items-center gap-2";
   const label = "w-full truncate text-center text-[0.6875rem] text-foreground";
 
   return (
-    <section aria-label="Stories" className="flex gap-3 overflow-x-auto px-4 py-3 [scrollbar-width:none]">
+    <section aria-label="Stories" className="flex gap-3 overflow-x-auto px-4 py-5 [scrollbar-width:none]">
       <div className={bubble}>
         <div className="relative">
-          <button
+          <Button
+            variant="ghost"
             type="button"
             onClick={() => (mine ? setOpen(groups.indexOf(mine)) : undefined)}
             disabled={!mine}
             aria-label={mine ? "Voir votre story" : "Votre story"}
-            className={cn("rounded-full p-0.5", mine ? "bg-brand" : "bg-border")}
+            className={cn("h-auto rounded-full p-0.5 disabled:opacity-100", mine ? "bg-brand" : "bg-border")}
           >
             <span className="block rounded-full bg-background p-0.5">
               <ProfileAvatar url={user ? (myAvatar.data ?? null) : null} alt="Votre avatar" size="md" />
             </span>
-          </button>
+          </Button>
           <Link
             to={user ? "/creer/story" : "/connexion"}
             aria-label="Créer une story"
@@ -94,14 +96,14 @@ export function StoriesRow() {
         others.map((g) => {
           const seen = g.stories.every((s) => s.seen);
           return (
-            <button key={g.authorId} type="button" onClick={() => setOpen(groups.indexOf(g))} className={bubble}>
+            <Button variant="ghost" key={g.authorId} type="button" onClick={() => setOpen(groups.indexOf(g))} className={cn(bubble, "h-auto p-0 hover:bg-transparent")}>
               <span className={cn("rounded-full p-0.5", seen ? "bg-border" : "bg-brand")}>
                 <span className="block rounded-full bg-background p-0.5">
                   <ProfileAvatar url={g.avatarUrl} alt={`Story de ${g.displayName}`} size="md" />
                 </span>
               </span>
               <span className={label}>{g.displayName}</span>
-            </button>
+            </Button>
           );
         })
       )}

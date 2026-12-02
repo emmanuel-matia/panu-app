@@ -116,7 +116,7 @@ function RailButton({
   );
 }
 
-function VideoPostCard({ post }: { post: VideoPost }) {
+function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -396,17 +396,17 @@ function VideoPostCard({ post }: { post: VideoPost }) {
     "flex size-9 items-center justify-center rounded-full bg-background/40 text-foreground backdrop-blur-sm";
 
   return (
-    <article className="snap-start scroll-mt-20 px-3 py-2">
-      <div className="relative h-[calc(100dvh-17rem)] min-h-[26rem] w-full overflow-hidden rounded-3xl border border-border bg-card">
+    <article className={cn("snap-start scroll-mt-20 px-3 py-2", social && "social-feed")}>
+      <div className="post-frame relative h-[calc(100dvh-17rem)] min-h-[26rem] w-full overflow-hidden rounded-3xl border border-border bg-card">
         {isImage && post.mediaUrl ? (
-          <img ref={imgRef} src={post.mediaUrl} alt={post.title} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+          <img ref={imgRef} src={post.mediaUrl} alt={post.title} loading="lazy" decoding="async" className="post-media absolute inset-0 size-full object-cover" />
         ) : post.mediaUrl ? (
           <>
             {post.kind === "audio" ? (
               post.coverUrl ? (
-                <img src={post.coverUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+                <img src={post.coverUrl} alt="" loading="lazy" decoding="async" className="post-media absolute inset-0 size-full object-cover" />
               ) : (
-                <div className="absolute inset-0 flex items-center justify-center bg-surface-gradient">
+                <div className="post-media absolute inset-0 flex items-center justify-center bg-surface-gradient">
                   <Music2 className="size-16 text-accent" strokeWidth={1.25} />
                 </div>
               )
@@ -422,7 +422,7 @@ function VideoPostCard({ post }: { post: VideoPost }) {
               onError={() => setFailed(true)}
               onLoadedData={() => setFailed(false)}
               className={cn(
-                "absolute inset-0 size-full",
+                "post-media absolute inset-0 size-full",
                 post.kind === "audio" ? "opacity-0" : "bg-background",
                 landscape ? "object-contain" : "object-cover",
               )}
@@ -445,8 +445,8 @@ function VideoPostCard({ post }: { post: VideoPost }) {
         )}
 
         {/* Dégradés de lisibilité */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-background/80 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-background/95 via-background/55 to-transparent" />
+        <div className="post-shade pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-background/80 to-transparent" />
+        <div className="post-shade pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-background/95 via-background/55 to-transparent" />
 
         <VideoOverlayText text={post.overlayText} className="top-20" />
 
@@ -462,7 +462,7 @@ function VideoPostCard({ post }: { post: VideoPost }) {
         ) : null}
 
         {/* En-tête créateur */}
-        <div className="absolute inset-x-0 top-0 flex items-center gap-2 p-3">
+        <div className="post-author absolute inset-x-0 top-0 flex items-center gap-2 p-3">
           <Link
             to="/@{$username}"
             params={{ username: post.authorUsername }}
@@ -541,7 +541,7 @@ function VideoPostCard({ post }: { post: VideoPost }) {
         </div>
 
         {/* Barre d'actions */}
-        <div className="absolute right-2 bottom-24 flex flex-col items-center gap-4">
+        <div className="post-actions absolute right-2 bottom-24 flex flex-col items-center gap-4">
           <span className="max-w-36 rounded-md bg-media-scrim px-2 py-1 text-on-media"><PostViews total={views} unique={uniqueViews}/></span>
           <RailButton
             icon={Heart}
@@ -582,7 +582,7 @@ function VideoPostCard({ post }: { post: VideoPost }) {
         </div>
 
         {/* Titre + légende + son */}
-        <div className="absolute inset-x-0 bottom-0 space-y-1.5 pr-20 pb-6 pl-4">
+        <div className="post-caption absolute inset-x-0 bottom-0 space-y-1.5 pr-20 pb-6 pl-4">
           <h3 className="text-base font-bold text-foreground drop-shadow-md">{post.title}</h3>
           {post.caption ? (
             <p
@@ -618,7 +618,7 @@ function VideoPostCard({ post }: { post: VideoPost }) {
         </div>
 
         {post.mediaUrl && !isImage ? (
-          <div className="absolute right-3 bottom-6 flex items-center gap-2">
+          <div className="post-playback-controls absolute right-3 bottom-6 flex items-center gap-2">
             {end > 0 ? (
               <span className="text-[0.6875rem] font-medium text-foreground/85 tabular-nums drop-shadow-md">
                 {clock(Math.max(0, time - post.trimStart))} / {clock(end - post.trimStart)}
@@ -717,10 +717,13 @@ export function VideoPostList({
   emptyTitle,
   emptyDescription,
   emptyAction,
+  social = false,
 }: {
   authorId?: string | undefined;
   postId?: string | undefined;
   mode?: FeedMode;
+  /** Compact home presentation with unchanged playback and interaction handlers. */
+  social?: boolean;
   /** Filtre local (recherche, catégorie) appliqué aux publications chargées. */
   filter?: ((post: VideoPost) => boolean) | undefined;
   filterKey?: string | undefined;
@@ -799,7 +802,7 @@ export function VideoPostList({
   return (
     <div className="space-y-2 py-1">
       {posts.slice(0, shown).map((post) => (
-        <VideoPostCard key={post.id} post={post} />
+        <VideoPostCard key={post.id} post={post} social={social} />
       ))}
       {posts.length > shown ? <div ref={sentinelRef} aria-hidden className="h-px" /> : null}
     </div>

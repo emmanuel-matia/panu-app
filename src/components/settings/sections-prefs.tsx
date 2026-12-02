@@ -147,9 +147,9 @@ export function TabBarPrefs() {
   return (
     <>
       <Card title="Accès essentiels (toujours visibles)">
-        <p className="text-sm text-surface-foreground">Accueil · Explorer · Créer · Live · Profil</p>
+        <p className="text-sm text-surface-foreground">Accueil · Découvrir · Modèles · Créer · LIVE · Profil</p>
       </Card>
-      <Card title="Raccourcis supplémentaires (2 maximum)">
+      <Card title="Menu Plus : raccourcis personnels (2 maximum)">
         {TAB_EXTRA_OPTIONS.map((id) => (
           <div key={id} className="flex items-center gap-2">
             <ToggleRow label={LABELS[id]} checked={prefs.tab_extras.includes(id)} onChange={() => toggle(id)} />
@@ -161,7 +161,7 @@ export function TabBarPrefs() {
             ) : null}
           </div>
         ))}
-        <Note>L'ordre choisi est celui de la barre, de gauche à droite après Accueil et Explorer.</Note>
+        <Note>Ces raccourcis sont accessibles depuis Accueil → Accès rapides → Plus. Les six destinations de la barre restent inchangées.</Note>
       </Card>
     </>
   );

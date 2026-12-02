@@ -40,6 +40,8 @@
   --color-gold: var(--gold);
   --color-gold-foreground: var(--gold-foreground);
   --color-electric: var(--electric);
+  --color-communication: var(--communication);
+  --color-communication-foreground: var(--communication-foreground);
   --color-electric-foreground: var(--electric-foreground);
   --color-destructive: var(--destructive);
   --color-on-media: oklch(0.98 0.005 265);
@@ -59,6 +61,8 @@
 
 :root {
   --radius: 0.875rem;
+  --communication: oklch(0.46 0.14 150);
+  --communication-foreground: oklch(0.99 0.003 150);
 
   --background: oklch(0.16 0.045 265);
   --foreground: oklch(0.97 0.006 260);
@@ -130,7 +134,7 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
   }
 }
 
@@ -221,3 +225,32 @@
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* Home-only mixed feed: existing cards and their interaction handlers are reused. */
+.social-feed .post-frame {
+  display: grid;
+  grid-template-rows: auto auto 22rem auto;
+  height: auto;
+  min-height: 0;
+  border-radius: var(--radius-xl);
+}
+.social-feed .post-author { position: relative; grid-row: 1; }
+.social-feed .post-caption { position: relative; grid-row: 2; padding: 0 1rem 1rem; }
+.social-feed .post-author .drop-shadow-md,
+.social-feed .post-caption .drop-shadow-md { filter: none; }
+.social-feed .post-media { position: relative; grid-row: 3; width: 100%; height: 22rem; object-fit: contain; background: var(--surface); }
+.social-feed .post-shade { display: none; }
+.social-feed .post-actions {
+  position: relative; grid-row: 4; right: auto; bottom: auto;
+  flex-direction: row; flex-wrap: wrap; justify-content: space-around;
+  gap: .75rem; padding: 1rem .75rem; border-top: 1px solid var(--border);
+}
+.social-feed .post-actions > span:first-child { width: 100%; max-width: none; background: transparent; color: var(--muted-foreground); }
+.social-feed .post-actions button { flex-direction: row; filter: none; gap: .35rem; }
+.social-feed .post-actions button svg { width: 1.25rem; height: 1.25rem; }
+.social-feed .post-playback-controls { bottom: 8.5rem; color: var(--color-on-media); }
+.social-feed .post-playback-controls button { color: var(--color-on-media); background: var(--color-media-scrim); }

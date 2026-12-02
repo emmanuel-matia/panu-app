@@ -7,7 +7,7 @@ import { HomeHeader } from "@/components/home/HomeHeader";
 import { HomeShortcuts } from "@/components/home/HomeShortcuts";
 import { LiveNowRow } from "@/components/home/LiveNowRow";
 import { StoriesRow } from "@/components/home/StoriesRow";
-import { SuggestionsRow } from "@/components/home/SuggestionsRow";
+import { HomeSportBanner, HomeTrends } from "@/components/home/HomeEditorial";
 import { StudioIaBar } from "@/components/home/StudioIaBar";
 import { AppShell } from "@/components/layout/AppShell";
 import { VideoPostList } from "@/components/video/VideoPostList";
@@ -55,11 +55,13 @@ function AccueilPage() {
       <div className="snap-start scroll-mt-20">
         <StoriesRow />
         <LiveNowRow />
-        <StudioIaBar />
-        <SuggestionsRow />
         <HomeShortcuts trending={trending} />
+        <StudioIaBar />
+        <HomeSportBanner />
+        <HomeTrends />
       </div>
       <VideoPostList
+        social
         mode={trending ? "trending" : "recent"}
         emptyTitle={trending ? "Aucune tendance pour le moment" : "Aucun contenu pour le moment"}
         emptyDescription={

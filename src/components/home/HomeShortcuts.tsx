@@ -1,66 +1,45 @@
 import { Link } from "@tanstack/react-router";
-import { Briefcase, Clapperboard, Compass, Globe2, GraduationCap, Radio, ShoppingBag, type LucideIcon } from "lucide-react";
+import { ArrowRight, Briefcase, CircleHelp, GraduationCap, Grid2X2, Radio, ShoppingBag, Trophy, Tv, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useSettings } from "@/hooks/useSettings";
 
-import { cn } from "@/lib/utils";
+const EXTRA = {
+  messages: { to: "/messages", label: "Messages" },
+  notifications: { to: "/notifications", label: "Notifications" },
+  marketplace: { to: "/marketplace", label: "Marketplace" },
+  formations: { to: "/formations", label: "Formations" },
+} as const;
+const tile = "flex h-auto min-w-0 flex-col items-center justify-center gap-2 rounded-lg border border-border bg-surface px-1 py-3 text-foreground hover:bg-muted";
 
-type Shortcut = { label: string; icon: LucideIcon; tone: string } & (
-  | { to: "/live" | "/marketplace" | "/formations" }
-  | { to: "/decouvrir"; search: { categorie: string } }
-);
-
-const SHORTCUTS: Shortcut[] = [
-  { label: "Live", icon: Radio, tone: "text-destructive", to: "/live" },
-  { label: "Marketplace", icon: ShoppingBag, tone: "text-gold", to: "/marketplace" },
-  { label: "Formations", icon: GraduationCap, tone: "text-accent", to: "/formations" },
-  { label: "Afrique", icon: Globe2, tone: "text-electric", to: "/decouvrir", search: { categorie: "Afrique" } },
-  { label: "Business", icon: Briefcase, tone: "text-gold", to: "/decouvrir", search: { categorie: "Business" } },
-];
-
-/** Accès rapides de l'accueil : Découvrir et Modèles en grand, puis les autres espaces de PANU. */
 export function HomeShortcuts({ trending }: { trending: boolean }) {
   void trending;
+  const { prefs } = useSettings();
   return (
-    <div className="space-y-3 pb-2">
-      <div className="grid grid-cols-2 gap-3 px-4">
-        <Link
-          to="/decouvrir"
-          className="flex flex-col items-center gap-1 rounded-3xl bg-gradient-to-br from-electric to-primary px-3 py-4 text-center text-primary-foreground shadow-glow"
-        >
-          <Compass className="size-8" strokeWidth={1.75} />
-          <span className="text-base font-bold">Découvrir</span>
-          <span className="text-[0.6875rem] opacity-90">Vidéos, photos, tendances</span>
-        </Link>
-        <Link
-          to="/modeles"
-          className="flex flex-col items-center gap-1 rounded-3xl bg-brand px-3 py-4 text-center text-primary-foreground shadow-glow"
-        >
-          <Clapperboard className="size-8" strokeWidth={1.75} />
-          <span className="text-base font-bold">Modèles</span>
-          <span className="text-[0.6875rem] opacity-90">Templates IA réutilisables</span>
-        </Link>
+    <section aria-label="Accès rapides" className="border-y border-border bg-surface-gradient px-4 py-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-lg font-bold"><Zap className="size-5 text-gold" /> Accès rapides</h2>
+        <Link to="/decouvrir" className="flex items-center gap-1 text-xs font-bold text-electric">Tout voir <ArrowRight className="size-4" /></Link>
       </div>
-      <nav aria-label="Raccourcis" className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
-        {SHORTCUTS.map((s) => {
-          const className = cn(
-            "flex w-[4.5rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border border-border bg-surface px-1 py-2.5 transition-colors hover:bg-muted",
-          );
-          const inner = (
-            <>
-              <s.icon className={cn("size-6", s.tone)} strokeWidth={1.75} />
-              <span className="text-[0.6875rem] font-medium text-foreground">{s.label}</span>
-            </>
-          );
-          return "search" in s ? (
-            <Link key={s.label} to={s.to} search={s.search} className={className}>
-              {inner}
-            </Link>
-          ) : (
-            <Link key={s.label} to={s.to} className={className}>
-              {inner}
-            </Link>
-          );
-        })}
-      </nav>
-    </div>
+      <div className="grid grid-cols-5 gap-2">
+        <Button disabled className={tile} title="PANU TV n’est pas encore disponible"><Tv className="size-6 text-electric" /><span className="text-[0.625rem] sm:text-xs">PANU TV</span><span className="text-[0.5625rem] text-muted-foreground">Bientôt</span></Button>
+        <Button asChild className={tile}><Link to="/decouvrir" search={{ categorie: "Sport" }}><Trophy className="size-6 text-gold" /><span className="text-[0.625rem] sm:text-xs">PANU Sport</span></Link></Button>
+        <Button asChild className={tile}><Link to="/live"><Radio className="size-6 text-destructive" /><span className="text-[0.625rem] sm:text-xs">PANU Live</span></Link></Button>
+        <Button disabled className={tile} title="Emploi n’est pas encore disponible"><Briefcase className="size-6 text-electric" /><span className="text-[0.625rem] sm:text-xs">Emploi</span><span className="text-[0.5625rem] text-muted-foreground">Bientôt</span></Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button className={tile}><Grid2X2 className="size-6 text-accent" /><span className="text-[0.625rem] sm:text-xs">Plus</span></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-2rem)]">
+            <DropdownMenuLabel>Les espaces PANU</DropdownMenuLabel>
+            <DropdownMenuItem asChild><Link to="/marketplace"><ShoppingBag /> Marketplace</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/formations"><GraduationCap /> Formations</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/decouvrir" search={{ categorie: "Afrique" }}>Afrique</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/decouvrir" search={{ categorie: "Business" }}>Business</Link></DropdownMenuItem>
+            {prefs.tab_extras.filter(id => id === "messages" || id === "notifications").map(id => <DropdownMenuItem key={id} asChild><Link to={EXTRA[id].to}>{EXTRA[id].label}</Link></DropdownMenuItem>)}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled><CircleHelp /> PANU TV · Emploi : bientôt</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </section>
   );
 }
