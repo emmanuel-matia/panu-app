@@ -1,4 +1,6 @@
-import { liveDb, cf, closeSession, watchHash } from './live.server';
+import { liveDb } from './live.server';
+import { liveRoomName, setPublish } from './livekit.server';
+const revoke=(streamId:string,userId:string)=>setPublish(liveRoomName(streamId),userId,{publish:false,data:true});
 import { assertPanelAction, assertPanelPublish, type PanelAction, type PanelStatus } from './live-panel-rules';
 import { createViewerServerClient, signStoragePaths } from './supabase-public.server';
 
@@ -43,64 +45,37 @@ export async function panelCommandFor(streamId:string,actor:string,action:PanelA
  } else {
   if(!member) throw new Error('Invité introuvable.');
   // Closing the actual upstream session makes host moderation effective even for a modified client.
-  if(['mute','camera','remove','reject','leave'].includes(action)) await closeSession(member.cf_session_id);
-  const status=action==='accept'?'accepted':action==='reject'?'rejected':action==='remove'?'removed':action==='leave'?'left':member.status==='connected'?'accepted':member.status;
-  const {error}=await db.from('live_panel_members').update({status,updated_at:now,...(action==='mute'?{muted_by_host:muted}:{}),...(action==='camera'?{camera_off_by_host:muted}:{}),...(action==='reject'?{invite_expires_at:null}:{}),...(action==='accept'?{invite_expires_at:new Date(Date.now()+60000).toISOString()}:{}),...(['mute','camera','remove','reject','leave'].includes(action)?{cf_session_id:null,video_track:null,audio_track:null}:{})}).eq('stream_id',streamId).eq('user_id',target).eq('status',member.status).eq('updated_at',member.updated_at);
+  // Revoking LiveKit publish rights server-side makes moderation effective even for a modified client.
+  const room=liveRoomName(streamId);
+  if(['remove','reject','leave'].includes(action)) await revoke(streamId,target);
+  if(action==='mute'||action==='camera') await setPublish(room,target,{publish:true,data:true,mic:!(action==='mute'?muted:member.muted_by_host),camera:!(action==='camera'?muted:member.camera_off_by_host)});
+  if(action==='accept') await setPublish(room,target,{publish:true,data:true,mic:!member.muted_by_host,camera:!member.camera_off_by_host});
+  const status=action==='accept'?'accepted':action==='reject'?'rejected':action==='remove'?'removed':action==='leave'?'left':member.status;
+  const {error}=await db.from('live_panel_members').update({status,updated_at:now,...(action==='mute'?{muted_by_host:muted}:{}),...(action==='camera'?{camera_off_by_host:muted}:{}),...(action==='reject'?{invite_expires_at:null}:{}),...(action==='accept'?{invite_expires_at:new Date(Date.now()+60000).toISOString()}:{})}).eq('stream_id',streamId).eq('user_id',target).eq('status',member.status).eq('updated_at',member.updated_at);
   if(error) throw new Error('Gestion de l’invité non enregistrée.');
  }
  return {ok:true};
 }
 export async function closePanelMembers(streamId:string) {
  const db=await liveDb();
- const {data:sessions,error:readError}=await db.from('live_panel_members').select('cf_session_id').eq('stream_id',streamId).in('status',['requested','invited','accepted','connected']);
+ const {data:sessions,error:readError}=await db.from('live_panel_members').select('user_id').eq('stream_id',streamId).in('status',['requested','invited','accepted','connected']);
  if(readError) throw new Error('Connexions invité indisponibles.');
  const {data:members,error}=await db.from('live_panel_members').update({status:'left',cf_session_id:null,video_track:null,audio_track:null,updated_at:new Date().toISOString()}).eq('stream_id',streamId).in('status',['requested','invited','accepted','connected']).select('user_id');
  if(error) throw new Error('Fermeture des invités impossible.');
- await Promise.all((sessions??[]).map(s=>closeSession(s.cf_session_id)));
+ await Promise.all((sessions??[]).map(s=>revoke(streamId,s.user_id)));
  return members;
 }
-export async function publishPanel(streamId:string,userId:string,offer:{type:'offer'|'answer';sdp:string},tracks:{mid:string;kind:'audio'|'video'}[]) {
+/** Called once the guest's LiveKit tracks are published: marks the seat connected and (re)grants rights. */
+export async function publishPanel(streamId:string,userId:string) {
  const {db,stream}=await panelAccess(streamId,userId);
- const {data:member}=await db.from('live_panel_members').select('*').eq('stream_id',streamId).eq('user_id',userId).single();
- assertPanelPublish(userId,userId===stream.host_id?'accepted':(member?.status as PanelStatus)??null,stream.panel_open);
- if(userId===stream.host_id && !member) {
-  const {error}=await db.from('live_panel_members').insert({stream_id:streamId,user_id:userId,role:'host',status:'accepted'});
-  if(error) throw new Error('Connexion du présentateur non enregistrée.');
-  return publishPanel(streamId,userId,offer,tracks);
- }
+ const {data:member}=await db.from('live_panel_members').select('*').eq('stream_id',streamId).eq('user_id',userId).maybeSingle();
+ if(userId===stream.host_id) return {ok:true};
+ assertPanelPublish(userId,(member?.status as PanelStatus)??null,stream.panel_open);
  if(!member) throw new Error('Invitation non acceptée.');
- const session=await cf('/sessions/new');if(!session.sessionId) throw new Error('Connexion invité indisponible.');
- const sessionId=session.sessionId,video=`pv-${crypto.randomUUID()}`,audio=`pa-${crypto.randomUUID()}`;
- try {
-  const sent=tracks.filter(t=>(t.kind!=='audio'||!member.muted_by_host)&&(t.kind!=='video'||!member.camera_off_by_host));
-  if(!sent.length) throw new Error('Caméra et micro suspendus par le présentateur.');
-  const pushed=await cf(`/sessions/${sessionId}/tracks/new`,{sessionDescription:offer,tracks:sent.map(t=>({location:'local',mid:t.mid,trackName:t.kind==='video'?video:audio}))});
-  if(!pushed.sessionDescription) throw new Error('Caméra invité non connectée.');
-  const {data:saved,error}=await db.from('live_panel_members').update({cf_session_id:sessionId,video_track:sent.some(t=>t.kind==='video')?video:null,last_seen_at:new Date().toISOString(),invite_expires_at:null,audio_track:sent.some(t=>t.kind==='audio')?audio:null,status:'connected',updated_at:new Date().toISOString()}).eq('stream_id',streamId).eq('user_id',userId).eq('status',member.status).eq('updated_at',member.updated_at).select('user_id');
-  if(error||!saved?.length) throw new Error('Invitation modifiée : reconnectez-vous.');
-  const {data:check}=await db.from('live_streams').select('panel_open,status').eq('id',streamId).single();
-  if(!check?.panel_open||check.status==='ended') throw new Error('Panel fermé.');
-  await closeSession(member.cf_session_id);return {answer:pushed.sessionDescription};
- } catch(e) {await closeSession(sessionId);throw e;}
-}
-export async function receivePanel(streamId:string,userId:string,targetId:string) {
- const {db,stream}=await panelAccess(streamId,userId);
- const {data:mine}=await db.from('live_panel_members').select('status').eq('stream_id',streamId).eq('user_id',userId).maybeSingle();
- // Receiving guest tracks never grants publishing permissions.
- void mine;
- const {data:target}=await db.from('live_panel_members').select('*').eq('stream_id',streamId).eq('user_id',targetId).eq('status','connected').single();
- if(!stream.panel_open || targetId===userId || !target?.cf_session_id || (!target.video_track&&!target.audio_track)) throw new Error('Invité non connecté.');
- const created=await cf('/sessions/new');if(!created.sessionId) throw new Error('Réception du panel indisponible.');
- const sessionId=created.sessionId;
- try {
-  const tracks=[...(!target.camera_off_by_host&&target.video_track?[target.video_track]:[]),...(!target.muted_by_host&&target.audio_track?[target.audio_track]:[])];
-  const pulled=await cf(`/sessions/${sessionId}/tracks/new`,{tracks:tracks.map(trackName=>({location:'remote',sessionId:target.cf_session_id,trackName}))});
-  if(!pulled.sessionDescription) throw new Error('Flux invité indisponible.');
-  const token=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
-  const {error}=await db.from('live_watch_sessions').insert({stream_id:streamId,user_id:userId,rtc_session_id:sessionId,token_hash:await watchHash(token)});
-  if(error) throw new Error('Réception non enregistrée.');
-  return {watchToken:token,offer:pulled.sessionDescription};
- }catch(e){await closeSession(sessionId);throw e;}
+ const {data:saved,error}=await db.from('live_panel_members').update({last_seen_at:new Date().toISOString(),invite_expires_at:null,status:'connected',updated_at:new Date().toISOString()}).eq('stream_id',streamId).eq('user_id',userId).in('status',['accepted','connected']).select('user_id');
+ if(error||!saved?.length) throw new Error('Invitation modifiée : reconnectez-vous.');
+ await setPublish(liveRoomName(streamId),userId,{publish:true,data:true,mic:!member.muted_by_host,camera:!member.camera_off_by_host});
+ return {ok:true};
 }
 export async function expirePanelMembers(streamId:string) {
  const db=await liveDb();const now=Date.now();
@@ -112,7 +87,7 @@ export async function expirePanelMembers(streamId:string) {
   if(!expired&&!gone)continue;
   const {data:changed,error:e}=await db.from('live_panel_members').update({status:expired?'rejected':'left',cf_session_id:null,video_track:null,audio_track:null,updated_at:new Date().toISOString()}).eq('stream_id',streamId).eq('user_id',r.user_id).eq('updated_at',r.updated_at).select('user_id');
   if(e) throw new Error('Expiration du panel impossible.');
-  if(changed?.length)await closeSession(r.cf_session_id);
+  if(changed?.length)await revoke(streamId,r.user_id);
  }
 }
 export async function panelBeat(streamId:string,userId:string) {

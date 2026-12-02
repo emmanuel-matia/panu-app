@@ -42,7 +42,14 @@ export const quoteGift = createServerFn({method:'POST'}).middleware([requireSupa
 export const sendGift = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>giftSendInputSchema.parse(input)).handler(async({context,data})=>{
   const result=await context.supabase.rpc('gift_send',{_gift:data.giftId,_kind:data.kind,_target:data.targetId,_expected_price:Number(data.expectedPrice),_request:data.requestId,_message:data.message});
   if(result.error) throw new Error(result.error.message);
-  return z.object({id:z.string().uuid(),duplicate:z.boolean(),balance:z.string()}).parse(result.data);
+  const sent=z.object({id:z.string().uuid(),duplicate:z.boolean(),balance:z.string()}).parse(result.data);
+  if(data.kind==='live' && !sent.duplicate){
+    // Animation signal sent by the server only after the atomic debit succeeded, never by the browser.
+    const {data:me}=await context.supabase.from('profiles').select('display_name,username').eq('id',context.userId).single();
+    const lk=await import('./livekit.server');
+    await lk.roomBroadcast(lk.liveRoomName(data.targetId),{t:'gift',id:sent.id,giftId:data.giftId,sender:me?.display_name||me?.username||'Membre PANU'});
+  }
+  return sent;
 });
 export const getGiftHistory = createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({direction:z.enum(['sent','received','admin']),offset:z.number().int().min(0).max(1000000).default(0)}).parse(input)).handler(async({context,data})=>{
   const result=await context.supabase.rpc('gift_history',{_direction:data.direction,_offset:data.offset});

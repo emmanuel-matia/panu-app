@@ -8,6 +8,15 @@
 - [ ] Étape 4 après validation : montage vidéo/audio multipiste, voix, transitions, sauvegardes et export réel.
 - [ ] Étape 5 : essais physiques Android, caméra avant/arrière, sauvegarde téléphone et publication ; appareil requis. Bibliothèque musicale conditionnée à des droits vérifiés.
 
+## PANU LIVE sur LiveKit — 2 décembre 2026
+- [x] Transport vidéo LIVE migré vers LiveKit Cloud (salle par direct, jetons serveur, spectateurs en réception seule, invités publiés après acceptation, salle fermée à la fin).
+- [x] Studio : aperçu caméra, retournement, micro, flash, titre, miniature, effets, arrière-plans virtuels (flou, photo galerie, modèles PANU) avec repli.
+- [x] Cœurs gratuits en temps réel, cadeaux réels via `gift_send` avec animation envoyée par le serveur.
+- [x] Essai navigateur deux comptes réussi (caméras simulées).
+- [ ] Essais sur deux téléphones Android réels (caméra arrière, micro, son, flash, découpe de personne).
+- [ ] Envoi d’une rose réelle : nécessite un solde de Coins réellement acheté.
+- [ ] PANU CALL (appels privés audio/vidéo LiveKit) : étape suivante après validation.
+
 ## Finalisation PANU LIVE — 29 novembre 2026
 - [ ] Conserver Cloudflare Calls et les commandes existantes ; invitations externes et membres PANU réelles, sans déclarer une arrivée avant la lecture effective.
 - [ ] Étendre le panel à dix invités en plus de l’hôte, avec demandes, contrôles micro/caméra et grille dynamique réelle.

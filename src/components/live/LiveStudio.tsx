@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { SwitchCamera, Zap, ZapOff, Mic, MicOff, Settings, X, Pencil, Globe, ImagePlus, Radio, Square, Eye, Sparkles, Gift, Share2, MoreHorizontal, Pause, Play, RefreshCw, Smile, Send, Ban } from 'lucide-react';
+import { SwitchCamera, Zap, ZapOff, Mic, MicOff, Settings, X, Pencil, Globe, ImagePlus, Radio, Square, Eye, Sparkles, Gift, Share2, MoreHorizontal, Pause, Play, RefreshCw, Smile, Send, Ban, Users } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLivePanel } from '@/hooks/useLivePanel';
 import { PanelHostControls, SpectatorMenu } from './PanelControls';
-import { PanelMedia } from './PanelMedia';
+import { useLiveRoom, type RoomMessage } from '@/hooks/useLiveRoom';
+import { GuestTile, RoomAudio } from './RoomTrack';
+import { LiveGiftPanel, LiveGiftArrivals } from './LiveGiftPanel';
+import { loadSegmenter, segmentInto } from '@/lib/live-segmenter';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { startLive, liveHeartbeat, endLive, liveComments, hostAudience } from '@/lib/live.functions';
 import { Button } from '@/components/ui/button';
-import { waitIce, localSdp } from '@/lib/live-peer';
 import { composeLiveCard, loadImage } from '@/lib/live-card';
 import { shareLink } from '@/lib/share-link';
 import { publicInteraction,moderatePublicComment } from '@/lib/public-interactions.functions';
 import { LIVE_COMMENT_MAX } from '@/lib/live-rules';
-import { createRenderer, DEFAULT_LOOK, EFFECT_OPTIONS, CATEGORY_LABELS, canvasFilter, type EffectCategory, type LiveLook } from '@/lib/live-effects';
+import { createRenderer, needsSegmentation, DEFAULT_LOOK, EFFECT_OPTIONS, CATEGORY_LABELS, canvasFilter, type EffectCategory, type LiveLook } from '@/lib/live-effects';
 const panuLogo = '/favicon.png';
 
 const OUT_W = 720, OUT_H = 1280;
@@ -33,9 +35,10 @@ export function LiveStudio() {
   const { user, profile } = useAuth(); const navigate = useNavigate();
   const canvas = useRef<HTMLCanvasElement>(null); const cam = useRef<HTMLVideoElement>(null); const source = useRef<HTMLVideoElement>(null);
   const camStream = useRef<MediaStream | null>(null); const out = useRef<MediaStream | null>(null);
-  const peer = useRef<RTCPeerConnection | null>(null); const id = useRef<string | null>(null);
+  const id = useRef<string | null>(null);
   const look = useRef<LiveLook>(DEFAULT_LOOK); const paused = useRef(false); const busy = useRef(false); const disposed = useRef(false);
-  const retry = useRef<ReturnType<typeof setTimeout> | null>(null); const reconnect = useRef<() => void>(() => {});
+  const segmenter = useRef<Awaited<ReturnType<typeof loadSegmenter>> | null>(null);
+  const bgImage = useRef<HTMLImageElement | null>(null); const mask = useRef<HTMLCanvasElement | null>(null);
   const coverPath = useRef<string | undefined>(undefined);
   const audioGraph = useRef<{ ctx: AudioContext; dest: MediaStreamAudioDestinationNode } | null>(null);
 
@@ -48,7 +51,11 @@ export function LiveStudio() {
   const [mode, setMode] = useState<'camera' | 'prerecorded'>('camera'); const [fileUrl, setFileUrl] = useState<string | null>(null); const [rights, setRights] = useState(false);
   const [hearts, setHearts] = useState<{ id: number; x: number; e: string }[]>([]);
 
-  const panel=useLivePanel(streamId,user?.id,true);
+  const [likes, setLikes] = useState(0); const [bgNote, setBgNote] = useState('');
+  const onRoom = (m: RoomMessage) => { if (m.t === 'heart') { setLikes(n => n + 1); heart('❤️'); } };
+  const lkRoom = useLiveRoom(onRoom);
+  const panel=useLivePanel(streamId,user?.id,true,lkRoom);
+  const guests = lkRoom.tiles.filter(t => !t.isLocal);
   const [selected,setSelected]=useState<{id:string;displayName:string;username:string}|null>(null);
   look.current = lk;
   useWakeLock(Boolean(streamId) && ['live','paused','reconnecting','connecting'].includes(state));
@@ -61,12 +68,20 @@ export function LiveStudio() {
   useEffect(() => {
     disposed.current = false; const c = canvas.current; if(!c)return; c.width = OUT_W; c.height = OUT_H;
     const draw = createRenderer(c); let raf = 0;
-    const loop = () => { const v = mode === 'camera' ? cam.current : source.current; if (v && !paused.current) draw(v, look.current); raf = requestAnimationFrame(loop); };
+    const loop = () => {
+      const v = mode === 'camera' ? cam.current : source.current;
+      if (v && !paused.current) {
+        const seg = segmenter.current; let m: HTMLCanvasElement | null = null;
+        if (seg && needsSegmentation(look.current) && v.readyState >= 2) { mask.current ??= document.createElement('canvas'); try { if (segmentInto(seg, v, mask.current, performance.now())) m = mask.current; } catch { /* frame skipped */ } }
+        draw(v, look.current, { mask: m, image: bgImage.current });
+      }
+      raf = requestAnimationFrame(loop);
+    };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [mode]);
   useEffect(() => { if (mode === 'camera') void camera('user'); return () => { disposed.current = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (retry.current) clearTimeout(retry.current); peer.current?.close(); camStream.current?.getTracks().forEach(t => t.stop()); if (id.current) void endLive({ data: { streamId: id.current } }).catch(() => undefined); void audioGraph.current?.ctx.close().catch(() => undefined); }, []);
+  useEffect(() => () => { void lkRoom.disconnect(); camStream.current?.getTracks().forEach(t => t.stop()); if (id.current) void endLive({ data: { streamId: id.current } }).catch(() => undefined); void audioGraph.current?.ctx.close().catch(() => undefined); }, []);
   useEffect(() => { if (!cover) { setCoverUrl(null); return; } const u = URL.createObjectURL(cover); setCoverUrl(u); return () => URL.revokeObjectURL(u); }, [cover]);
 
   function outputStream() {
@@ -76,8 +91,7 @@ export function LiveStudio() {
   async function attachAudio(track: MediaStreamTrack | undefined) {
     const o = outputStream(); o.getAudioTracks().forEach(t => o.removeTrack(t));
     if (track) { track.enabled = mic && !paused.current; o.addTrack(track); }
-    const sender = peer.current?.getSenders().find(s => s.track?.kind === 'audio' || (!s.track && s !== peer.current?.getSenders()[0]));
-    if (sender && track) await sender.replaceTrack(track);
+    if (track && lkRoom.state === 'connected') await lkRoom.replace(track, 'mic').catch(() => undefined);
   }
   async function camera(next: Facing = facing) {
     setError('');
@@ -128,20 +142,29 @@ export function LiveStudio() {
       if (mode === 'camera' && !camStream.current) await camera();
       if (!isRetry) await prepareCover();
       const m = outputStream(); if (!m.getVideoTracks().length) throw new Error('Aucune source vidéo disponible.');
-      peer.current?.close(); const pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle' }); peer.current = pc;
-      m.getTracks().forEach(t => pc.addTransceiver(t, { direction: 'sendonly', streams: [m] }));
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected') setState(paused.current ? 'paused' : 'live');
-        if (['failed', 'disconnected'].includes(pc.connectionState) && !disposed.current) { setState('reconnecting'); if (!retry.current) retry.current = setTimeout(() => { retry.current = null; reconnect.current(); }, 5000); }
-      };
-      await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc);
-      const tracks = pc.getTransceivers().flatMap(t => t.mid && t.sender.track ? [{ mid: t.mid, kind: t.sender.track.kind as 'video' | 'audio' }] : []);
-      const r = await startLive({ data: { title: title.trim(), offer: localSdp(pc), tracks, coverPath: coverPath.current, sourceKind: mode, ...(id.current ? { streamId: id.current } : {}) } });
-      id.current = r.streamId; setStreamId(r.streamId); await pc.setRemoteDescription(r.answer); setState(paused.current ? 'paused' : 'live');
+      const r = await startLive({ data: { title: title.trim(), coverPath: coverPath.current, sourceKind: mode, ...(id.current ? { streamId: id.current } : {}) } });
+      id.current = r.streamId; setStreamId(r.streamId);
+      // Same LiveKit room for host, guests and spectators; the key stays on the server, only a scoped token arrives here.
+      await lkRoom.connect(r.url, r.token);
+      await lkRoom.publish(m.getVideoTracks()[0]!, 'camera');
+      const at = m.getAudioTracks()[0]; if (at) await lkRoom.publish(at, 'mic');
+      setState(paused.current ? 'paused' : 'live');
     } catch (e) { setError(e instanceof Error ? e.message : 'Diffusion impossible.'); setState(id.current ? 'reconnecting' : 'idle'); }
     finally { busy.current = false; }
   }
-  reconnect.current = () => { void publish(true); };
+  useEffect(() => { if (!streamId) return; if (lkRoom.state === 'reconnecting') setState('reconnecting'); else if (lkRoom.state === 'connected' && state === 'reconnecting') setState(paused.current ? 'paused' : 'live'); else if (lkRoom.state === 'disconnected' && state !== 'ended') setState('reconnecting'); }, [lkRoom.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Virtual background: load on-device segmentation only when chosen; fall back to the plain camera.
+  useEffect(() => {
+    if (!needsSegmentation(lk)) { setBgNote(''); return; }
+    if (lk.fond === 'photo' && !bgImage.current) setBgNote('Choisissez une photo de la galerie pour l’arrière-plan.');
+    if (segmenter.current) return;
+    setBgNote('Préparation de l’arrière-plan virtuel…');
+    loadSegmenter().then(sg => { segmenter.current = sg; setBgNote(lk.fond === 'photo' && !bgImage.current ? 'Choisissez une photo de la galerie pour l’arrière-plan.' : ''); }).catch(() => setBgNote('Arrière-plan virtuel non pris en charge sur cet appareil : la caméra normale est diffusée.'));
+  }, [lk.fond]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function pickBackground(f: File | undefined) {
+    if (!f) return; if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 10 * 1024 * 1024) { setBgNote('Arrière-plan : JPG, PNG ou WebP, 10 Mo maximum.'); return; }
+    const img = new Image(); img.src = URL.createObjectURL(f); await img.decode().catch(() => undefined); bgImage.current = img; setLk({ ...look.current, fond: 'photo' }); setBgNote(segmenter.current ? '' : 'Préparation de l’arrière-plan virtuel…');
+  }
 
   useEffect(() => {
     if (!streamId) return; let running = false;
@@ -156,7 +179,7 @@ export function LiveStudio() {
   }
   async function stop() {
     if (!streamId || !window.confirm('Terminer ce direct pour tous les spectateurs ?')) return;
-    try { await endLive({ data: { streamId } }); id.current = null; setStreamId(null); peer.current?.close(); camStream.current?.getTracks().forEach(t => t.stop()); camStream.current = null; source.current?.pause(); setState('ended'); }
+    try { await endLive({ data: { streamId } }); id.current = null; setStreamId(null); await lkRoom.disconnect(); camStream.current?.getTracks().forEach(t => t.stop()); camStream.current = null; source.current?.pause(); setState('ended'); }
     catch (e) { setError(e instanceof Error ? e.message : 'Arrêt impossible.'); }
   }
   // Le partage ouvre la feuille native : la page reste montée, la connexion n'est jamais fermée.
@@ -175,7 +198,9 @@ export function LiveStudio() {
       <video ref={cam} muted playsInline className="hidden" />
       <video ref={source} src={fileUrl ?? undefined} loop playsInline className="hidden" />
       <canvas ref={canvas} aria-label="Aperçu de la caméra" className="absolute inset-0 h-full w-full object-cover" style={{ transform: mirror ? 'scaleX(-1)' : undefined }} />
-      {panel.remote.size?<div className={'absolute inset-x-3 top-32 grid h-[40%] gap-2 '+(panel.data?.layout==='panel'?'grid-cols-3':'grid-cols-2')}>{Array.from(panel.remote).map(([uid,media])=><PanelMedia key={uid} stream={media} name={panel.data?.members.find(m=>m.userId===uid)?.displayName??'Intervenant'} cameraOff={panel.data?.members.find(m=>m.userId===uid)?.cameraOff}/>)}</div>:null}
+      <RoomAudio tiles={lkRoom.tiles} muted={false} />
+      {guests.length?<div className={'absolute inset-x-3 top-32 grid h-[40%] gap-2 '+(panel.data?.layout==='panel'?'grid-cols-3':'grid-cols-2')}>{guests.map(t=><GuestTile key={t.identity} tile={t}/>)}</div>:null}
+      {live && streamId ? <LiveGiftArrivals streamId={streamId} /> : null}
       <SpectatorMenu spectator={selected} onClose={()=>setSelected(null)} panel={panel}/>
       <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-media-scrim to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-media-scrim via-media-scrim/60 to-transparent" />
@@ -207,7 +232,7 @@ export function LiveStudio() {
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e => { coverPath.current = undefined; setCover(e.target.files?.[0] ?? null); }} />
               </label>
             </div>
-            <EffectsPanel cat={cat} setCat={setCat} look={lk} setLook={setLk} />
+            <EffectsPanel cat={cat} setCat={setCat} look={lk} setLook={setLk} onPhoto={f => void pickBackground(f)} note={bgNote} />
             {error ? <p role="alert" className="rounded-xl bg-destructive/90 px-3 py-2 text-sm text-destructive-foreground">{error}</p> : null}
             <button disabled={state === 'connecting'} onClick={() => void publish()} className="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-primary text-lg font-bold text-primary-foreground shadow-lg disabled:opacity-60">
               <Radio className="size-6" />{state === 'connecting' ? 'CONNEXION…' : 'DÉMARRER LE LIVE'}
@@ -233,13 +258,13 @@ export function LiveStudio() {
             {hearts.map(h => <span key={h.id} className="absolute bottom-0 animate-[live-float_2.2s_ease-out_forwards] text-3xl" style={{ right: h.x }}>{h.e}</span>)}
           </div>
           <div className="absolute inset-x-0 bottom-0 space-y-3 px-4 pb-[max(env(safe-area-inset-bottom),16px)]">
-            <Button variant="outline" size="sm" onClick={()=>setSheet('panel')}>Panel / Invités</Button>
-            <OverlayChat streamId={streamId ?? ""} onHeart={() => heart()} />
+            <p className="text-sm font-semibold [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">❤️ {likes.toLocaleString('fr-FR')} cœurs reçus</p>
+            <OverlayChat streamId={streamId ?? ""} onHeart={() => { heart("❤️"); setLikes(n => n + 1); void lkRoom.send({ t: "heart" }); }} />
             {error ? <p role="alert" className="rounded-xl bg-destructive/90 px-3 py-2 text-sm text-destructive-foreground">{error}</p> : null}
-            {state === 'reconnecting' ? <button onClick={() => void publish(true)} className="flex w-full items-center justify-center gap-2 rounded-full bg-media-scrim py-2 text-sm"><RefreshCw className="size-4" />Reconnecter</button> : null}
+            {state === 'reconnecting' && lkRoom.state !== 'reconnecting' ? <button onClick={() => void publish(true)} className="flex w-full items-center justify-center gap-2 rounded-full bg-media-scrim py-2 text-sm"><RefreshCw className="size-4" />Reconnecter</button> : null}
             <div className="grid grid-cols-5 gap-1">
               <button className="flex flex-col items-center gap-1 text-xs" onClick={() => setSheet('effects')}><span className="grid size-11 place-items-center rounded-full bg-media-scrim"><Sparkles className="size-5" /></span>Effets</button>
-              <button className="flex flex-col items-center gap-1 text-xs" onClick={() => heart('🌹')}><span className="grid size-11 place-items-center rounded-full bg-media-scrim text-xl">🌹</span>Rose</button>
+              <button className="flex flex-col items-center gap-1 text-xs" onClick={() => setSheet('panel')}><span className="grid size-11 place-items-center rounded-full bg-media-scrim"><Users className="size-5" /></span>Invités</button>
               <button className="flex flex-col items-center gap-1 text-xs" onClick={() => setSheet('gifts')}><span className="grid size-11 place-items-center rounded-full bg-media-scrim"><Gift className="size-5" /></span>Cadeau</button>
               <button className="flex flex-col items-center gap-1 text-xs" onClick={() => void share()}><span className="grid size-11 place-items-center rounded-full bg-media-scrim"><Share2 className="size-5" /></span>Partager</button>
               <button className="flex flex-col items-center gap-1 text-xs" onClick={() => setSheet('more')}><span className="grid size-11 place-items-center rounded-full bg-media-scrim"><MoreHorizontal className="size-5" /></span>Plus</button>
@@ -253,10 +278,10 @@ export function LiveStudio() {
         <div className="absolute inset-0 z-10 flex items-end bg-media-scrim" onClick={() => setSheet('')}>
           <div className="w-full space-y-3 rounded-t-3xl bg-card p-5 pb-[max(env(safe-area-inset-bottom),20px)] text-card-foreground" onClick={e => e.stopPropagation()}>
             {sheet === 'panel' ? <PanelHostControls panel={panel}/> : null}
-            {sheet === 'effects' ? <EffectsPanel cat={cat} setCat={setCat} look={lk} setLook={setLk} /> : null}
+            {sheet === 'effects' ? <EffectsPanel cat={cat} setCat={setCat} look={lk} setLook={setLk} onPhoto={f => void pickBackground(f)} note={bgNote} /> : null}
             {sheet === 'viewers' ? <><h2 className="font-semibold">{audience.data?.viewersCount ?? count} spectateurs connectés</h2><p className="text-sm text-muted-foreground">{audience.data?.anonymousCount ?? 0} visiteurs sans compte</p><div className="max-h-72 space-y-3 overflow-y-auto">{audience.data?.users.map(v=><Button key={v.id} variant="ghost" className="flex h-auto w-full justify-start gap-3 text-left" onClick={()=>setSelected(v)}>{v.avatarUrl ? <img src={v.avatarUrl} alt="" className="size-9 rounded-full object-cover"/> : <span className="grid size-9 place-items-center rounded-full bg-muted">{v.displayName.slice(0,1)}</span>}<span>{v.displayName}<span className="block text-xs text-muted-foreground">@{v.username}</span></span></Button>)}</div></> : null}
             {sheet === 'audience' ? <><h2 className="font-semibold">Qui peut voir ?</h2><p className="text-sm text-muted-foreground">Les directs PANU sont actuellement publics : tout le monde peut les regarder. Les audiences restreintes (abonnés, amis) arriveront plus tard.</p></> : null}
-            {sheet === 'gifts' ? <><h2 className="font-semibold">Cadeaux</h2><p className="text-sm text-muted-foreground">Les cadeaux virtuels seront disponibles quand la monétisation PANU sera activée. Aucun paiement ni revenu n’est simulé aujourd’hui.</p></> : null}
+            {sheet === 'gifts' && streamId ? <><h2 className="font-semibold">Cadeaux reçus</h2><LiveGiftPanel streamId={streamId} host /></> : null}
             {sheet === 'more' ? <><h2 className="font-semibold">Plus</h2>
               <button onClick={() => void pause()} className="flex w-full items-center gap-3 rounded-xl bg-muted p-3">{state === 'paused' ? <Play /> : <Pause />}{state === 'paused' ? 'Reprendre le direct' : 'Mettre en pause'}</button>
               <button disabled={mode !== 'camera'} onClick={() => void camera(facing === 'user' ? 'environment' : 'user')} className="flex w-full items-center gap-3 rounded-xl bg-muted p-3"><SwitchCamera />Retourner la caméra</button>
@@ -279,7 +304,7 @@ export function LiveStudio() {
   );
 }
 
-function EffectsPanel({ cat, setCat, look, setLook }: { cat: EffectCategory; setCat: (c: EffectCategory) => void; look: LiveLook; setLook: (l: LiveLook) => void }) {
+function EffectsPanel({ cat, setCat, look, setLook, onPhoto, note }: { cat: EffectCategory; setCat: (c: EffectCategory) => void; look: LiveLook; setLook: (l: LiveLook) => void; onPhoto: (f: File | undefined) => void; note: string }) {
   const key = ({ effets: 'effet', filtres: 'filtre', beaute: 'beaute', fond: 'fond' } as const)[cat];
   return (
     <div className="rounded-2xl border border-on-media/15 bg-media-scrim p-3 text-on-media backdrop-blur-md">
@@ -289,11 +314,13 @@ function EffectsPanel({ cat, setCat, look, setLook }: { cat: EffectCategory; set
       <div className="flex gap-3 overflow-x-auto pb-1">
         {EFFECT_OPTIONS[cat].map(o => {
           const on = look[key] === o.id;
+          if (o.id === 'photo') return <label key={o.id} className="flex w-16 shrink-0 cursor-pointer flex-col items-center gap-1 text-xs"><span className={'grid size-16 place-items-center rounded-xl bg-on-media/10 text-2xl ' + (on ? 'ring-2 ring-primary' : '')}><ImagePlus className="size-7" /></span>{o.label}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Importer une photo d’arrière-plan" onChange={e => onPhoto(e.target.files?.[0])} /></label>;
           return <button key={o.id} aria-pressed={on} onClick={() => setLook({ ...look, [key]: o.id })} className="flex w-16 shrink-0 flex-col items-center gap-1 text-xs">
-            <span className={'grid size-16 place-items-center rounded-xl bg-on-media/10 text-2xl ' + (on ? 'ring-2 ring-primary' : '')}>{o.id === 'aucun' || o.id === 'normal' ? <Ban className="size-7" /> : ({ flou: '🌫️', cinema: '🎬', coeurs: '💖', etoiles: '✨', chaud: '🌅', froid: '❄️', vif: '🌈', nb: '⚫', sepia: '📜', doux: '🌸', eclat: '💡', vignette: '🔲', halo: '💜' } as Record<string, string>)[o.id]}</span>{o.label}
+            <span className={'grid size-16 place-items-center rounded-xl bg-on-media/10 text-2xl ' + (on ? 'ring-2 ring-primary' : '')}>{o.id === 'aucun' || o.id === 'normal' ? <Ban className="size-7" /> : ({ flou: '🌫️', cinema: '🎬', coeurs: '💖', etoiles: '✨', chaud: '🌅', froid: '❄️', vif: '🌈', nb: '⚫', sepia: '📜', doux: '🌸', eclat: '💡', vignette: '🔲', halo: '💜', 'flou-fond': '🫧', 'panu-nuit': '🌌', 'panu-violet': '💜', 'panu-aurore': '🌅' } as Record<string, string>)[o.id]}</span>{o.label}
           </button>;
         })}
       </div>
+      {note ? <p role="status" className="mt-2 text-xs opacity-90">{note}</p> : null}
     </div>
   );
 }
