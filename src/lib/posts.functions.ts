@@ -9,7 +9,7 @@ export type FeedMode = "recent" | "following" | "trending";
 
 export type FeedPost = {
   id: string;
-  kind: "video" | "image" | "audio";
+  kind: "video" | "image" | "audio" | "text";
   authorId: string;
   authorUsername: string;
   authorDisplayName: string;
@@ -17,7 +17,8 @@ export type FeedPost = {
   authorLocation: string | null;
   title: string;
   caption: string | null;
-  mediaPath: string;
+  /** null pour une publication texte (aucun fichier). */
+  mediaPath: string | null;
   mediaUrl: string | null;
   coverPath: string | null;
   coverUrl: string | null;

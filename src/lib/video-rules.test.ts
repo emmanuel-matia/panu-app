@@ -26,10 +26,8 @@ describe("validateVideoFile", () => {
 });
 
 describe("validateVideoPostFields", () => {
-  it("exige un titre", () => {
-    expect(validateVideoPostFields({ title: "  ", caption: "", overlayText: "" })).toMatch(
-      /titre/,
-    );
+  it("accepte une publication sans titre", () => {
+    expect(validateVideoPostFields({ title: "  ", caption: "", overlayText: "" })).toBeNull();
   });
   it("refuse un titre de 101 caractères", () => {
     expect(

@@ -1944,7 +1944,7 @@ export type Database = {
           title: string
           trim_end: number | null
           trim_start: number
-          video_path: string
+          video_path: string | null
           visibility: string
           volume: number
         }
@@ -1963,10 +1963,10 @@ export type Database = {
           overlay_text?: string | null
           remix_of?: string | null
           source?: string
-          title: string
+          title?: string
           trim_end?: number | null
           trim_start?: number
-          video_path: string
+          video_path?: string | null
           visibility?: string
           volume?: number
         }
@@ -1987,7 +1987,7 @@ export type Database = {
           title?: string
           trim_end?: number | null
           trim_start?: number
-          video_path?: string
+          video_path?: string | null
           visibility?: string
           volume?: number
         }

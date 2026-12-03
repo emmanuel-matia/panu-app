@@ -316,6 +316,20 @@
       "when": 1796230775226,
       "tag": "0044_tighten_live_role_post_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796291912808,
+      "tag": "0045_text_posts_optional_titles",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796292076508,
+      "tag": "0046_posts_insert_policy_text",
+      "breakpoints": true
     }
   ]
 }

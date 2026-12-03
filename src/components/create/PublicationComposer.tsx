@@ -22,20 +22,6 @@ function silentAudio(seconds: number): Blob {
   view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 16000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); write(36, "data"); view.setUint32(40, count * 2, true);
   return new Blob([bytes], { type: "audio/wav" });
 }
-async function textImage(text: string): Promise<Blob> {
-  const canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 960;
-  const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Création textuelle indisponible sur cet appareil.");
-  const theme = getComputedStyle(document.documentElement);
-  ctx.fillStyle = theme.getPropertyValue("--background").trim(); ctx.fillRect(0, 0, 720, 960);
-  ctx.fillStyle = theme.getPropertyValue("--foreground").trim(); ctx.font = "600 32px system-ui";
-  let y = 100;
-  for (const paragraph of text.split("\n")) {
-    let line = "";
-    for (const char of paragraph) { if (ctx.measureText(line + char).width > 600) { ctx.fillText(line, 60, y); y += 44; line = ""; } line += char; }
-    ctx.fillText(line, 60, y); y += 44;
-  }
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Création impossible.")), "image/png"));
-}
 export function PublicationComposer({ kind, draftId }: { kind: "photos" | "texte"; draftId?: string }) {
   const { user } = useAuth(); const { settings } = useSettings(); const dataMode = useDataMode(); const query = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
@@ -58,13 +44,20 @@ export function PublicationComposer({ kind, draftId }: { kind: "photos" | "texte
     catch (e) { setMessage(e instanceof Error ? e.message : "Montage impossible."); } finally { setBusy(false); }
   }
   async function publish() {
-    if (!user || !title.trim() || (kind === "texte" ? !text.trim() : !files.length)) return;
+    if (!user || (kind === "texte" ? !text.trim() : !files.length)) return;
     if (kind === "photos" && (files.length > 1 || audio) && !result) { setMessage("Préparez le montage avant de publier."); return; }
     setBusy(true); setMessage(null);
     let path: string | null = null;
     try {
+      if (kind === "texte") {
+        // Publication texte : aucun fichier, aucun visuel généré.
+        const insert = await supabase.from("posts").insert({ author_id: user.id, kind: "text", source: "upload", title: title.trim(), caption: text.trim(), video_path: null, visibility: settings.prefs.default_post_visibility, allow_comments: settings.prefs.default_allow_comments });
+        if (insert.error) throw new Error("Publication non enregistrée. Réessayez.");
+        await query.invalidateQueries({ queryKey: ["posts"] });
+        await deleteDraft(user.id, id.current).catch(() => undefined); setDone(true); return;
+      }
       const first = files[0];
-      const blob = kind === "texte" ? await textImage(text) : result?.blob ?? (first ? await compressImage(first, uploadImageTarget(dataMode.mode)) : null);
+      const blob = result?.blob ?? (first ? await compressImage(first, uploadImageTarget(dataMode.mode)) : null);
       if (!blob) throw new Error("Ajoutez une photo.");
       const isVideo = blob.type.startsWith("video/");
       if (isVideo && heavyUploadBlocked(dataMode.heavyWifiOnly, dataMode.connection)) throw new Error("Envoi de vidéo réservé au Wi-Fi.");
@@ -88,9 +81,9 @@ export function PublicationComposer({ kind, draftId }: { kind: "photos" | "texte
       }} />
       <div className="grid grid-cols-3 gap-2">{urls.map((url, i) => <div key={url} className="relative aspect-square overflow-hidden rounded-lg"><img src={url} alt={`Photo ${i + 1}`} className="size-full object-cover" /><ActionButton aria-label={`Supprimer la photo ${i + 1}`} variant="outline" className="absolute right-1 top-1 size-8 p-0" onClick={() => setFiles(files.filter((_, index) => index !== i))}><Trash2 className="size-4" /></ActionButton></div>)}</div>
     </> : null}
-    <label className="block text-sm">Titre<input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} /></label>
+    <label className="block text-sm">Titre <span className="text-muted-foreground">(facultatif)</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} /></label>
     <label className="block text-sm">{kind === "texte" ? "Votre publication" : "Légende"}<textarea rows={5} className={field} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} /></label>
-    {kind === "texte" ? <p className="text-xs text-muted-foreground">Votre texte sera publié sous forme de visuel, avec le texte complet en légende.</p> : <>
+    {kind === "texte" ? <p className="text-xs text-muted-foreground">Votre texte sera publié tel quel, sans image.</p> : <>
       <AudioImport value={audio} onChange={setAudio} />
       {files.length > 1 || audio ? <>
         <label className="block text-sm">Durée du montage : {seconds} s<input type="range" min="3" max="60" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="mt-2 w-full accent-primary" /></label>
@@ -100,7 +93,7 @@ export function PublicationComposer({ kind, draftId }: { kind: "photos" | "texte
     </>}
     {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
     <div className="flex flex-wrap gap-2">
-      <ActionButton disabled={busy || !title.trim() || (kind === "texte" ? !text.trim() : !files.length)} onClick={() => void publish()} className="flex-1">{busy ? "Traitement…" : "Publier"}</ActionButton>
+      <ActionButton disabled={busy || (kind === "texte" ? !text.trim() : !files.length)} onClick={() => void publish()} className="flex-1">{busy ? "Traitement…" : "Publier"}</ActionButton>
       <ActionButton variant="outline" disabled={busy} className="gap-2" onClick={() => { if (!user) return; void saveDraft({ id: id.current, userId: user.id, kind, title, text, files, updatedAt: Date.now() }).then(() => setMessage("Brouillon enregistré sur cet appareil. La piste audio devra être réimportée." )).catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Brouillon non enregistré.")); }}><Save className="size-4" /> Brouillon</ActionButton>
     </div>
   </div>;

@@ -14,7 +14,7 @@ export async function mapPostRows(rows: PostRow[]): Promise<FeedPost[]> {
     signStoragePaths(
       "videos",
       rows.flatMap((r) => [
-        { path: r.media_path, ownerId: r.author_id },
+        { path: r.media_path as string | null, ownerId: r.author_id },
         { path: r.cover_path, ownerId: r.author_id },
       ]),
     ),
@@ -27,7 +27,7 @@ export async function mapPostRows(rows: PostRow[]): Promise<FeedPost[]> {
   ]);
   return rows.map((r) => ({
     id: r.id,
-    kind: (r.kind === "image" || r.kind === "audio" ? r.kind : "video") as FeedPost["kind"],
+    kind: (r.kind === "image" || r.kind === "audio" || r.kind === "text" ? r.kind : "video") as FeedPost["kind"],
     authorId: r.author_id,
     authorUsername: r.author_username,
     authorDisplayName: r.author_display_name,
@@ -35,8 +35,8 @@ export async function mapPostRows(rows: PostRow[]): Promise<FeedPost[]> {
     authorLocation: r.author_location,
     title: r.title,
     caption: r.caption,
-    mediaPath: r.media_path,
-    mediaUrl: media.get(r.media_path) ?? null,
+    mediaPath: (r.media_path as string | null) ?? null,
+    mediaUrl: r.media_path ? (media.get(r.media_path) ?? null) : null,
     coverPath: r.cover_path,
     coverUrl: r.cover_path ? (media.get(r.cover_path) ?? null) : null,
     mediaDuration: r.media_duration,

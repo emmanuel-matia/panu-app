@@ -604,12 +604,12 @@ function VideoStudioPage() {
 
             <section className="space-y-3">
               <label className="block text-xs font-medium text-muted-foreground">
-                Titre *
+                Titre (facultatif)
                 <input
                   value={title}
                   maxLength={VIDEO_TITLE_MAX}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Donnez un titre à votre vidéo"
+                  placeholder="Ajoutez un titre si vous le souhaitez"
                   className={`${inputClass} mt-1`}
                 />
               </label>

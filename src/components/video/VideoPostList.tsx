@@ -176,6 +176,8 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
 
   const isOwner = user?.id === post.authorId;
   const isImage = post.kind === "image";
+  const isText = post.kind === "text";
+  const [imageFailed, setImageFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const img = imgRef.current;
@@ -357,8 +359,8 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
 
   async function handleSaveEdit() {
     const title = editTitle.trim();
-    if (!title) {
-      setError("Le titre est obligatoire.");
+    if (isText && !editCaption.trim()) {
+      setError("Le texte de la publication ne peut pas être vide.");
       return;
     }
     setSavingEdit(true);
@@ -378,7 +380,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
 
   async function handleShare() {
     const url = postShareUrl("https://panu.site", post.id);
-    const outcome = await shareLink({ url, title: `${post.title} — ${post.authorDisplayName} sur PANU` });
+    const outcome = await shareLink({ url, title: `${post.title || post.caption?.slice(0, 60) || "Publication"} — ${post.authorDisplayName} sur PANU` });
     if (outcome === "native" || outcome === "copied") {
       if (user) void supabase.rpc("record_post_share", { _post_id: post.id, _channel: outcome === "native" ? "natif" : "lien" });
     }
@@ -411,7 +413,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
       setError("Suppression impossible. Réessayez.");
       return;
     }
-    await supabase.storage.from("videos").remove([post.mediaPath]);
+    if (post.mediaPath) await supabase.storage.from("videos").remove([post.mediaPath]);
     await queryClient.invalidateQueries({ queryKey: ["posts"] });
   }
 
@@ -419,15 +421,19 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
     "flex size-9 items-center justify-center rounded-full bg-background/40 text-foreground backdrop-blur-sm";
 
   return (
-    <article className={cn("snap-start scroll-mt-20", social ? "px-1.5 py-1" : "px-3 py-2", social && "social-feed")}>
+    <article className={cn("snap-start scroll-mt-20", social ? "px-1.5 py-1" : "px-3 py-2", (social || isText) && "social-feed", isText && "text-post")}>
       <div className="post-frame relative h-[calc(100dvh-17rem)] min-h-[26rem] w-full overflow-hidden rounded-3xl border border-border bg-card">
-        <div
+        {isText ? null : <div
           ref={boxRef}
           className="post-media-box absolute inset-0"
           style={ratio ? ({ "--media-ar": String(ratio) } as React.CSSProperties) : undefined}
         >
-        {isImage && post.mediaUrl ? (
-          <img ref={imgRef} onLoad={(e) => { const i = e.currentTarget; if (i.naturalWidth && i.naturalHeight) setRatio(i.naturalWidth / i.naturalHeight); }} src={post.mediaUrl} alt={post.title} loading="lazy" decoding="async" className="post-media absolute inset-0 size-full object-cover" />
+        {isImage && post.mediaUrl && imageFailed ? (
+          <p role="alert" className="absolute inset-0 flex items-center justify-center bg-card px-4 text-center text-sm text-muted-foreground">
+            Image impossible à charger pour le moment.
+          </p>
+        ) : isImage && post.mediaUrl ? (
+          <img ref={imgRef} onError={() => setImageFailed(true)} onLoad={(e) => { const i = e.currentTarget; if (i.naturalWidth && i.naturalHeight) setRatio(i.naturalWidth / i.naturalHeight); }} src={post.mediaUrl} alt={post.title || post.caption?.slice(0, 80) || "Photo"} loading="lazy" decoding="async" className="post-media absolute inset-0 size-full object-cover" />
         ) : post.mediaUrl ? (
           <>
             {post.kind === "audio" ? (
@@ -529,7 +535,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
           />
         ) : null}
 
-        </div>
+        </div>}
 
         {/* En-tête créateur */}
         <div className="post-author absolute inset-x-0 top-0 flex items-center gap-2 p-3">
@@ -612,18 +618,19 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
 
         {/* Titre + légende + son */}
         <div className="post-caption absolute inset-x-0 bottom-0 space-y-1.5 pr-20 pb-6 pl-4">
-          <h3 className="text-base font-bold text-foreground drop-shadow-md">{post.title}</h3>
+          {post.title ? <h3 className="text-base font-bold break-words text-foreground drop-shadow-md">{post.title}</h3> : null}
           {post.caption ? (
             <p
               className={cn(
-                "text-sm whitespace-pre-line text-foreground/90 drop-shadow-md",
-                !expanded && "line-clamp-2",
+                "whitespace-pre-line break-words text-foreground/90 drop-shadow-md",
+                isText ? "text-[0.9375rem] leading-relaxed text-foreground" : "text-sm",
+                !expanded && (isText ? "line-clamp-[10]" : "line-clamp-2"),
               )}
             >
               <Caption text={post.caption} />
             </p>
           ) : null}
-          {post.caption && post.caption.length > 90 ? (
+          {post.caption && (isText ? post.caption.length > 400 || post.caption.split("\n").length > 10 : post.caption.length > 90) ? (
             <button
               type="button"
               onClick={() => setExpanded((e) => !e)}
@@ -638,7 +645,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
               {post.remixOfUsername ? ` de @${post.remixOfUsername}` : ""}
             </p>
           ) : null}
-          {!isImage ? (
+          {!isImage && !isText ? (
             <p className="flex max-w-full items-center gap-1.5 truncate text-xs text-foreground/85">
               <Music2 className="size-3.5 shrink-0" /> Son original - {post.authorUsername}
             </p>

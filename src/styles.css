@@ -263,3 +263,6 @@
 .social-feed .post-actions button svg { width: 1.375rem; height: 1.375rem; }
 .social-feed .post-playback-controls { bottom: .75rem; color: var(--color-on-media); }
 .social-feed .post-playback-controls button { color: var(--color-on-media); background: var(--color-media-scrim); }
+/* Text-only posts: no media box, the card sizes to its text. */
+.text-post .post-caption { padding: .125rem .875rem .625rem; }
+.text-post .post-actions { grid-row: 3; }

@@ -47,7 +47,6 @@ export function validateVideoPostFields(fields: {
   overlayText: string;
 }): string | null {
   const title = fields.title.trim();
-  if (title.length === 0) return "Le titre est obligatoire.";
   if (title.length > VIDEO_TITLE_MAX) {
     return `Le titre ne doit pas dépasser ${VIDEO_TITLE_MAX} caractères.`;
   }

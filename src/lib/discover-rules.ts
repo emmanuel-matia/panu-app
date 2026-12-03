@@ -2,7 +2,7 @@
 
 type PostLike = {
   id: string;
-  kind: "video" | "image" | "audio";
+  kind: "video" | "image" | "audio" | "text";
   source: string;
   title: string;
   caption: string | null;

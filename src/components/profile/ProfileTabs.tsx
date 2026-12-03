@@ -207,7 +207,7 @@ function PostGrid({ posts, showAuthor = false }: { posts: FeedPost[]; showAuthor
           <Link
             to="/p/$postId"
             params={{ postId: post.id }}
-            aria-label={`Ouvrir « ${post.title} »`}
+            aria-label={`Ouvrir « ${post.title || post.caption?.slice(0, 40) || "la publication"} »`}
             className="relative block aspect-[3/4] overflow-hidden bg-surface"
           >
             {post.kind === "image" && post.mediaUrl ? (
@@ -222,6 +222,10 @@ function PostGrid({ posts, showAuthor = false }: { posts: FeedPost[]; showAuthor
                 preload="metadata"
                 className="size-full object-cover"
               />
+            ) : post.kind === "text" ? (
+              <p className="line-clamp-6 size-full bg-surface-gradient p-2 text-xs leading-snug break-words whitespace-pre-line text-foreground">
+                {post.caption}
+              </p>
             ) : (
               <div className="flex size-full items-center justify-center bg-surface-gradient">
                 <Music2 className="size-6 text-muted-foreground" strokeWidth={1.5} />
