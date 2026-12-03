@@ -1,0 +1,195 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  Bookmark,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileImage,
+  Flag,
+  Images,
+  Loader2,
+  MessageCircle,
+  Repeat2,
+  Search,
+  Send,
+  Share2,
+  UserX,
+  Users,
+  X,
+} from "lucide-react";
+import { useMemo, useState, type ComponentType } from "react";
+import { toast } from "sonner";
+
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
+import { useAuth } from "@/hooks/useAuth";
+import { useSettings } from "@/hooks/useSettings";
+import { deliverFile } from "@/lib/download-file";
+import { listMessageContacts, sendDirectMessage } from "@/lib/messages.functions";
+import { postShareUrl } from "@/lib/media-rules";
+import type { FeedPost } from "@/lib/posts.functions";
+import { copyText, shareLink } from "@/lib/share-link";
+import {
+  addSourceVideoToStory,
+  createVideoGif,
+  createVideoSticker,
+  downloadSourceVideo,
+  repostSourceVideo,
+} from "@/lib/video-share-actions";
+import { cn } from "@/lib/utils";
+
+type Icon = ComponentType<{ className?: string }>;
+
+function ShareAction({ icon: Icon, label, onClick, disabled = false }: { icon: Icon; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="flex w-[4.6rem] shrink-0 flex-col items-center gap-1.5 text-center text-[0.6875rem] font-medium text-share-sheet-foreground disabled:opacity-50">
+      <span className="flex size-11 items-center justify-center rounded-full bg-share-sheet-muted"><Icon className="size-5" /></span>
+      <span className="leading-tight">{label}</span>
+    </button>
+  );
+}
+
+export function VideoShareSheet({
+  post,
+  open,
+  onOpenChange,
+  onReport,
+  onNotInterested,
+}: {
+  post: FeedPost;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onReport: () => void;
+  onNotInterested: () => void;
+}) {
+  const { user } = useAuth();
+  const { settings } = useSettings();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const fetchContacts = useServerFn(listMessageContacts);
+  const sendMessage = useServerFn(sendDirectMessage);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const contacts = useQuery({ queryKey: ["message-contacts", user?.id], queryFn: () => fetchContacts(), enabled: open && Boolean(user), staleTime: 60_000 });
+  const url = postShareUrl("https://panu.site", post.id);
+  const title = `${post.title || "Vidéo"} — ${post.authorDisplayName} sur PANU`;
+  const canReuse = post.allowRemix || post.authorId === user?.id;
+  const filtered = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase("fr");
+    return (contacts.data ?? []).filter((person) => !q || `${person.displayName} ${person.username}`.toLocaleLowerCase("fr").includes(q));
+  }, [contacts.data, query]);
+
+  async function run(key: string, action: () => Promise<void>): Promise<void> {
+    if (busy) return;
+    setBusy(key);
+    try { await action(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Action impossible. Réessayez."); }
+    finally { setBusy(null); }
+  }
+
+  async function copy() {
+    if (await copyText(url)) {
+      if (user) await supabaseShare("lien");
+      toast.success("Lien copié");
+    } else toast.error("Copie impossible sur ce navigateur.");
+  }
+
+  async function supabaseShare(channel: string) {
+    const { supabase } = await import("@/integrations/supabase/client");
+    await supabase.rpc("record_post_share", { _post_id: post.id, _channel: channel });
+  }
+
+  async function native() {
+    const outcome = await shareLink({ url, title });
+    if (outcome === "native" || outcome === "copied") {
+      if (user) await supabaseShare(outcome === "native" ? "natif" : "lien");
+      if (outcome === "copied") toast.success("Lien copié");
+    } else if (outcome === "failed") toast.error("Partage indisponible. Utilisez « Copier le lien ».");
+  }
+
+  async function sendToContacts() {
+    if (!selected.size || busy) return;
+    setBusy("contacts");
+    const ids = [...selected];
+    let firstConversation: string | null = null;
+    const failed: string[] = [];
+    for (const id of ids) {
+      try {
+        const result = await sendMessage({ data: { recipientId: id, postId: post.id, body: `Publication de @${post.authorUsername} : ${url}` } });
+        firstConversation ??= result.conversationId;
+      } catch { failed.push(id); }
+    }
+    setBusy(null);
+    await queryClient.invalidateQueries({ queryKey: ["direct-conversations"] });
+    if (failed.length) toast.error(`${failed.length} envoi${failed.length > 1 ? "s" : ""} n'a pas abouti.`);
+    if (firstConversation) {
+      toast.success(`Publication envoyée à ${ids.length - failed.length} contact${ids.length - failed.length > 1 ? "s" : ""}.`);
+      onOpenChange(false);
+      void navigate({ to: "/messages", search: { conversation: firstConversation } });
+    }
+  }
+
+  const external = [
+    { name: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}` },
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent showCloseButton={false} className="fixed inset-x-0 bottom-0 top-auto z-[81] flex max-h-[88dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-3xl border-share-sheet-border bg-share-sheet p-0 text-share-sheet-foreground sm:left-1/2 sm:max-w-xl sm:-translate-x-1/2">
+        <DialogHeader className="relative shrink-0 border-b border-share-sheet-border px-5 py-4 text-left">
+          <DialogTitle className="text-base text-share-sheet-foreground">Envoyer à</DialogTitle>
+          <DialogDescription className="sr-only">Partager cette vidéo avec vos contacts PANU ou une autre application.</DialogDescription>
+          <button type="button" aria-label="Fermer le partage" onClick={() => onOpenChange(false)} className="absolute right-4 top-3 flex size-9 items-center justify-center rounded-full bg-share-sheet-muted"><X className="size-5" /></button>
+        </DialogHeader>
+
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {user ? (
+            <section className="border-b border-share-sheet-border px-4 py-3">
+              <label className="flex h-10 items-center gap-2 rounded-full bg-share-sheet-muted px-3 text-sm">
+                <Search className="size-4 shrink-0" />
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un contact" aria-label="Rechercher un contact" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-share-sheet-muted-foreground" />
+              </label>
+              <div className="mt-3 flex min-h-24 gap-3 overflow-x-auto pb-1">
+                {contacts.isPending ? <Loader2 className="m-auto size-5 animate-spin" /> : contacts.isError ? <p className="m-auto text-xs text-share-sheet-muted-foreground">Contacts indisponibles.</p> : filtered.length ? filtered.map((person) => {
+                  const checked = selected.has(person.id);
+                  return <button key={person.id} type="button" aria-pressed={checked} onClick={() => setSelected((current) => { const next = new Set(current); if (next.has(person.id)) next.delete(person.id); else next.add(person.id); return next; })} className="relative w-16 shrink-0 text-center text-xs">
+                    <span className={cn("relative mx-auto block w-fit rounded-full p-0.5", checked && "bg-primary")}><ProfileAvatar url={person.avatarUrl} alt="" size="md" />{checked ? <span className="absolute bottom-0 right-0 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-3" /></span> : null}</span>
+                    <span className="mt-1 block truncate">{person.displayName}</span>
+                  </button>;
+                }) : <p className="m-auto max-w-60 text-center text-xs text-share-sheet-muted-foreground">Aucun compte suivi ne correspond. Suivez un membre pour lui envoyer cette vidéo.</p>}
+              </div>
+              {selected.size ? <button type="button" disabled={busy === "contacts"} onClick={() => void sendToContacts()} className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy === "contacts" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Envoyer à {selected.size} contact{selected.size > 1 ? "s" : ""}</button> : null}
+            </section>
+          ) : null}
+
+          <section aria-label="Applications de partage" className="flex gap-2 overflow-x-auto border-b border-share-sheet-border px-4 py-4">
+            {canReuse && user ? <ShareAction icon={busy === "repost" ? Loader2 : Repeat2} label="Republier" disabled={Boolean(busy)} onClick={() => void run("repost", async () => { if (!user) return; await repostSourceVideo(post, user.id, settings.prefs.default_post_visibility, settings.prefs.default_allow_comments); await queryClient.invalidateQueries({ queryKey: ["posts"] }); toast.success("Vidéo republiée sur votre profil."); onOpenChange(false); })} /> : null}
+            {external.map((item) => <a key={item.name} href={item.href} target="_blank" rel="noopener noreferrer" className="flex w-[4.6rem] shrink-0 flex-col items-center gap-1.5 text-center text-[0.6875rem] font-medium"><span className="flex size-11 items-center justify-center rounded-full bg-share-sheet-muted"><ExternalLink className="size-5" /></span>{item.name}</a>)}
+            <ShareAction icon={Copy} label="Copier le lien" onClick={() => void run("copy", copy)} />
+            <ShareAction icon={Share2} label="Autres applications" onClick={() => void run("native", native)} />
+          </section>
+
+          {canReuse && user ? <section aria-label="Créer à partir de cette vidéo" className="flex gap-2 overflow-x-auto border-b border-share-sheet-border px-4 py-4">
+            <ShareAction icon={Images} label="Collage" onClick={() => { onOpenChange(false); void navigate({ to: "/creer/remix", search: { source: post.id, mode: "composition" } }); }} />
+            <ShareAction icon={FileImage} label="Créer un sticker" disabled={Boolean(busy)} onClick={() => void run("sticker", async () => { const blob = await createVideoSticker(post); await deliverFile(blob, `sticker-panu-${post.id}.png`); toast.success("Sticker PNG créé."); })} />
+            <ShareAction icon={busy === "gif" ? Loader2 : FileImage} label="Partager en GIF" disabled={Boolean(busy)} onClick={() => void run("gif", async () => { const blob = await createVideoGif(post); await deliverFile(blob, `panu-${post.id}.gif`); toast.success("GIF créé."); })} />
+          </section> : null}
+
+          <section aria-label="Autres actions" className="flex gap-2 overflow-x-auto px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {!user || post.authorId !== user.id ? <ShareAction icon={Flag} label="Signaler" onClick={() => { onOpenChange(false); onReport(); }} /> : null}
+            <ShareAction icon={UserX} label="Pas intéressé(e)" onClick={() => { onOpenChange(false); onNotInterested(); }} />
+            {canReuse && user ? <ShareAction icon={busy === "download" ? Loader2 : Download} label="Télécharger" disabled={Boolean(busy)} onClick={() => void run("download", async () => { const blob = await downloadSourceVideo(post); await deliverFile(blob, `panu-${post.id}.${blob.type.includes("webm") ? "webm" : "mp4"}`); })} /> : null}
+            {canReuse && user ? <ShareAction icon={busy === "story" ? Loader2 : Bookmark} label="Ajouter à la Story" disabled={Boolean(busy)} onClick={() => void run("story", async () => { if (!user) return; await addSourceVideoToStory(post, user.id); await queryClient.invalidateQueries({ queryKey: ["stories"] }); await queryClient.invalidateQueries({ queryKey: ["posts"] }); toast.success("Vidéo ajoutée à votre story pour 24 h."); onOpenChange(false); })} /> : null}
+            {canReuse && user ? <ShareAction icon={Users} label="Duo" onClick={() => { onOpenChange(false); void navigate({ to: "/creer/remix", search: { source: post.id, mode: "collab" } }); }} /> : null}
+          </section>
+          {busy === "gif" ? <p role="status" className="px-5 pb-4 text-center text-xs text-share-sheet-muted-foreground">Création du GIF à partir de la vidéo…</p> : null}
+          <p className="px-5 pb-4 text-center text-[0.6875rem] text-share-sheet-muted-foreground"><MessageCircle className="mr-1 inline size-3" /> Messenger est disponible via « Autres applications » lorsqu’il est installé. L’application externe confirme l’envoi.</p>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

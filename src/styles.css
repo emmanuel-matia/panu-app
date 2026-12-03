@@ -46,6 +46,11 @@
   --color-destructive: var(--destructive);
   --color-on-media: oklch(0.98 0.005 265);
   --color-media-scrim: oklch(0.1 0.03 265 / 0.55);
+  --color-share-sheet: oklch(1 0 0);
+  --color-share-sheet-foreground: oklch(0.2 0.045 265);
+  --color-share-sheet-muted: oklch(0.95 0.01 262);
+  --color-share-sheet-muted-foreground: oklch(0.45 0.035 264);
+  --color-share-sheet-border: oklch(0.88 0.015 262);
   --color-live-red: oklch(0.6 0.24 15);
   --color-live-rose: oklch(0.7 0.22 0);
   --color-destructive-foreground: var(--destructive-foreground);
@@ -266,3 +271,43 @@
 /* Text-only posts: no media box, the card sizes to its text. */
 .text-post .post-caption { padding: .125rem .875rem .625rem; }
 .text-post .post-actions { grid-row: 3; }
+
+/* Lecteur immersif réservé aux vidéos : la photo et le texte conservent les styles ci-dessus. */
+.immersive-video .post-frame {
+  height: calc(100dvh - 10rem);
+  min-height: 28rem;
+  border-radius: var(--radius-lg);
+}
+.immersive-video .post-media-box { background: var(--background); }
+.immersive-video .post-media-ambient {
+  filter: blur(28px);
+  transform: scale(1.14);
+  opacity: .68;
+}
+.immersive-video .post-media { object-fit: contain; }
+.immersive-video .post-author { padding: .75rem; color: var(--color-on-media); }
+.immersive-video .post-author button,
+.immersive-video .post-author a,
+.immersive-video .post-author span,
+.immersive-video .post-caption,
+.immersive-video .post-caption p,
+.immersive-video .post-caption h3,
+.immersive-video .post-caption a,
+.immersive-video .post-actions button { color: var(--color-on-media); }
+.immersive-video .post-shade { background: linear-gradient(to bottom, var(--color-media-scrim), transparent); }
+.immersive-video .post-shade + .post-shade { background: linear-gradient(to top, var(--color-media-scrim), transparent); }
+.immersive-video .post-caption { bottom: 4.75rem; padding: 0 5rem .5rem 1rem; }
+.immersive-video .post-actions { bottom: 9rem; gap: .85rem; }
+.immersive-video .post-actions > span { font-size: .625rem; }
+.immersive-video .post-playback-controls { bottom: 4.75rem; }
+.immersive-video .post-playback-controls button { color: var(--color-on-media); background: var(--color-media-scrim); }
+.immersive-video .post-seek { bottom: .35rem; }
+.immersive-video .post-bottom-actions { bottom: 1.1rem; }
+.post-media-box:fullscreen { width: 100vw; height: 100dvh; background: var(--background); }
+.post-media-box:fullscreen .post-media { object-fit: contain; }
+
+@media (max-height: 700px) {
+  .immersive-video .post-actions { gap: .45rem; bottom: 7.5rem; }
+  .immersive-video .post-actions button svg { width: 1.5rem; height: 1.5rem; }
+  .immersive-video .post-caption { bottom: 4.35rem; }
+}

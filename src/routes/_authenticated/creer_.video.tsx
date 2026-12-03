@@ -252,6 +252,16 @@ function VideoStudioPage() {
     else video.pause();
   }
 
+  // Certains enregistrements WebM annoncent Infinity au premier chargement, puis leur vraie durée.
+  // On relit durationchange/canplay pour ne pas laisser le bouton Publier bloqué sur une durée nulle.
+  function syncDuration(video: HTMLVideoElement) {
+    const value = video.duration;
+    if (!Number.isFinite(value) || value <= 0) return;
+    setDuration(value);
+    setTrim((current) => current.end > 0 ? current : { start: 0, end: value });
+    setFileError(null);
+  }
+
   const dataMode = useDataMode();
 
   async function handlePublish() {
@@ -482,14 +492,9 @@ function VideoStudioPage() {
                 onClick={togglePlay}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
-                onLoadedMetadata={(e) => {
-                  const d = e.currentTarget.duration;
-                  if (Number.isFinite(d) && d > 0) {
-                    setDuration(d);
-                    setTrim({ start: 0, end: d });
-                  }
-                  setFileError(null);
-                }}
+                onLoadedMetadata={(e) => syncDuration(e.currentTarget)}
+                onDurationChange={(e) => syncDuration(e.currentTarget)}
+                onCanPlay={(e) => syncDuration(e.currentTarget)}
                 onError={() =>
                   setFileError(
                     "Cette vidéo ne peut pas être lue par votre navigateur. Essayez un fichier MP4.",

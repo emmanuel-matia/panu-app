@@ -1,7 +1,7 @@
 /** Partage d'un lien : menu natif (Android/navigateur) puis copie du lien en secours. */
 export type ShareOutcome = "native" | "copied" | "cancelled" | "failed";
 
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);

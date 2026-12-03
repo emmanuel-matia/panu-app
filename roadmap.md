@@ -1,5 +1,11 @@
 # PANU — Roadmap
 
+## Lecteur vidéo, remix et partage — 3 décembre 2026
+- [ ] Rendre seules les publications vidéo immersives, avec proportions réelles, actions latérales, suivi et commandes ; en-tête, navigation, photos et textes inchangés.
+- [ ] Ajouter un vrai studio de remix caméra/galerie (composition, collab, fond vert, effets, son, coupe et informations techniques), puis publier une nouvelle vidéo liée à la source sans la modifier.
+- [ ] Ajouter le panneau de partage avec contacts réellement suivis, messagerie privée minimale, liens externes, republication, story, téléchargement, sticker/GIF et exclusions locales honnêtes ; masquer les intégrations impossibles.
+- [ ] Vérifier règles, permissions, mobile et parcours réels sans créer de faux contacts, compteurs ou publications conservés ; signaler séparément les essais physiques impossibles.
+
 ## Rose virtuelle dans PANU LIVE — 2 décembre 2026
 - [x] Conserver la rose réelle du catalogue à 20 Coins et le débit atomique existant, sans faux mouvement.
 - [x] Ajouter l’animation rose/pétales chez l’hôte et les spectateurs uniquement après enregistrement du cadeau ; refuser les messages cadeaux fabriqués par un participant.

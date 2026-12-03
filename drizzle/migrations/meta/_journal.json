@@ -330,6 +330,20 @@
       "when": 1796292076508,
       "tag": "0046_posts_insert_policy_text",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796295726342,
+      "tag": "0047_direct_post_sharing_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796295740942,
+      "tag": "0048_optimize_direct_message_access",
+      "breakpoints": true
     }
   ]
 }

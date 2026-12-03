@@ -4,7 +4,6 @@ import { useServerFn } from '@tanstack/react-start';
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Bookmark,
-  Check,
   Flag,
   Heart,
   Loader2,
@@ -34,7 +33,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useSettings } from "@/hooks/useSettings";
 import { uploadVideoThumbnail } from "@/lib/video-thumbnail";
 import { supabase } from "@/integrations/supabase/client";
-import { canRemix, postShareUrl } from "@/lib/media-rules";
+import { canRemix } from "@/lib/media-rules";
 import { postMatchesFeedPrefs, shouldAutoplay } from "@/lib/prefs";
 import { listPosts, type FeedMode, type VideoPost } from "@/lib/posts.functions";
 import { VIDEO_CAPTION_MAX, VIDEO_TITLE_MAX } from "@/lib/video-rules";
@@ -43,7 +42,8 @@ import { cn } from "@/lib/utils";
 import { ReportPostDialog } from "@/components/video/ReportPostDialog";
 import { CommentsSheet } from "./CommentsSheet";
 import { clock, compactCount, timeAgo } from "./time";
-import { shareLink } from "@/lib/share-link";
+import { excludeFeedPost, readFeedExclusions } from "@/lib/feed-exclusions";
+import { toast } from "sonner";
 import { publicInteraction } from "@/lib/public-interactions.functions";
 import { isReplay,newViewVisit } from "@/lib/view-rules";
 import { recordPostConsultation } from '@/lib/post-views.functions';
@@ -51,6 +51,7 @@ import { PostViews } from './PostViews';
 import { useDataMode } from "@/hooks/useDataMode";
 import { autoplayAllowed, FEED_PAGE_SIZE, videoPreload } from "@/lib/data-saver-rules";
 import { useTrimPlayback, VideoOverlayText } from "./TrimmedVideo";
+import { VideoShareSheet } from "./VideoShareSheet";
 
 export const videoPostsKey = (authorId?: string) => ["posts", "video", authorId ?? "all"] as const;
 
@@ -118,7 +119,7 @@ function RailButton({
   );
 }
 
-function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boolean }) {
+function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; social?: boolean; onExclude: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -128,12 +129,11 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [landscape, setLandscape] = useState(false);
   const [ratio, setRatio] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [time, setTime] = useState(post.trimStart);
   const [duration, setDuration] = useState(0);
-  const [shared, setShared] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(post.title);
@@ -241,7 +241,6 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
     const onVolume = () => setMuted(video.muted);
     const onMeta = () => {
       setDuration(video.duration || 0);
-      setLandscape(video.videoWidth > video.videoHeight);
       if (video.videoWidth && video.videoHeight) setRatio(video.videoWidth / video.videoHeight);
     };
     video.addEventListener("play", onPlay);
@@ -378,18 +377,9 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
     await queryClient.invalidateQueries({ queryKey: ["posts"] });
   }
 
-  async function handleShare() {
-    const url = postShareUrl("https://panu.site", post.id);
-    const outcome = await shareLink({ url, title: `${post.title || post.caption?.slice(0, 60) || "Publication"} — ${post.authorDisplayName} sur PANU` });
-    if (outcome === "native" || outcome === "copied") {
-      if (user) void supabase.rpc("record_post_share", { _post_id: post.id, _channel: outcome === "native" ? "natif" : "lien" });
-    }
-    if (outcome === "copied") {
-      setShared(true);
-      window.setTimeout(() => setShared(false), 2000);
-    } else if (outcome === "failed") {
-      window.prompt("Copiez le lien de la publication :", url);
-    }
+  function handleShare() {
+    ref.current?.pause();
+    setShareOpen(true);
   }
 
   function handleRemix() {
@@ -399,7 +389,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
     }
     if (!requireUser()) return;
     ref.current?.pause();
-    void navigate({ to: "/creer/video", search: { remix: post.id } });
+    void navigate({ to: "/creer/remix", search: { source: post.id, mode: "composition" } });
   }
 
   async function handleDelete() {
@@ -421,7 +411,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
     "flex size-9 items-center justify-center rounded-full bg-background/40 text-foreground backdrop-blur-sm";
 
   return (
-    <article className={cn("snap-start scroll-mt-20", social ? "px-1.5 py-1" : "px-3 py-2", (social || isText) && "social-feed", isText && "text-post")}>
+    <article className={cn("snap-start scroll-mt-20", social && post.kind === "video" ? "px-0 py-1" : social ? "px-1.5 py-1" : "px-3 py-2", ((social && post.kind !== "video") || isText) && "social-feed", isText && "text-post", post.kind === "video" && "immersive-video")}>
       <div className="post-frame relative h-[calc(100dvh-17rem)] min-h-[26rem] w-full overflow-hidden rounded-3xl border border-border bg-card">
         {isText ? null : <div
           ref={boxRef}
@@ -445,6 +435,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
                 </div>
               )
             ) : null}
+            {post.kind === "video" && post.coverUrl ? <img src={post.coverUrl} alt="" aria-hidden className="post-media-ambient absolute inset-0 size-full object-cover" /> : null}
             <video
               ref={ref}
               src={post.mediaUrl}
@@ -457,8 +448,8 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
               onLoadedData={() => setFailed(false)}
               className={cn(
                 "post-media absolute inset-0 size-full",
-                post.kind === "audio" ? "opacity-0" : "bg-background",
-                landscape ? "object-contain" : "object-cover",
+                post.kind === "audio" ? "opacity-0" : "bg-transparent",
+                "object-contain",
               )}
             />
             {failed && post.kind === "video" ? (
@@ -562,7 +553,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
               </span>
             </span>
           </Link>
-          {isOwner ? null : <FollowButton profileId={post.authorId} username={post.authorUsername} compact />}
+          {isOwner || post.kind === "video" ? null : <FollowButton profileId={post.authorId} username={post.authorUsername} compact />}
           {user ? (
             <div className="relative">
               <button
@@ -640,10 +631,10 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
             </button>
           ) : null}
           {post.remixOf ? (
-            <p className="flex items-center gap-1 text-xs text-foreground/80">
-              <Repeat2 className="size-3.5" /> Remix
-              {post.remixOfUsername ? ` de @${post.remixOfUsername}` : ""}
-            </p>
+            <Link to="/p/$postId" params={{ postId: post.remixOf }} className="flex items-center gap-1 text-xs font-medium text-foreground/85 underline decoration-foreground/40">
+              <Repeat2 className="size-3.5 shrink-0" />
+              <span className="truncate">Remix{post.remixOfUsername ? ` de @${post.remixOfUsername}` : ""} · Voir la publication source</span>
+            </Link>
           ) : null}
           {!isImage && !isText ? (
             <p className="flex max-w-full items-center gap-1.5 truncate text-xs text-foreground/85">
@@ -655,6 +646,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
 
         {/* Barre d'actions */}
         <div className="post-actions absolute right-2 bottom-24 flex flex-col items-center gap-4">
+          {post.kind === "video" && !isOwner ? <FollowButton profileId={post.authorId} username={post.authorUsername} avatarUrl={post.authorAvatarUrl} avatarMode /> : null}
           <span className="max-w-36 rounded-md bg-media-scrim px-2 py-1 text-on-media"><PostViews total={views}/></span>
           <RailButton
             icon={Heart}
@@ -682,17 +674,21 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
             onClick={() => void toggleSave()}
           />
           <RailButton
-            icon={shared ? Check : Share2}
-            label={shared ? "Copié" : "Partager"}
-            onClick={() => void handleShare()}
+            icon={Share2}
+            label="Partager"
+            onClick={handleShare}
           />
-          {post.allowRemix ? <RailButton icon={Repeat2} label="Remixer" onClick={handleRemix} /> : null}
           {post.source === "ai" ? (
             <span title="Créée avec l'IA" className="flex size-9 items-center justify-center rounded-full bg-gold text-gold-foreground">
               <Sparkles className="size-4" strokeWidth={2} />
             </span>
           ) : null}
         </div>
+
+        {post.kind === "video" ? <div className="post-bottom-actions absolute inset-x-4 bottom-5 z-[2] flex items-center justify-between gap-3">
+          {post.allowRemix || isOwner ? <button type="button" onClick={handleRemix} className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-on-media/60 bg-media-scrim px-5 text-sm font-semibold text-on-media backdrop-blur-md"><Repeat2 className="size-5 shrink-0" /> Remixer</button> : <span />}
+          <button type="button" onClick={handleShare} className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-on-media/60 bg-media-scrim px-5 text-sm font-semibold text-on-media backdrop-blur-md"><Share2 className="size-5 shrink-0" /> Partager</button>
+        </div> : null}
 
         {editing ? (
           <div className="absolute inset-0 z-10 flex flex-col justify-end bg-background/80 p-4 backdrop-blur-sm">
@@ -745,6 +741,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
       </div>
       {reporting ? <ReportPostDialog postId={post.id} onClose={() => setReporting(false)} /> : null}
       {showComments ? <CommentsSheet postId={post.id} onClose={() => setShowComments(false)} /> : null}
+      {post.kind === "video" ? <VideoShareSheet post={post} open={shareOpen} onOpenChange={setShareOpen} onReport={() => setReporting(true)} onNotInterested={() => { onExclude(); toast.success("Publication masquée sur cet appareil."); }} /> : null}
     </article>
   );
 }
@@ -775,6 +772,9 @@ export function VideoPostList({
 }) {
   const { user } = useAuth();
   const { prefs } = useSettings();
+  const viewerKey = user?.id ?? "invite";
+  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  useEffect(() => { setExcluded(readFeedExclusions(viewerKey)); }, [viewerKey]);
   // Défilement « une vidéo par écran » : la page s'aligne sur la vidéo la plus proche.
   useEffect(() => {
     const root = document.documentElement;
@@ -837,14 +837,15 @@ export function VideoPostList({
   }
   const byPrefs =
     authorId || postId ? query.data : query.data.filter((p) => postMatchesFeedPrefs(prefs, p, user?.id));
-  const posts = filter ? byPrefs.filter(filter) : byPrefs;
+  const visiblePosts = byPrefs.filter((post) => !excluded.has(post.id));
+  const posts = filter ? visiblePosts.filter(filter) : visiblePosts;
   if (posts.length === 0) {
     return <EmptyState icon={Video} title={emptyTitle} description={emptyDescription} action={emptyAction} />;
   }
   return (
     <div className="space-y-1.5 py-1">
       {posts.slice(0, shown).map((post) => (
-        <VideoPostCard key={post.id} post={post} social={social} />
+        <VideoPostCard key={post.id} post={post} social={social} onExclude={() => setExcluded(excludeFeedPost(viewerKey, post.id))} />
       ))}
       {posts.length > shown ? <div ref={sentinelRef} aria-hidden className="h-px" /> : null}
     </div>

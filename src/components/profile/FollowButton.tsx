@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { canFollow, nextFollowerCount } from "@/lib/profile-rules";
 import type { PublicProfile } from "@/lib/profiles.functions";
 import { MemberPrompt } from "@/components/auth/MemberPrompt";
+import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { cn } from "@/lib/utils";
 
 export function publicProfileKey(username: string) {
@@ -22,11 +23,16 @@ export function FollowButton({
   profileId,
   username,
   compact = false,
+  avatarUrl,
+  avatarMode = false,
 }: {
   profileId: string;
   username: string;
   /** Version pilule « S'abonner » utilisée sur les publications du fil. */
   compact?: boolean;
+  /** Avatar du créateur avec action Suivre, utilisé uniquement par le lecteur vidéo immersif. */
+  avatarUrl?: string | null | undefined;
+  avatarMode?: boolean;
 }) {
   const { user, loading } = useAuth();
   const queryClient = useQueryClient();
@@ -107,6 +113,27 @@ export function FollowButton({
 
   const isFollowing = followingQuery.data === true;
   const busy = followingQuery.isPending || mutation.isPending;
+
+  if (avatarMode) {
+    return (
+      <span className="relative block">
+        <button
+          type="button"
+          aria-label={isFollowing ? `Ne plus suivre @${username}` : `Suivre @${username}`}
+          aria-pressed={isFollowing}
+          disabled={followingQuery.isPending}
+          onClick={() => mutation.mutate(isFollowing)}
+          title={error ?? undefined}
+          className="block rounded-full bg-brand p-0.5 drop-shadow-md disabled:opacity-60"
+        >
+          <ProfileAvatar url={avatarUrl} alt={`Avatar de @${username}`} size="sm" />
+        </button>
+        <span className={cn("absolute -bottom-1 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-background text-on-media", isFollowing ? "bg-communication" : "bg-live-rose")}>
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : isFollowing ? <UserCheck className="size-3.5" /> : <UserPlus className="size-3.5" />}
+        </span>
+      </span>
+    );
+  }
 
   if (compact) {
     return (

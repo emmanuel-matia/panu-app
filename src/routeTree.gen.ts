@@ -51,6 +51,7 @@ import { Route as PPostIdRouteImport } from './routes/p.$postId'
 import { Route as StoryStoryIdRouteImport } from './routes/story.$storyId'
 import { Route as AuthenticatedCreerCameraRouteImport } from './routes/_authenticated/creer_.camera'
 import { Route as AuthenticatedCreerPublicationRouteImport } from './routes/_authenticated/creer_.publication'
+import { Route as AuthenticatedCreerRemixRouteImport } from './routes/_authenticated/creer_.remix'
 import { Route as AuthenticatedCreerStoryRouteImport } from './routes/_authenticated/creer_.story'
 import { Route as AuthenticatedCreerVideoRouteImport } from './routes/_authenticated/creer_.video'
 import { Route as AuthenticatedParametresSectionRouteImport } from './routes/_authenticated/parametres_.$section'
@@ -277,6 +278,11 @@ const AuthenticatedCreerPublicationRoute =
     path: '/creer/publication',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCreerRemixRoute = AuthenticatedCreerRemixRouteImport.update({
+  id: '/creer_/remix',
+  path: '/creer/remix',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCreerStoryRoute = AuthenticatedCreerStoryRouteImport.update({
   id: '/creer_/story',
   path: '/creer/story',
@@ -380,6 +386,7 @@ export interface FileRoutesByFullPath {
   '/modeles/': typeof ModelesIndexRoute
   '/creer/camera': typeof AuthenticatedCreerCameraRoute
   '/creer/publication': typeof AuthenticatedCreerPublicationRoute
+  '/creer/remix': typeof AuthenticatedCreerRemixRoute
   '/creer/story': typeof AuthenticatedCreerStoryRoute
   '/creer/video': typeof AuthenticatedCreerVideoRoute
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
@@ -434,6 +441,7 @@ export interface FileRoutesByTo {
   '/modeles': typeof ModelesIndexRoute
   '/creer/camera': typeof AuthenticatedCreerCameraRoute
   '/creer/publication': typeof AuthenticatedCreerPublicationRoute
+  '/creer/remix': typeof AuthenticatedCreerRemixRoute
   '/creer/story': typeof AuthenticatedCreerStoryRoute
   '/creer/video': typeof AuthenticatedCreerVideoRoute
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
@@ -490,6 +498,7 @@ export interface FileRoutesById {
   '/modeles/': typeof ModelesIndexRoute
   '/_authenticated/creer_/camera': typeof AuthenticatedCreerCameraRoute
   '/_authenticated/creer_/publication': typeof AuthenticatedCreerPublicationRoute
+  '/_authenticated/creer_/remix': typeof AuthenticatedCreerRemixRoute
   '/_authenticated/creer_/story': typeof AuthenticatedCreerStoryRoute
   '/_authenticated/creer_/video': typeof AuthenticatedCreerVideoRoute
   '/_authenticated/parametres_/$section': typeof AuthenticatedParametresSectionRoute
@@ -546,6 +555,7 @@ export interface FileRouteTypes {
     | '/modeles/'
     | '/creer/camera'
     | '/creer/publication'
+    | '/creer/remix'
     | '/creer/story'
     | '/creer/video'
     | '/parametres/$section'
@@ -600,6 +610,7 @@ export interface FileRouteTypes {
     | '/modeles'
     | '/creer/camera'
     | '/creer/publication'
+    | '/creer/remix'
     | '/creer/story'
     | '/creer/video'
     | '/parametres/$section'
@@ -655,6 +666,7 @@ export interface FileRouteTypes {
     | '/modeles/'
     | '/_authenticated/creer_/camera'
     | '/_authenticated/creer_/publication'
+    | '/_authenticated/creer_/remix'
     | '/_authenticated/creer_/story'
     | '/_authenticated/creer_/video'
     | '/_authenticated/parametres_/$section'
@@ -1000,6 +1012,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCreerPublicationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/creer_/remix': {
+      id: '/_authenticated/creer_/remix'
+      path: '/creer/remix'
+      fullPath: '/creer/remix'
+      preLoaderRoute: typeof AuthenticatedCreerRemixRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/creer_/story': {
       id: '/_authenticated/creer_/story'
       path: '/creer/story'
@@ -1096,6 +1115,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTableauDeBordRoute: typeof AuthenticatedTableauDeBordRoute
   AuthenticatedCreerCameraRoute: typeof AuthenticatedCreerCameraRoute
   AuthenticatedCreerPublicationRoute: typeof AuthenticatedCreerPublicationRoute
+  AuthenticatedCreerRemixRoute: typeof AuthenticatedCreerRemixRoute
   AuthenticatedCreerStoryRoute: typeof AuthenticatedCreerStoryRoute
   AuthenticatedCreerVideoRoute: typeof AuthenticatedCreerVideoRoute
   AuthenticatedParametresSectionRoute: typeof AuthenticatedParametresSectionRoute
@@ -1119,6 +1139,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTableauDeBordRoute: AuthenticatedTableauDeBordRoute,
   AuthenticatedCreerCameraRoute: AuthenticatedCreerCameraRoute,
   AuthenticatedCreerPublicationRoute: AuthenticatedCreerPublicationRoute,
+  AuthenticatedCreerRemixRoute: AuthenticatedCreerRemixRoute,
   AuthenticatedCreerStoryRoute: AuthenticatedCreerStoryRoute,
   AuthenticatedCreerVideoRoute: AuthenticatedCreerVideoRoute,
   AuthenticatedParametresSectionRoute: AuthenticatedParametresSectionRoute,

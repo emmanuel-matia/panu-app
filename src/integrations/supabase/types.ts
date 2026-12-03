@@ -730,6 +730,99 @@ export type Database = {
           },
         ]
       }
+      direct_conversations: {
+        Row: {
+          created_at: string
+          high_read_at: string | null
+          id: string
+          low_read_at: string | null
+          user_high: string
+          user_low: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          high_read_at?: string | null
+          id?: string
+          low_read_at?: string | null
+          user_high: string
+          user_low: string
+        }
+        Update: {
+          created_at?: string
+          high_read_at?: string | null
+          id?: string
+          low_read_at?: string | null
+          user_high?: string
+          user_low?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "direct_conversations_user_high_fkey"
+            columns: ["user_high"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_conversations_user_low_fkey"
+            columns: ["user_low"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      direct_messages: {
+        Row: {
+          body: string
+          conversation_id: string
+          created_at: string
+          id: string
+          post_id: string | null
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          post_id?: string | null
+          sender_id: string
+        }
+        Update: {
+          body?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          post_id?: string | null
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "direct_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "direct_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_messages_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       follows: {
         Row: {
           created_at: string
@@ -3037,6 +3130,32 @@ export type Database = {
           parent_id: string
         }[]
       }
+      list_direct_conversations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string
+          conversation_id: string
+          display_name: string
+          last_at: string
+          last_body: string
+          last_post_id: string
+          last_sender_id: string
+          online: boolean
+          other_id: string
+          unread_count: number
+          username: string
+        }[]
+      }
+      list_direct_messages: {
+        Args: { _conversation_id: string }
+        Returns: {
+          body: string
+          created_at: string
+          id: string
+          post_id: string
+          sender_id: string
+        }[]
+      }
       list_follow_users: {
         Args: { _kind: string }
         Returns: {
@@ -3211,6 +3330,10 @@ export type Database = {
         Args: { _stream: string; _target: string }
         Returns: Json
       }
+      mark_direct_conversation_read: {
+        Args: { _conversation_id: string }
+        Returns: undefined
+      }
       mark_notifications_read: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -3291,6 +3414,10 @@ export type Database = {
           is_founder: boolean
           username: string
         }[]
+      }
+      send_direct_message: {
+        Args: { _body: string; _post_id?: string; _recipient_id: string }
+        Returns: string
       }
       set_my_phone: {
         Args: { _discoverable: boolean; _phone: string }
