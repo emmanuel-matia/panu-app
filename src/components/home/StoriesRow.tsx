@@ -64,7 +64,7 @@ export function StoriesRow() {
   const label = "w-full truncate text-center text-[0.6875rem] text-foreground";
 
   return (
-    <section aria-label="Stories" className="flex gap-3 overflow-x-auto px-4 py-5 [scrollbar-width:none]">
+    <section aria-label="Stories" className="flex gap-2.5 overflow-x-auto px-3 py-2.5 [scrollbar-width:none]">
       <div className={bubble}>
         <div className="relative">
           <Button

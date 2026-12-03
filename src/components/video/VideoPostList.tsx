@@ -1,3 +1,4 @@
+import type React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from '@tanstack/react-start';
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -16,6 +17,7 @@ import {
   Repeat2,
   Share2,
   Eye,
+  Maximize2,
   Sparkles,
   Trash2,
   Video,
@@ -127,6 +129,8 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
   const [muted, setMuted] = useState(true);
   const [failed, setFailed] = useState(false);
   const [landscape, setLandscape] = useState(false);
+  const [ratio, setRatio] = useState<number | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const [time, setTime] = useState(post.trimStart);
   const [duration, setDuration] = useState(0);
   const [shared, setShared] = useState(false);
@@ -149,15 +153,14 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
   const lastPlayback=useRef(post.trimStart);
   const playedSeconds=useRef(0);
   const [views, setViews] = useState(post.viewsCount);
-  const [uniqueViews,setUniqueViews]=useState(post.uniqueViewersCount);
-  useEffect(() => {setViews(post.viewsCount);setUniqueViews(post.uniqueViewersCount);}, [post.viewsCount,post.uniqueViewersCount]);
+  useEffect(() => {setViews(post.viewsCount);}, [post.viewsCount]);
   function resetVisit(){viewRecorded.current=false;visitId.current=null;playedSeconds.current=0;lastPlayback.current=ref.current?.currentTime??post.trimStart;}
   // Une consultation = 1 seconde réellement affichée/lue ; pause et buffering ne créent pas une nouvelle consultation.
   const recordView = () => {
     if (viewRecorded.current) return;
     viewRecorded.current = true;
     const eventId=visitId.current??crypto.randomUUID();visitId.current=eventId;
-    void recordConsultation({data:{postId:post.id,eventId}}).then(c=>{setViews(c.total);setUniqueViews(c.unique);},()=>{if(visitId.current===eventId)viewRecorded.current=false;});
+    void recordConsultation({data:{postId:post.id,eventId}}).then(c=>{setViews(c.total);},()=>{if(visitId.current===eventId)viewRecorded.current=false;});
   };
   const { prefs } = useSettings();
   const data = useDataMode();
@@ -188,6 +191,17 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
     o.observe(img);
     return () => { clearTimeout(t); o.disconnect();img.removeEventListener('load',schedule);document.removeEventListener('visibilitychange',schedule); };
   }, [isImage, post.id]);
+
+  // Proportions réelles : image déjà chargée, ou image de prévisualisation d'une vidéo avant lecture.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (isImage && img?.complete && img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight);
+    if (post.kind !== "video" || !post.coverUrl) return;
+    const probe = new Image();
+    probe.onload = () => setRatio((r) => r ?? (probe.naturalWidth && probe.naturalHeight ? probe.naturalWidth / probe.naturalHeight : null));
+    probe.src = post.coverUrl;
+    return () => { probe.onload = null; };
+  }, [isImage, post.kind, post.coverUrl]);
 
   // Anciennes vidéos sans couverture : le propriétaire génère la miniature une fois.
   useEffect(() => {
@@ -226,6 +240,7 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
     const onMeta = () => {
       setDuration(video.duration || 0);
       setLandscape(video.videoWidth > video.videoHeight);
+      if (video.videoWidth && video.videoHeight) setRatio(video.videoWidth / video.videoHeight);
     };
     video.addEventListener("play", onPlay);
     video.addEventListener("pause", onPause);
@@ -293,6 +308,14 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
       claimPlayback(video);
       void video.play().catch(() => undefined);
     } else video.pause();
+  }
+
+  function openFullscreen() {
+    const video = ref.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    const box = boxRef.current;
+    if (!video) return;
+    if (box?.requestFullscreen) void box.requestFullscreen().catch(() => video.webkitEnterFullscreen?.());
+    else video.webkitEnterFullscreen?.();
   }
 
   function toggleMute() {
@@ -396,10 +419,15 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
     "flex size-9 items-center justify-center rounded-full bg-background/40 text-foreground backdrop-blur-sm";
 
   return (
-    <article className={cn("snap-start scroll-mt-20 px-3 py-2", social && "social-feed")}>
+    <article className={cn("snap-start scroll-mt-20", social ? "px-1.5 py-1" : "px-3 py-2", social && "social-feed")}>
       <div className="post-frame relative h-[calc(100dvh-17rem)] min-h-[26rem] w-full overflow-hidden rounded-3xl border border-border bg-card">
+        <div
+          ref={boxRef}
+          className="post-media-box absolute inset-0"
+          style={ratio ? ({ "--media-ar": String(ratio) } as React.CSSProperties) : undefined}
+        >
         {isImage && post.mediaUrl ? (
-          <img ref={imgRef} src={post.mediaUrl} alt={post.title} loading="lazy" decoding="async" className="post-media absolute inset-0 size-full object-cover" />
+          <img ref={imgRef} onLoad={(e) => { const i = e.currentTarget; if (i.naturalWidth && i.naturalHeight) setRatio(i.naturalWidth / i.naturalHeight); }} src={post.mediaUrl} alt={post.title} loading="lazy" decoding="async" className="post-media absolute inset-0 size-full object-cover" />
         ) : post.mediaUrl ? (
           <>
             {post.kind === "audio" ? (
@@ -460,6 +488,48 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
             <Play className="ml-1 size-8" fill="currentColor" strokeWidth={1.5} />
           </button>
         ) : null}
+
+        {post.mediaUrl && !isImage ? (
+          <div className="post-playback-controls absolute right-3 bottom-6 z-[1] flex items-center gap-2">
+            {end > 0 ? (
+              <span className="text-[0.6875rem] font-medium text-foreground/85 tabular-nums drop-shadow-md">
+                {clock(Math.max(0, time - post.trimStart))} / {clock(end - post.trimStart)}
+              </span>
+            ) : null}
+            {post.kind === "video" ? (
+              <button type="button" onClick={openFullscreen} aria-label="Plein écran" className="flex size-9 items-center justify-center rounded-full bg-background/50 text-foreground backdrop-blur-sm">
+                <Maximize2 className="size-4" />
+              </button>
+            ) : null}
+            {post.volume > 0 ? (
+              <button
+                type="button"
+                onClick={toggleMute}
+                aria-label={muted ? "Activer le son" : "Couper le son"}
+                className="flex size-9 items-center justify-center rounded-full bg-background/50 text-foreground backdrop-blur-sm"
+              >
+                {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {post.mediaUrl && !isImage && end > post.trimStart ? (
+          <input
+            type="range"
+            aria-label="Position dans la lecture"
+            min={post.trimStart}
+            max={end}
+            step={0.1}
+            value={Math.min(Math.max(time, post.trimStart), end)}
+            onChange={(e) => {
+              if (ref.current) ref.current.currentTime = Number(e.target.value);
+            }}
+            className="post-seek absolute inset-x-4 bottom-1.5 z-[1] h-1 accent-gold"
+          />
+        ) : null}
+
+        </div>
 
         {/* En-tête créateur */}
         <div className="post-author absolute inset-x-0 top-0 flex items-center gap-2 p-3">
@@ -540,9 +610,45 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
           ) : null}
         </div>
 
+        {/* Titre + légende + son */}
+        <div className="post-caption absolute inset-x-0 bottom-0 space-y-1.5 pr-20 pb-6 pl-4">
+          <h3 className="text-base font-bold text-foreground drop-shadow-md">{post.title}</h3>
+          {post.caption ? (
+            <p
+              className={cn(
+                "text-sm whitespace-pre-line text-foreground/90 drop-shadow-md",
+                !expanded && "line-clamp-2",
+              )}
+            >
+              <Caption text={post.caption} />
+            </p>
+          ) : null}
+          {post.caption && post.caption.length > 90 ? (
+            <button
+              type="button"
+              onClick={() => setExpanded((e) => !e)}
+              className="text-xs font-semibold text-foreground"
+            >
+              {expanded ? "Moins" : "Plus"}
+            </button>
+          ) : null}
+          {post.remixOf ? (
+            <p className="flex items-center gap-1 text-xs text-foreground/80">
+              <Repeat2 className="size-3.5" /> Remix
+              {post.remixOfUsername ? ` de @${post.remixOfUsername}` : ""}
+            </p>
+          ) : null}
+          {!isImage ? (
+            <p className="flex max-w-full items-center gap-1.5 truncate text-xs text-foreground/85">
+              <Music2 className="size-3.5 shrink-0" /> Son original - {post.authorUsername}
+            </p>
+          ) : null}
+          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        </div>
+
         {/* Barre d'actions */}
         <div className="post-actions absolute right-2 bottom-24 flex flex-col items-center gap-4">
-          <span className="max-w-36 rounded-md bg-media-scrim px-2 py-1 text-on-media"><PostViews total={views} unique={uniqueViews}/></span>
+          <span className="max-w-36 rounded-md bg-media-scrim px-2 py-1 text-on-media"><PostViews total={views}/></span>
           <RailButton
             icon={Heart}
             label={prefs.show_reaction_counts ? compactCount(likes) : "J'aime"}
@@ -580,77 +686,6 @@ function VideoPostCard({ post, social = false }: { post: VideoPost; social?: boo
             </span>
           ) : null}
         </div>
-
-        {/* Titre + légende + son */}
-        <div className="post-caption absolute inset-x-0 bottom-0 space-y-1.5 pr-20 pb-6 pl-4">
-          <h3 className="text-base font-bold text-foreground drop-shadow-md">{post.title}</h3>
-          {post.caption ? (
-            <p
-              className={cn(
-                "text-sm whitespace-pre-line text-foreground/90 drop-shadow-md",
-                !expanded && "line-clamp-2",
-              )}
-            >
-              <Caption text={post.caption} />
-            </p>
-          ) : null}
-          {post.caption && post.caption.length > 90 ? (
-            <button
-              type="button"
-              onClick={() => setExpanded((e) => !e)}
-              className="text-xs font-semibold text-foreground"
-            >
-              {expanded ? "Moins" : "Plus"}
-            </button>
-          ) : null}
-          {post.remixOf ? (
-            <p className="flex items-center gap-1 text-xs text-foreground/80">
-              <Repeat2 className="size-3.5" /> Remix
-              {post.remixOfUsername ? ` de @${post.remixOfUsername}` : ""}
-            </p>
-          ) : null}
-          {!isImage ? (
-            <p className="flex max-w-full items-center gap-1.5 truncate text-xs text-foreground/85">
-              <Music2 className="size-3.5 shrink-0" /> Son original - {post.authorUsername}
-            </p>
-          ) : null}
-          {error ? <p className="text-xs text-destructive">{error}</p> : null}
-        </div>
-
-        {post.mediaUrl && !isImage ? (
-          <div className="post-playback-controls absolute right-3 bottom-6 flex items-center gap-2">
-            {end > 0 ? (
-              <span className="text-[0.6875rem] font-medium text-foreground/85 tabular-nums drop-shadow-md">
-                {clock(Math.max(0, time - post.trimStart))} / {clock(end - post.trimStart)}
-              </span>
-            ) : null}
-            {post.volume > 0 ? (
-              <button
-                type="button"
-                onClick={toggleMute}
-                aria-label={muted ? "Activer le son" : "Couper le son"}
-                className="flex size-8 items-center justify-center rounded-full bg-background/50 text-foreground backdrop-blur-sm"
-              >
-                {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        {post.mediaUrl && !isImage && end > post.trimStart ? (
-          <input
-            type="range"
-            aria-label="Position dans la lecture"
-            min={post.trimStart}
-            max={end}
-            step={0.1}
-            value={Math.min(Math.max(time, post.trimStart), end)}
-            onChange={(e) => {
-              if (ref.current) ref.current.currentTime = Number(e.target.value);
-            }}
-            className="absolute inset-x-4 bottom-1.5 h-1 accent-gold"
-          />
-        ) : null}
 
         {editing ? (
           <div className="absolute inset-0 z-10 flex flex-col justify-end bg-background/80 p-4 backdrop-blur-sm">
@@ -800,7 +835,7 @@ export function VideoPostList({
     return <EmptyState icon={Video} title={emptyTitle} description={emptyDescription} action={emptyAction} />;
   }
   return (
-    <div className="space-y-2 py-1">
+    <div className="space-y-1.5 py-1">
       {posts.slice(0, shown).map((post) => (
         <VideoPostCard key={post.id} post={post} social={social} />
       ))}

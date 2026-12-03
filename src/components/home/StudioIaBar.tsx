@@ -14,8 +14,8 @@ const TOOLS: { tool: StudioTool; label: string; icon: LucideIcon }[] = [
 /** Raccourcis Studio IA compacts, intégrés en haut de l'accueil (plus de barre flottante). */
 export function StudioIaBar() {
   return (
-    <section aria-label="Studio IA" className="px-4 py-3">
-      <div className="border-y border-primary/30 bg-surface-gradient px-3 py-4">
+    <section aria-label="Studio IA" className="px-0 py-1.5">
+      <div className="border-y border-primary/30 bg-surface-gradient px-3 py-2.5">
         <div className="mb-2 flex items-center justify-between gap-2 px-1">
           <p className="flex min-w-0 items-center gap-1.5 truncate text-xl font-bold text-foreground">
             <Sparkles className="size-4 shrink-0 text-gold" />

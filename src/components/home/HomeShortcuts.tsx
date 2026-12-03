@@ -16,8 +16,8 @@ export function HomeShortcuts({ trending }: { trending: boolean }) {
   void trending;
   const { prefs } = useSettings();
   return (
-    <section aria-label="Accès rapides" className="border-y border-border bg-surface-gradient px-4 py-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <section aria-label="Accès rapides" className="border-y border-border bg-surface-gradient px-3 py-2.5">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-lg font-bold"><Zap className="size-5 text-gold" /> Accès rapides</h2>
         <Link to="/decouvrir" className="flex items-center gap-1 text-xs font-bold text-electric">Tout voir <ArrowRight className="size-4" /></Link>
       </div>

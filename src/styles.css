@@ -233,24 +233,33 @@
 /* Home-only mixed feed: existing cards and their interaction handlers are reused. */
 .social-feed .post-frame {
   display: grid;
-  grid-template-rows: auto auto 22rem auto;
+  grid-template-rows: auto auto auto auto;
   height: auto;
   min-height: 0;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
 }
-.social-feed .post-author { position: relative; grid-row: 1; }
-.social-feed .post-caption { position: relative; grid-row: 2; padding: 0 1rem 1rem; }
+.social-feed .post-author { position: relative; grid-row: 1; padding: .5rem .625rem .25rem; }
+.social-feed .post-caption { position: relative; grid-row: 2; padding: 0 .75rem .5rem; }
+.social-feed .post-caption > * + * { margin-top: .125rem; }
 .social-feed .post-author .drop-shadow-md,
 .social-feed .post-caption .drop-shadow-md { filter: none; }
-.social-feed .post-media { position: relative; grid-row: 3; width: 100%; height: 22rem; object-fit: contain; background: var(--surface); }
+/* Media box follows the file's real proportions (9:16, 1:1, 16:9…), full card width, capped to the screen. */
+.social-feed .post-media-box {
+  position: relative; inset: auto; grid-row: 3; width: 100%;
+  aspect-ratio: var(--media-ar, 0.8);
+  max-height: calc(100dvh - 9rem);
+  overflow: hidden; background: var(--background);
+}
+.social-feed .post-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .social-feed .post-shade { display: none; }
 .social-feed .post-actions {
   position: relative; grid-row: 4; right: auto; bottom: auto;
-  flex-direction: row; flex-wrap: wrap; justify-content: space-around;
-  gap: .75rem; padding: 1rem .75rem; border-top: 1px solid var(--border);
+  flex-direction: row; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0 .25rem; padding: .25rem .5rem .375rem; border-top: 1px solid var(--border);
 }
-.social-feed .post-actions > span:first-child { width: 100%; max-width: none; background: transparent; color: var(--muted-foreground); }
-.social-feed .post-actions button { flex-direction: row; filter: none; gap: .35rem; }
-.social-feed .post-actions button svg { width: 1.25rem; height: 1.25rem; }
-.social-feed .post-playback-controls { bottom: 8.5rem; color: var(--color-on-media); }
+.social-feed .post-actions > span:first-child { flex-basis: 100%; padding: .125rem 0 0; max-width: none; background: transparent; color: var(--muted-foreground); }
+.social-feed .post-actions button { flex-direction: row; filter: none; gap: .3rem; min-height: 2.5rem; padding: 0 .125rem; white-space: nowrap; }
+.social-feed .post-actions button span { font-size: .75rem; }
+.social-feed .post-actions button svg { width: 1.375rem; height: 1.375rem; }
+.social-feed .post-playback-controls { bottom: .75rem; color: var(--color-on-media); }
 .social-feed .post-playback-controls button { color: var(--color-on-media); background: var(--color-media-scrim); }

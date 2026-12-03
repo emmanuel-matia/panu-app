@@ -13,7 +13,7 @@ export function LiveNowRow() {
   });
   if (!data?.length) return null;
   return (
-    <section className="px-4 py-3">
+    <section className="px-3 py-1.5">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-semibold">En direct maintenant</h2>
         <Link to="/live" className="text-sm text-primary">
