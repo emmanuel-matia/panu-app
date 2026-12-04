@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Room, Participant, Track, LocalTrack } from 'livekit-client';
+import { useDataMode } from './useDataMode';
+import { liveNetwork } from '@/lib/live-experience-rules';
 
 export type RoomTile = { identity: string; name: string; isLocal: boolean; video: Track | null; audio: Track | null; camOn: boolean; micOn: boolean };
 export type RoomState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
@@ -7,6 +9,7 @@ export type RoomMessage = { t: 'heart' } | { t: 'gift'; id: string; giftId: stri
 
 /** One LiveKit room per call/live. livekit-client is loaded in the browser only. */
 export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefined) => void) {
+  const { mode } = useDataMode(); const policy = useRef(liveNetwork(mode)); policy.current = liveNetwork(mode);
   const room = useRef<Room | null>(null);
   const msg = useRef(onMessage); msg.current = onMessage;
   const [tiles, setTiles] = useState<RoomTile[]>([]);
@@ -28,7 +31,7 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
   const connect = useCallback(async (url: string, token: string) => {
     await disconnect(); setState('connecting');
     const { Room, RoomEvent } = await import('livekit-client');
-    const r = new Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: true });
+    const r = new Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: true, publishDefaults: { stopMicTrackOnMute: true } });
     room.current = r;
     const up = () => { if (room.current === r) void refresh(); };
     for (const ev of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.ParticipantPermissionsChanged]) r.on(ev, up);
@@ -36,6 +39,8 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
     r.on(RoomEvent.Reconnected, () => { setState('connected'); up(); });
     r.on(RoomEvent.Disconnected, () => { if (room.current === r) setState('disconnected'); });
     r.on(RoomEvent.AudioPlaybackStatusChanged, () => setAudioBlocked(!r.canPlaybackAudio));
+    r.on(RoomEvent.ParticipantConnected, p => { msg.current?.({ t: 'presence', event: 'joined', identity: p.identity, name: p.name }, undefined); });
+    r.on(RoomEvent.ParticipantDisconnected, p => { msg.current?.({ t: 'presence', event: 'left', identity: p.identity, name: p.name }, undefined); });
     r.on(RoomEvent.DataReceived, (payload, participant) => { try { msg.current?.(JSON.parse(new TextDecoder().decode(payload)) as RoomMessage, participant?.identity); } catch { /* ignore malformed */ } });
     await r.connect(url, token, { autoSubscribe: true });
     setState('connected'); setAudioBlocked(!r.canPlaybackAudio); await refresh();
@@ -49,7 +54,7 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
   const publish = useCallback(async (track: MediaStreamTrack, kind: 'camera' | 'mic') => {
     const r = room.current; if (!r) throw new Error('Salle non connectée.');
     const { Track } = await import('livekit-client');
-    await r.localParticipant.publishTrack(track, { source: kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone, ...(kind === 'camera' ? { videoEncoding: { maxBitrate: 2_000_000, maxFramerate: 30 }, simulcast: true } : {}) });
+    await r.localParticipant.publishTrack(track, { source: kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone, ...(kind === 'camera' ? { videoEncoding: { maxBitrate: policy.current.bitrate, maxFramerate: policy.current.fps }, simulcast: true } : {}) });
     void refresh();
   }, [refresh]);
   const replace = useCallback(async (track: MediaStreamTrack, kind: 'camera' | 'mic') => {
@@ -62,7 +67,14 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
     const r = room.current; if (!r) return;
     const { Track } = await import('livekit-client');
     const pub = r.localParticipant.getTrackPublication(kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone);
-    const t = pub?.track as LocalTrack | undefined; if (t) { if (muted) await t.mute(); else await t.unmute(); }
+    const t = pub?.track as LocalTrack | undefined;
+    if (t) {
+      if (muted) { t.mediaStreamTrack.enabled = false; await t.mute(); }
+      else { await t.unmute(); t.mediaStreamTrack.enabled = true; }
+    } else if (!muted) {
+      if (kind === 'camera') await r.localParticipant.setCameraEnabled(true);
+      else await r.localParticipant.setMicrophoneEnabled(true);
+    }
     void refresh();
   }, [refresh]);
   const enableDevices = useCallback(async () => {
@@ -78,6 +90,20 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
     void refresh();
   }, [refresh]);
   const startAudio = useCallback(async () => { await room.current?.startAudio().catch(() => undefined); setAudioBlocked(!(room.current?.canPlaybackAudio ?? true)); }, []);
+
+  useEffect(() => {
+    const r = room.current; if (!r || state !== 'connected') return;
+    void import('livekit-client').then(({ VideoQuality }) => {
+      for (const p of r.remoteParticipants.values()) for (const publication of p.videoTrackPublications.values()) {
+        publication.setSubscribed(policy.current.video);
+        if (policy.current.video) publication.setVideoQuality(mode === 'balanced' ? VideoQuality.LOW : VideoQuality.HIGH);
+      }
+      for (const publication of r.localParticipant.videoTrackPublications.values()) {
+        const track = publication.track;
+        if (track && 'setPublishingQuality' in track) void track.setPublishingQuality(mode === 'high' ? VideoQuality.HIGH : VideoQuality.LOW);
+      }
+    });
+  }, [mode, state, tiles.length]);
 
   useEffect(() => () => { void room.current?.disconnect(); room.current = null; }, []);
   return { room, tiles, state, audioBlocked, connect, disconnect, send, publish, replace, setMuted, enableDevices, disableDevices, startAudio, refresh };

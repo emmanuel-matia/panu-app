@@ -1,0 +1,3 @@
+CREATE FUNCTION public.live_social_counts(_ids uuid[]) RETURNS TABLE(user_id uuid,followers bigint) LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$ SELECT p.id,(SELECT count(*) FROM public.follows f WHERE f.following_id=p.id) FROM public.profiles p WHERE p.id=ANY(_ids) AND cardinality(_ids)<=11 $$;
+REVOKE ALL ON FUNCTION public.live_social_counts(uuid[]) FROM public,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.live_social_counts(uuid[]) TO service_role;

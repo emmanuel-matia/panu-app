@@ -1244,6 +1244,46 @@ export type Database = {
           },
         ]
       }
+      live_reaction_batches: {
+        Row: {
+          created_at: string
+          quantity: number
+          request_id: string
+          session_id: string
+          stream_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          quantity: number
+          request_id: string
+          session_id: string
+          stream_id: string
+        }
+        Update: {
+          created_at?: string
+          quantity?: number
+          request_id?: string
+          session_id?: string
+          stream_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_reaction_batches_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "visitor_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_reaction_batches_stream_id_fkey"
+            columns: ["stream_id"]
+            isOneToOne: false
+            referencedRelation: "live_streams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       live_reports: {
         Row: {
           created_at: string
@@ -1328,6 +1368,8 @@ export type Database = {
           cover_path: string | null
           created_at: string
           ended_at: string | null
+          focus_user_id: string | null
+          hearts_total: number
           host_id: string
           id: string
           last_heartbeat_at: string
@@ -1335,6 +1377,7 @@ export type Database = {
           panel_layout: string
           panel_open: boolean
           peak_viewers: number
+          presentation_mode: string
           replay_duration: number | null
           replay_mime: string | null
           replay_path: string | null
@@ -1352,6 +1395,8 @@ export type Database = {
           cover_path?: string | null
           created_at?: string
           ended_at?: string | null
+          focus_user_id?: string | null
+          hearts_total?: number
           host_id: string
           id?: string
           last_heartbeat_at?: string
@@ -1359,6 +1404,7 @@ export type Database = {
           panel_layout?: string
           panel_open?: boolean
           peak_viewers?: number
+          presentation_mode?: string
           replay_duration?: number | null
           replay_mime?: string | null
           replay_path?: string | null
@@ -1375,6 +1421,8 @@ export type Database = {
           cover_path?: string | null
           created_at?: string
           ended_at?: string | null
+          focus_user_id?: string | null
+          hearts_total?: number
           host_id?: string
           id?: string
           last_heartbeat_at?: string
@@ -1382,6 +1430,7 @@ export type Database = {
           panel_layout?: string
           panel_open?: boolean
           peak_viewers?: number
+          presentation_mode?: string
           replay_duration?: number | null
           replay_mime?: string | null
           replay_path?: string | null
@@ -3330,6 +3379,13 @@ export type Database = {
         Args: { _stream: string; _target: string }
         Returns: Json
       }
+      live_social_counts: {
+        Args: { _ids: string[] }
+        Returns: {
+          followers: number
+          user_id: string
+        }[]
+      }
       mark_direct_conversation_read: {
         Args: { _conversation_id: string }
         Returns: undefined
@@ -3380,6 +3436,15 @@ export type Database = {
           _version: string
         }
         Returns: string
+      }
+      record_live_hearts: {
+        Args: {
+          _quantity: number
+          _request: string
+          _session: string
+          _stream: string
+        }
+        Returns: number
       }
       record_member_post_consultation: {
         Args: { _event: string; _post: string }

@@ -6,6 +6,7 @@ export const publicInteraction=createServerFn({method:'POST'}).inputValidator((i
   const userId=await verifiedPublicUser();const {db,hash,label}=await visitorSession();
   const {error}=await db.rpc('visitor_engage',{_hash:hash,_kind:data.kind,_target:data.id,_action:data.action,_liked:data.liked??true,...(userId?{_user:userId}:{}),...(data.body?{_body:data.body}:{}),...(data.parentId?{_parent:data.parentId}:{}),...(data.channel?{_channel:data.channel}:{}),...(data.ref?{_ref:data.ref}:{})});
   if(error) throw new Error(error.code==='P0001'?error.message:'Interaction non enregistrée. Réessayez.');
+  if(data.kind==='live'&&data.action==='comment'){const {roomBroadcast,liveRoomName}=await import('./livekit.server');await roomBroadcast(liveRoomName(data.id),{t:'live-comment'});}
   return {ok:true,label};
 });
 export const publicInteractionState=createServerFn({method:'POST'}).inputValidator((i:unknown)=>target.parse(i)).handler(async({data})=>{
@@ -22,5 +23,5 @@ export const moderatePublicComment=createServerFn({method:'POST'}).inputValidato
   const owner=r.target_kind==='post'?await db.from('posts').select('author_id').eq('id',r.target_id).single():await db.from('live_streams').select('host_id').eq('id',r.target_id).single();
   const ownerId=owner.data&&('author_id' in owner.data?owner.data.author_id:owner.data.host_id);
   if(r.user_id!==uid&&ownerId!==uid&&!staff) throw new Error('Modération non autorisée.');
-  const {error}=await db.from('public_engagement').update({hidden_at:new Date().toISOString()}).eq('id',data.id);if(error) throw new Error('Modération impossible.');return {ok:true};
+  const {error}=await db.from('public_engagement').update({hidden_at:new Date().toISOString()}).eq('id',data.id);if(error) throw new Error('Modération impossible.');if(r.target_kind==='live'){const {roomBroadcast,liveRoomName}=await import('./livekit.server');await roomBroadcast(liveRoomName(r.target_id),{t:'live-comment'});}return {ok:true};
 });

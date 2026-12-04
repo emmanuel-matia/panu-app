@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { SwitchCamera, Zap, ZapOff, Mic, MicOff, Settings, X, Pencil, Globe, ImagePlus, Radio, Square, Eye, Sparkles, Gift, Share2, MoreHorizontal, Pause, Play, RefreshCw, Smile, Send, Ban, Users } from 'lucide-react';
+import { SwitchCamera, Zap, ZapOff, Mic, MicOff, Settings, Video, VideoOff, X, Pencil, Globe, ImagePlus, Radio, Square, Eye, Sparkles, Gift, Share2, MoreHorizontal, Pause, Play, RefreshCw, Smile, Send, Ban, Users } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLivePanel } from '@/hooks/useLivePanel';
 import { PanelHostControls, SpectatorMenu } from './PanelControls';
 import { LiveInviteContent } from './LiveInviteMenu';
 import { useLiveRoom, type RoomMessage } from '@/hooks/useLiveRoom';
-import { GuestTile, RoomAudio } from './RoomTrack';
+import { RoomAudio } from './RoomTrack';
 import { LiveGiftPanel, LiveGiftArrivals } from './LiveGiftPanel';
+import { LiveStage, LiveHearts, LiveLayoutControl } from './LiveStage';
+import { LiveChat } from './LiveChat';
+import { useLiveExperience } from '@/hooks/useLiveExperience';
+import { useDataMode } from '@/hooks/useDataMode';
+import { liveNetwork } from '@/lib/live-experience-rules';
 import { loadSegmenter, segmentInto } from '@/lib/live-segmenter';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { toast } from 'sonner';
@@ -17,8 +22,6 @@ import { startLive, liveHeartbeat, endLive, liveComments, hostAudience } from '@
 import { Button } from '@/components/ui/button';
 import { composeLiveCard, loadImage } from '@/lib/live-card';
 import { shareLink } from '@/lib/share-link';
-import { publicInteraction,moderatePublicComment } from '@/lib/public-interactions.functions';
-import { LIVE_COMMENT_MAX } from '@/lib/live-rules';
 import { createRenderer, needsSegmentation, DEFAULT_LOOK, EFFECT_OPTIONS, CATEGORY_LABELS, canvasFilter, type EffectCategory, type LiveLook } from '@/lib/live-effects';
 const panuLogo = '/favicon.png';
 
@@ -53,7 +56,10 @@ export function LiveStudio() {
   const [hearts, setHearts] = useState<{ id: number; x: number; e: string }[]>([]);
 
   const [likes, setLikes] = useState(0); const [bgNote, setBgNote] = useState('');
-  const onRoom = (m: RoomMessage) => { if (m.t === 'heart') { setLikes(n => n + 1); heart('❤️'); } };
+  const experience = useLiveExperience(streamId);
+  const { mode: dataMode } = useDataMode();
+  const [cameraOn, setCameraOn] = useState(true);
+  const onRoom = (m: RoomMessage, from: string | undefined) => { experience.receive(m, from); };
   const lkRoom = useLiveRoom(onRoom);
   const panel=useLivePanel(streamId,user?.id,true,lkRoom);
   const guests = lkRoom.tiles.filter(t => !t.isLocal);
@@ -68,10 +74,12 @@ export function LiveStudio() {
   // Boucle de rendu : la vidéo de la caméra passe par le canvas, donc les effets sont dans le flux diffusé.
   useEffect(() => {
     disposed.current = false; const c = canvas.current; if(!c)return; c.width = OUT_W; c.height = OUT_H;
-    const draw = createRenderer(c); let raf = 0;
+    const draw = createRenderer(c); let raf = 0; let lastFrame = 0;
     const loop = () => {
       const v = mode === 'camera' ? cam.current : source.current;
-      if (v && !paused.current) {
+      const now = performance.now();
+      if (v && !paused.current && now - lastFrame >= 1000 / liveNetwork(dataMode).fps) {
+        lastFrame = now;
         const seg = segmenter.current; let m: HTMLCanvasElement | null = null;
         if (seg && needsSegmentation(look.current) && v.readyState >= 2) { mask.current ??= document.createElement('canvas'); try { if (segmentInto(seg, v, mask.current, performance.now())) m = mask.current; } catch { /* frame skipped */ } }
         draw(v, look.current, { mask: m, image: bgImage.current });
@@ -80,7 +88,7 @@ export function LiveStudio() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [mode]);
+  }, [mode, dataMode]);
   useEffect(() => { if (mode === 'camera') void camera('user'); return () => { disposed.current = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { void lkRoom.disconnect(); camStream.current?.getTracks().forEach(t => t.stop()); if (id.current) void endLive({ data: { streamId: id.current } }).catch(() => undefined); void audioGraph.current?.ctx.close().catch(() => undefined); }, []);
   useEffect(() => { if (!cover) { setCoverUrl(null); return; } const u = URL.createObjectURL(cover); setCoverUrl(u); return () => URL.revokeObjectURL(u); }, [cover]);
@@ -109,7 +117,29 @@ export function LiveStudio() {
     const vt = camStream.current?.getVideoTracks()[0]; if (!vt) return;
     try { await vt.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] }); setTorch(!torch); } catch { setError('Le flash n’est pas disponible sur cette caméra.'); }
   }
-  function toggleMic() { const n = !mic; setMic(n); outputStream().getAudioTracks().forEach(t => t.enabled = n && !paused.current); }
+  async function toggleMic() {
+    const next = !mic;
+    try {
+      camStream.current?.getAudioTracks().forEach(t => { t.enabled = next && !paused.current; });
+      outputStream().getAudioTracks().forEach(t => { t.enabled = next && !paused.current; });
+      if (streamId) await lkRoom.setMuted('mic', !next);
+      setMic(next);
+    } catch { setError('Impossible de modifier le microphone.'); }
+  }
+  async function toggleCamera() {
+    try {
+      if (cameraOn) {
+        camStream.current?.getVideoTracks().forEach(t => t.stop());
+        outputStream().getVideoTracks().forEach(t => { t.enabled = false; });
+        if (streamId) await lkRoom.setMuted('camera', true);
+        setCameraOn(false);
+      } else {
+        await camera(facing); outputStream().getVideoTracks().forEach(t => { t.enabled = true; });
+        if (streamId) await lkRoom.setMuted('camera', false);
+        setCameraOn(true);
+      }
+    } catch { setError('Impossible de modifier la caméra.'); }
+  }
 
   async function prepareCover() {
     if (!user || coverPath.current) return;
@@ -147,7 +177,8 @@ export function LiveStudio() {
       id.current = r.streamId; setStreamId(r.streamId);
       // Same LiveKit room for host, guests and spectators; the key stays on the server, only a scoped token arrives here.
       await lkRoom.connect(r.url, r.token);
-      await lkRoom.publish(m.getVideoTracks()[0]!, 'camera');
+      const videoTrack = m.getVideoTracks()[0]; if (!videoTrack) throw new Error('Caméra indisponible.');
+      await lkRoom.publish(videoTrack, 'camera');
       const at = m.getAudioTracks()[0]; if (at) await lkRoom.publish(at, 'mic');
       setState(paused.current ? 'paused' : 'live');
     } catch (e) { setError(e instanceof Error ? e.message : 'Diffusion impossible.'); setState(id.current ? 'reconnecting' : 'idle'); }
@@ -198,9 +229,9 @@ export function LiveStudio() {
     <div className="fixed inset-0 z-[60] overflow-hidden bg-background text-on-media">
       <video ref={cam} muted playsInline className="hidden" />
       <video ref={source} src={fileUrl ?? undefined} loop playsInline className="hidden" />
-      <canvas ref={canvas} aria-label="Aperçu de la caméra" className="absolute inset-0 h-full w-full object-cover" style={{ transform: mirror ? 'scaleX(-1)' : undefined }} />
+      <canvas ref={canvas} aria-label="Aperçu de la caméra" className={live ? 'hidden' : 'absolute inset-0 h-full w-full object-cover'} style={{ transform: mirror ? 'scaleX(-1)' : undefined }} />
       <RoomAudio tiles={lkRoom.tiles} muted={false} />
-      {guests.length?<div className={'absolute inset-x-3 top-32 grid h-[40%] gap-2 '+(panel.data?.layout==='panel'?'grid-cols-3':'grid-cols-2')}>{guests.map(t=><GuestTile key={t.identity} tile={t} avatarUrl={panel.data?.members.find(m=>m.userId===t.identity)?.avatarUrl}/>)}</div>:null}
+      {live ? <><LiveStage experience={experience} tiles={lkRoom.tiles} hostId={user.id} host /><LiveHearts experience={experience} /></> : null}
       {live && streamId ? <LiveGiftArrivals streamId={streamId} /> : null}
       <SpectatorMenu spectator={selected} onClose={()=>setSelected(null)} panel={panel}/>
       <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-media-scrim to-transparent" />
@@ -246,8 +277,8 @@ export function LiveStudio() {
           <header className="absolute inset-x-0 top-0 px-4 pt-[max(env(safe-area-inset-top),12px)]">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
               <div className="flex min-w-0 items-center gap-3">
-                {profile?.avatar_url && /^https?:/.test(profile.avatar_url) ? <img src={profile.avatar_url} alt="" className="size-12 shrink-0 rounded-full border-2 border-on-media object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-on-media bg-primary font-bold">{(profile?.display_name ?? 'P')[0]}</span>}
-                <div className="min-w-0"><p className="truncate font-semibold">{profile?.display_name ?? profile?.username}</p><Button variant="ghost" size="sm" onClick={()=>setSheet('viewers')} className="px-0 text-on-media"><Eye className="size-4" />{audience.data?.viewersCount ?? count} spectateurs</Button></div>
+                {experience.data?.people.find(p => p.host)?.avatarUrl ? <img src={experience.data.people.find(p => p.host)?.avatarUrl ?? ''} alt="" className="size-12 shrink-0 rounded-full border-2 border-on-media object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-on-media bg-primary font-bold">{(profile?.display_name ?? 'P')[0]}</span>}
+                <div className="min-w-0"><p className="truncate font-semibold">{profile?.display_name ?? profile?.username}</p><p className="text-xs opacity-80">{experience.data?.people.find(p=>p.host)?.followers.toLocaleString('fr-FR') ?? '…'} abonnés</p><Button variant="ghost" size="sm" onClick={()=>setSheet('viewers')} className="px-0 text-on-media"><Eye className="size-4" />{audience.data?.viewersCount ?? count} spectateurs</Button></div>
               </div>
               <button onClick={() => void stop()} className="flex items-center gap-1 rounded-full bg-media-scrim px-3 py-2 text-sm"><X className="size-4" />Quitter</button>
             </div>
@@ -255,12 +286,10 @@ export function LiveStudio() {
               <span className="size-2 animate-pulse rounded-full bg-on-media" />{state === 'live' ? 'EN DIRECT' : state === 'paused' ? 'EN PAUSE' : 'RECONNEXION…'}
             </span>
           </header>
-          <div className="pointer-events-none absolute bottom-48 right-3 h-64 w-16">
-            {hearts.map(h => <span key={h.id} className="absolute bottom-0 animate-[live-float_2.2s_ease-out_forwards] text-3xl" style={{ right: h.x }}>{h.e}</span>)}
-          </div>
+          <div className="absolute left-3 right-3 top-28 flex flex-wrap items-center justify-between gap-2"><LiveLayoutControl experience={experience}/><div className="flex gap-1"><Button variant="outline" size="icon" aria-label={mic?'Couper le micro':'Activer le micro'} onClick={()=>void toggleMic()}>{mic?<Mic/>:<MicOff/>}</Button><Button variant="outline" size="icon" aria-label={cameraOn?'Couper la caméra':'Activer la caméra'} onClick={()=>void toggleCamera()}>{cameraOn?<Video/>:<VideoOff/>}</Button></div></div>
           <div className="absolute inset-x-0 bottom-0 space-y-3 px-4 pb-[max(env(safe-area-inset-bottom),16px)]">
-            <p className="text-sm font-semibold [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">❤️ {likes.toLocaleString('fr-FR')} cœurs reçus</p>
-            <OverlayChat streamId={streamId ?? ""} onHeart={() => { heart("❤️"); setLikes(n => n + 1); void lkRoom.send({ t: "heart" }); }} />
+            <p className="text-sm font-semibold [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">❤️ {(experience.data?.hearts ?? 0).toLocaleString('fr-FR')} cœurs reçus</p>
+            <LiveChat streamId={streamId ?? ""} overlay onHeart={() => experience.tap()} />
             {error ? <p role="alert" className="rounded-xl bg-destructive/90 px-3 py-2 text-sm text-destructive-foreground">{error}</p> : null}
             {state === 'reconnecting' && lkRoom.state !== 'reconnecting' ? <button onClick={() => void publish(true)} className="flex w-full items-center justify-center gap-2 rounded-full bg-media-scrim py-2 text-sm"><RefreshCw className="size-4" />Reconnecter</button> : null}
             <div className="grid grid-cols-5 gap-1">
@@ -278,7 +307,7 @@ export function LiveStudio() {
       {sheet ? (
         <div className="absolute inset-0 z-10 flex items-end bg-media-scrim" onClick={() => setSheet('')}>
           <div className="w-full space-y-3 rounded-t-3xl bg-card p-5 pb-[max(env(safe-area-inset-bottom),20px)] text-card-foreground" onClick={e => e.stopPropagation()}>
-            {sheet === 'panel' ? <><PanelHostControls panel={panel}/>{streamId ? <div className="mt-4 border-t border-border pt-4"><LiveInviteContent streamId={streamId} title={title} members /></div> : null}</> : null}
+            {sheet === 'panel' ? <><LiveLayoutControl experience={experience}/><PanelHostControls panel={panel}/>{streamId ? <div className="mt-4 border-t border-border pt-4"><LiveInviteContent streamId={streamId} title={title} members /></div> : null}</> : null}
             {sheet === 'effects' ? <EffectsPanel cat={cat} setCat={setCat} look={lk} setLook={setLk} onPhoto={f => void pickBackground(f)} note={bgNote} /> : null}
             {sheet === 'viewers' ? <><h2 className="font-semibold">{audience.data?.viewersCount ?? count} spectateurs connectés</h2><p className="text-sm text-muted-foreground">{audience.data?.anonymousCount ?? 0} visiteurs sans compte</p><div className="max-h-72 space-y-3 overflow-y-auto">{audience.data?.users.map(v=><Button key={v.id} variant="ghost" className="flex h-auto w-full justify-start gap-3 text-left" onClick={()=>setSelected(v)}>{v.avatarUrl ? <img src={v.avatarUrl} alt="" className="size-9 rounded-full object-cover"/> : <span className="grid size-9 place-items-center rounded-full bg-muted">{v.displayName.slice(0,1)}</span>}<span>{v.displayName}<span className="block text-xs text-muted-foreground">@{v.username}</span></span></Button>)}</div></> : null}
             {sheet === 'audience' ? <><h2 className="font-semibold">Qui peut voir ?</h2><p className="text-sm text-muted-foreground">Les directs PANU sont actuellement publics : tout le monde peut les regarder. Les audiences restreintes (abonnés, amis) arriveront plus tard.</p></> : null}
@@ -324,27 +353,4 @@ function EffectsPanel({ cat, setCat, look, setLook, onPhoto, note }: { cat: Effe
       {note ? <p role="status" className="mt-2 text-xs opacity-90">{note}</p> : null}
     </div>
   );
-}
-
-function OverlayChat({ streamId, onHeart }: { streamId: string; onHeart: () => void }) {
-  const { user } = useAuth(); const qc = useQueryClient(); const [body, setBody] = useState(''); const [err, setErr] = useState('');
-  const key = ['live-comments', streamId];
-  const q = useQuery({ queryKey: key, queryFn: () => liveComments({ data: { streamId } }), refetchInterval: 2000 });
-  useEffect(() => { const ch = supabase.channel(`live-studio-${streamId}-${crypto.randomUUID()}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_comments', filter: `stream_id=eq.${streamId}` }, () => { void qc.invalidateQueries({ queryKey: key }); }).subscribe(); return () => { void supabase.removeChannel(ch); }; }, [streamId]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function send() { if(!body.trim())return;setErr('');try{await publicInteraction({data:{kind:'live',id:streamId,action:'comment',body:body.trim()}});setBody('');void qc.invalidateQueries({queryKey:key});}catch(e){setErr(e instanceof Error?e.message:'Commentaire non envoyé.');} }
-
-  const rows = (q.data ?? []).slice(-5);
-  return <>
-    <div aria-live="polite" className="max-h-56 w-4/5 space-y-2 overflow-hidden">
-      {rows.length === 0 ? <p className="text-sm opacity-80">Aucun commentaire pour le moment.</p> : rows.map(c => <div key={c.id} className="flex items-start gap-2"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold">{(c.display_name ?? '?')[0]}</span><p className="min-w-0 break-words text-sm leading-snug [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]"><span className="block font-semibold opacity-90">{c.display_name}</span>{c.body}{c.canDelete?<Button variant="ghost" size="sm" onClick={()=>void moderatePublicComment({data:{id:c.id}}).then(()=>qc.invalidateQueries({queryKey:key})).catch(e=>setErr(e.message))}>Supprimer</Button>:null}</p></div>)}
-    </div>
-    <form className="flex items-center gap-2" onSubmit={e => { e.preventDefault(); void send(); }}>
-      <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-on-media/15 bg-media-scrim px-4 py-2 backdrop-blur-md">
-        <input aria-label="Écrire un commentaire" maxLength={LIVE_COMMENT_MAX} value={body} onChange={e => setBody(e.target.value)} placeholder="Écrire un commentaire…" className="min-w-0 flex-1 bg-transparent text-on-media outline-none placeholder:text-on-media/60" />
-        {body.trim() ? <button aria-label="Envoyer"><Send className="size-5" /></button> : <Smile className="size-5 opacity-80" />}
-      </div>
-      <button type="button" aria-label="Envoyer un cœur" onClick={onHeart} className="grid size-11 shrink-0 place-items-center rounded-full bg-media-scrim text-xl">💜</button>
-    </form>
-    {err ? <p role="alert" className="text-sm text-destructive">{err}</p> : null}
-  </>;
 }

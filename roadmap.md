@@ -1,5 +1,11 @@
 # PANU — Roadmap
 
+## PANU LIVE professionnel — 4 décembre 2026
+- [ ] Corriger pistes physiques micro/caméra et économie réseau.
+- [ ] Unifier panel hôte/invités, dispositions automatique/grille/focus, profils réels et commentaires défilants.
+- [ ] Persister les cœurs regroupés et synchroniser événements authentiques, sans toucher au portefeuille cadeaux.
+- [ ] Tester diffusion, interactions, sécurité et écrans mobiles ; distinguer essais navigateur et appareils physiques.
+
 ## Lecteur vidéo, remix et partage — 3 décembre 2026
 - [ ] Rendre seules les publications vidéo immersives, avec proportions réelles, actions latérales, suivi et commandes ; en-tête, navigation, photos et textes inchangés.
 - [ ] Ajouter un vrai studio de remix caméra/galerie (composition, collab, fond vert, effets, son, coupe et informations techniques), puis publier une nouvelle vidéo liée à la source sans la modifier.

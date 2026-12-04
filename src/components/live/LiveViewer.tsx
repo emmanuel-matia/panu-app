@@ -15,11 +15,14 @@ import { isServerGiftBroadcast, isWatchingLive, liveAndroidIntent, liveShareTitl
 import { LiveInviteMenu } from "./LiveInviteMenu";
 import { LiveGiftPanel } from "./LiveGiftPanel";
 import { useLiveRoom, type RoomMessage } from "@/hooks/useLiveRoom";
-import { GuestTile, RoomAudio, RoomVideo } from "./RoomTrack";
+import { RoomAudio, RoomVideo } from "./RoomTrack";
 import { getGiftCatalogue } from "@/lib/gifts.functions";
 import { useLivePanel } from '@/hooks/useLivePanel';
 import { MemberPrompt } from '@/components/auth/MemberPrompt';
 import { PanelInvitation } from './PanelControls';
+import { LiveStage, LiveHearts } from './LiveStage';
+import { useLiveExperience } from '@/hooks/useLiveExperience';
+import { useDataMode } from '@/hooks/useDataMode';
 import { LiveChat } from "./LiveChat";
 import { LiveGiftAnimation } from "./LiveGiftAnimation";
 
@@ -50,12 +53,14 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   const live = liveQuery.data ?? { ...initial, status: "ended" as const };
   const active = live.status !== "ended";
   const isHost = user?.id === live.hostId;
+  const experience = useLiveExperience(active ? id : null);
+  const {mode:dataMode} = useDataMode();
   const [hearts, setHearts] = useState<{ id: number; x: number }[]>([]);
   const [likes, setLikes] = useState(0);
   const [giftShow, setGiftShow] = useState<{ id: string; giftId: string; sender: string; coinsSpent: string | null } | null>(null);
   function floatHeart() { const h = { id: Date.now() + Math.random(), x: Math.random() * 40 }; setHearts(l => [...l.slice(-16), h]); setTimeout(() => setHearts(l => l.filter(x => x.id !== h.id)), 2200); }
   const onRoom = (m: RoomMessage, from: string | undefined) => {
-    if (m.t === 'heart') { setLikes(n => n + 1); floatHeart(); }
+    experience.receive(m, from);
     if (isServerGiftBroadcast(m, from)) { const coinsSpent=typeof m.coinsSpent==='string'&&/^[1-9]\d*$/.test(m.coinsSpent)?m.coinsSpent:null; const g = { id: m.id, giftId: m.giftId, sender: String(m.sender ?? 'Membre PANU'), coinsSpent }; setGiftShow(g); setTimeout(() => setGiftShow(c => (c?.id === g.id ? null : c)), 4500); }
   };
   const lkRoom = useLiveRoom(onRoom);
@@ -71,8 +76,8 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   const catalogue = useQuery({ queryKey: ['panu-gifts', 'catalogue'], queryFn: () => getGiftCatalogue(), enabled: Boolean(giftShow) });
   const shownGift = giftShow ? catalogue.data?.find(g => g.id === giftShow.giftId) : undefined;
   /** Tap = free heart, never a paid gift, never a wallet debit. */
-  function tapHeart() { if (play !== 'playing') return; floatHeart(); setLikes(n => n + 1); void lkRoom.send({ t: 'heart' }); }
-  useEffect(() => { if (lkRoom.state === 'connected') setPlay(hostTile?.video ? 'playing' : 'connecting'); if (lkRoom.state === 'reconnecting') setPlay('connecting'); if (lkRoom.state === 'disconnected' && watchToken.current) { setPlay('error'); setError('Connexion au direct perdue. Touchez « Regarder » pour réessayer.'); } }, [lkRoom.state, hostTile?.video]);
+  function tapHeart(x=88,y=72) { if (lkRoom.state !== 'connected') return; experience.tap(x,y); }
+  useEffect(() => { if (lkRoom.state === 'connected') setPlay(hostTile?.video || hostTile?.audio || dataMode==='max' ? 'playing' : 'connecting'); if (lkRoom.state === 'reconnecting') setPlay('connecting'); if (lkRoom.state === 'disconnected' && watchToken.current) { setPlay('error'); setError('Connexion au direct perdue. Touchez « Regarder » pour réessayer.'); } }, [lkRoom.state, hostTile?.video]);
 
   const staffQuery = useQuery({
     queryKey: ["my-staff-role", user?.id],
@@ -187,12 +192,11 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
     <>
       <section className="fixed inset-0 z-[60] overflow-hidden bg-media-scrim text-on-media">
         <div className="absolute inset-0">
-          <button type="button" aria-label="Toucher pour envoyer des cœurs" onClick={tapHeart} className="absolute inset-0 block h-full w-full cursor-default">
-            {hostTile?.video ? <RoomVideo track={hostTile.video} /> : live.coverUrl ? <img src={live.coverUrl} alt="" className="h-full w-full object-cover" /> : <span className="block h-full w-full bg-media-scrim" />}
-          </button>
+          <div className="absolute inset-0" onClick={e=>{if((e.target as HTMLElement).closest('button,a,input'))return;const r=e.currentTarget.getBoundingClientRect();tapHeart((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100);}}>
+            <LiveStage experience={experience} tiles={lkRoom.tiles} hostId={initial.hostId}/>
+          </div>
           <RoomAudio tiles={lkRoom.tiles} muted={muted} />
-          {guestTiles.length ? <div className={'pointer-events-none absolute inset-x-3 top-32 grid h-[40%] gap-2 '+panelGridClass(guestTiles.length,panel.data?.layout)}>{guestTiles.map(t=><GuestTile key={t.identity} tile={t} avatarUrl={avatarOf(t.identity)} label={t.isLocal?'Vous':undefined}/>)}</div> : null}
-          <div className="pointer-events-none absolute bottom-56 right-3 h-72 w-20">{hearts.map(h => <span key={h.id} className="absolute bottom-0 animate-[live-float_2.2s_ease-out_forwards] text-3xl" style={{ right: h.x }}>❤️</span>)}</div>
+          <LiveHearts experience={experience}/>
           {giftShow ? shownGift ? <LiveGiftAnimation gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coinsSpent} /> : <div role="status" className="pointer-events-none absolute left-4 top-40 z-20 flex w-64 items-center gap-3 rounded-2xl border border-gold/40 bg-media-scrim p-3 shadow-xl backdrop-blur-md"><Gift className="size-12 text-gold" /><div><p className="text-sm font-semibold text-gold">{giftShow.sender}</p><p className="text-xs">a envoyé un cadeau</p></div></div> : null}
           <span
             className={`absolute left-3 top-[4.75rem] rounded-md px-2 py-1 text-xs font-bold ${
@@ -205,7 +209,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
           <div className="absolute right-3 top-[4.75rem] flex flex-col items-end gap-1 text-xs font-semibold">
             <span className="flex items-center gap-1 rounded-md bg-media-scrim px-2 py-1"><Eye className="size-3.5" />{live.totalViews.toLocaleString('fr-FR')} vues</span>
             <span className="flex items-center gap-1 rounded-md bg-media-scrim px-2 py-1"><Users className="size-3.5" />{live.viewersCount.toLocaleString('fr-FR')} en ligne</span>
-            <span className="rounded-md bg-media-scrim px-2 py-1">❤️ {likes.toLocaleString('fr-FR')}</span>
+            <span className="rounded-md bg-media-scrim px-2 py-1">❤️ {(experience.data?.hearts ?? 0).toLocaleString('fr-FR')}</span>
           </div>
           {play === "playing" && muted ? (
             <Button size="sm" className="absolute right-3 top-32" onClick={() => { setMuted(false); void lkRoom.startAudio(); }}>
@@ -240,7 +244,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
             )}
             <span className="min-w-0">
               <span className="block truncate font-semibold">{live.hostDisplayName}</span>
-              {live.title && live.title !== "Live PANU" ? <span className="block truncate text-sm opacity-80">{live.title}</span> : null}
+              <span className="block truncate text-xs opacity-80">{experience.data?.people.find(p=>p.host)?.followers.toLocaleString('fr-FR') ?? '…'} abonnés</span>
             </span>
           </Link>
           {!isHost ? <FollowButton profileId={live.hostId} username={live.hostUsername} compact /> : null}
@@ -252,7 +256,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {panel.error?<p role="alert" className="text-sm text-destructive">{panel.error}</p>:null}
         {active&&!isHost?(user?<><div className="flex flex-wrap gap-2 text-foreground"><PanelInvitation panel={panel}/>{panel.connected&&me?<><Button variant="outline" disabled={panel.mine?.muted} aria-label={me.micOn?'Couper mon micro':'Activer mon micro'} onClick={()=>void lkRoom.setMuted('mic',me.micOn)}>{me.micOn?<Mic/>:<MicOff/>}{panel.mine?.muted?'Micro coupé par l’hôte':me.micOn?'Micro':'Micro coupé'}</Button><Button variant="outline" disabled={panel.mine?.cameraOff} aria-label={me.camOn?'Couper ma caméra':'Activer ma caméra'} onClick={()=>void lkRoom.setMuted('camera',me.camOn)}>{me.camOn?<Video/>:<VideoOff/>}{panel.mine?.cameraOff?'Caméra coupée par l’hôte':'Caméra'}</Button></>:null}{!panel.mine||['left','rejected','expired'].includes(panel.mine.status)?<Button variant="outline" disabled={!panel.data?.open} onClick={()=>void panel.act('request')}>Demander à rejoindre le panel</Button>:null}</div></>:<MemberPrompt label="Rejoindre le panel"/>):null}
-        {active ? <LiveChat streamId={id} overlay /> : null}
+        {active ? <LiveChat streamId={id} overlay onHeart={()=>tapHeart()} /> : null}
         <div className="flex flex-wrap gap-2 text-foreground">
           {androidBrowser ? <Button asChild variant="outline"><a href={liveAndroidIntent(id)}><Smartphone />Ouvrir dans l’application</a></Button> : null}
           {active && !isHost && user ? <Button variant="outline" onClick={() => setGiftOpen(true)}><Gift />Cadeau</Button> : null}

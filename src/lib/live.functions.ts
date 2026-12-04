@@ -71,13 +71,22 @@ export const hostAudience=createServerFn({method:'GET'}).middleware([requireSupa
  return {...await audienceCounts(data.streamId),users:(rows??[]).map(r=>({id:r.user_id,username:r.username,displayName:r.display_name,avatarUrl:avatars.get(r.avatar_url??'')??null})),arrivals:(visits??[]).map(v=>({key:v.viewer_key,displayName:profiles?.find(p=>p.id===v.user_id)?.display_name??null,at:v.first_viewed_at}))};
 });
 export const liveComments=createServerFn({method:'GET'}).inputValidator((i:unknown)=>idInput.parse(i)).handler(async({data})=>{
- const {publicCommentRows,verifiedPublicUser,assertPublicTarget}=await import('./public-interactions.server');await assertPublicTarget('live',data.streamId);
+ const {verifiedPublicUser,assertPublicTarget}=await import('./public-interactions.server');await assertPublicTarget('live',data.streamId);
  const uid=await verifiedPublicUser();const db=await liveDb();
  const {data:stream}=await db.from('live_streams').select('host_id').eq('id',data.streamId).single();
  const viewer=createViewerServerClient();const {data:staff}=uid?await viewer.rpc('my_staff_role'):{data:null};
  const {data:old}=uid?await viewer.rpc('list_live_comments',{_id:data.streamId}):{data:[]};
- const extra=await publicCommentRows('live',data.streamId);
- return [...(old??[]).map(c=>({...c,canDelete:false})),...extra.map(c=>({id:c.id,body:c.body??'',created_at:c.created_at,username:c.username??'',display_name:c.display_name,canDelete:Boolean(uid&&(c.user_id===uid||stream?.host_id===uid||staff))}))].sort((a,b)=>a.created_at.localeCompare(b.created_at));
+ const {data:extra,error:commentsError}=await db.from('public_engagement').select('id,body,created_at,user_id,session_id').eq('target_kind','live').eq('target_id',data.streamId).eq('action','comment').is('hidden_at',null).order('created_at',{ascending:false}).limit(100);
+ if(commentsError) throw new Error('Commentaires indisponibles.');
+ const ids=[...new Set([...(extra??[]).flatMap(c=>c.user_id?[c.user_id]:[]),...(old??[]).map(c=>c.author_id)])];
+ const {data:profiles}=ids.length?await db.from('profiles').select('id,username,display_name,avatar_url').in('id',ids):{data:[]};
+ const avatars=await signStoragePaths('avatars',(profiles??[]).map(p=>({path:p.avatar_url,ownerId:p.id})),600,128);
+ const {data:members}=await db.from('live_panel_members').select('user_id').eq('stream_id',data.streamId).eq('status','connected').limit(10);
+ const sessions=[...new Set((extra??[]).map(c=>c.session_id))];
+ const {data:labels}=sessions.length?await db.from('visitor_sessions').select('id,label').in('id',sessions):{data:[]};
+ const {visitorLabel}=await import('./public-interaction-rules');
+ const mapped=[...(old??[]).map(c=>({id:c.id,body:c.body,created_at:c.created_at,userId:c.author_id,legacy:true})),...(extra??[]).map(c=>({id:c.id,body:c.body??'',created_at:c.created_at,userId:c.user_id,legacy:false,sessionId:c.session_id}))];
+ return mapped.sort((a,b)=>a.created_at.localeCompare(b.created_at)).slice(-100).map(c=>{const p=profiles?.find(p=>p.id===c.userId);return {...c,username:p?.username??'',display_name:p?.display_name??visitorLabel(labels?.find(l=>'sessionId' in c&&l.id===c.sessionId)?.label??0),avatarUrl:avatars.get(p?.avatar_url??'')??null,role:c.userId===stream?.host_id?'host':members?.some(m=>m.user_id===c.userId)?'guest':'viewer',canDelete:Boolean(uid&&(c.userId===uid||stream?.host_id===uid||staff))};});
 });
 export const stopReportedLive=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>idInput.parse(i)).handler(async({data,context})=>{
  const {data:staff}=await context.supabase.rpc('my_staff_role');if(!staff) throw new Error('Accès refusé.');const db=await liveDb();const {data:s}=await db.from('live_streams').select('host_id,cf_session_id').eq('id',data.streamId).single();if(!s) throw new Error('Direct introuvable.');const {data:founder}=await context.supabase.rpc('is_founder',{_uid:s.host_id});if(founder && staff!=='founder') throw new Error('Réservé au fondateur.');const {error}=await db.from('live_streams').update({status:'ended',ended_at:new Date().toISOString(),panel_open:false}).eq('id',data.streamId);if(error) throw new Error('Arrêt impossible.');const {closePanelMembers}=await import('./live-panel.server');await closePanelMembers(data.streamId);await closeSession(s.cf_session_id);{const lk=await import('./livekit.server');await lk.closeRoom(lk.liveRoomName(data.streamId));}await db.from('admin_audit_log').insert({actor_id:context.userId,action:'live_stopped',target_user_id:s.host_id,details:{streamId:data.streamId}});return {ok:true};

@@ -344,6 +344,20 @@
       "when": 1796295740942,
       "tag": "0048_optimize_direct_message_access",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796368007337,
+      "tag": "0049_live_social_reactions_presentation",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796368043508,
+      "tag": "0050_live_social_follower_counts",
+      "breakpoints": true
     }
   ]
 }
