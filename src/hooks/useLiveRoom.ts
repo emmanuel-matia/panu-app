@@ -93,14 +93,14 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
 
   useEffect(() => {
     const r = room.current; if (!r || state !== 'connected') return;
-    void import('livekit-client').then(({ VideoQuality }) => {
+    void import('livekit-client').then(({ VideoQuality, LocalVideoTrack }) => {
       for (const p of r.remoteParticipants.values()) for (const publication of p.videoTrackPublications.values()) {
         publication.setSubscribed(policy.current.video);
         if (policy.current.video) publication.setVideoQuality(mode === 'balanced' ? VideoQuality.LOW : VideoQuality.HIGH);
       }
       for (const publication of r.localParticipant.videoTrackPublications.values()) {
         const track = publication.track;
-        if (track && 'setPublishingQuality' in track) void track.setPublishingQuality(mode === 'high' ? VideoQuality.HIGH : VideoQuality.LOW);
+        if (track instanceof LocalVideoTrack) track.setPublishingQuality(mode === 'high' ? VideoQuality.HIGH : VideoQuality.LOW);
       }
     });
   }, [mode, state, tiles.length]);

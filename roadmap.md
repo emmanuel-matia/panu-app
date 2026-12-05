@@ -1,5 +1,9 @@
 # PANU — Roadmap
 
+## Correction des erreurs LIVE — 5 décembre 2026
+- [x] Corriger les erreurs de types dans useLiveExperience, useLiveRoom et live.functions sans modifier les droits ni les données ; compilation automatique OK.
+- [x] Vérifier 28 tests LIVE et l’ouverture connectée liste → studio à 360/412 px avec caméra simulée, micro coupé/rétabli, sans erreur ni débordement ; aucun direct lancé, diffusion multi-comptes et Android physique non testés.
+
 ## PANU LIVE professionnel — 4 décembre 2026
 - [ ] Corriger pistes physiques micro/caméra et économie réseau.
 - [ ] Unifier panel hôte/invités, dispositions automatique/grille/focus, profils réels et commentaires défilants.

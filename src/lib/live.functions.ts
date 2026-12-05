@@ -76,16 +76,21 @@ export const liveComments=createServerFn({method:'GET'}).inputValidator((i:unkno
  const {data:stream}=await db.from('live_streams').select('host_id').eq('id',data.streamId).single();
  const viewer=createViewerServerClient();const {data:staff}=uid?await viewer.rpc('my_staff_role'):{data:null};
  const {data:old}=uid?await viewer.rpc('list_live_comments',{_id:data.streamId}):{data:[]};
+ const legacyIds=(old??[]).map(c=>c.id);
+ // Le RPC public ne retourne pas author_id : compléter uniquement les commentaires qu’il autorise.
+ const {data:legacyAuthors,error:legacyError}=legacyIds.length?await db.from('live_comments').select('id,author_id').eq('stream_id',data.streamId).in('id',legacyIds):{data:[],error:null};
+ if(legacyError) throw new Error('Commentaires indisponibles.');
+ const legacyAuthorById=new Map((legacyAuthors??[]).map(c=>[c.id,c.author_id]));
  const {data:extra,error:commentsError}=await db.from('public_engagement').select('id,body,created_at,user_id,session_id').eq('target_kind','live').eq('target_id',data.streamId).eq('action','comment').is('hidden_at',null).order('created_at',{ascending:false}).limit(100);
  if(commentsError) throw new Error('Commentaires indisponibles.');
- const ids=[...new Set([...(extra??[]).flatMap(c=>c.user_id?[c.user_id]:[]),...(old??[]).map(c=>c.author_id)])];
+ const ids=[...new Set([...(extra??[]).flatMap(c=>c.user_id?[c.user_id]:[]),...(legacyAuthors??[]).map(c=>c.author_id)])];
  const {data:profiles}=ids.length?await db.from('profiles').select('id,username,display_name,avatar_url').in('id',ids):{data:[]};
  const avatars=await signStoragePaths('avatars',(profiles??[]).map(p=>({path:p.avatar_url,ownerId:p.id})),600,128);
  const {data:members}=await db.from('live_panel_members').select('user_id').eq('stream_id',data.streamId).eq('status','connected').limit(10);
  const sessions=[...new Set((extra??[]).map(c=>c.session_id))];
  const {data:labels}=sessions.length?await db.from('visitor_sessions').select('id,label').in('id',sessions):{data:[]};
  const {visitorLabel}=await import('./public-interaction-rules');
- const mapped=[...(old??[]).map(c=>({id:c.id,body:c.body,created_at:c.created_at,userId:c.author_id,legacy:true})),...(extra??[]).map(c=>({id:c.id,body:c.body??'',created_at:c.created_at,userId:c.user_id,legacy:false,sessionId:c.session_id}))];
+ const mapped=[...(old??[]).map(c=>({id:c.id,body:c.body,created_at:c.created_at,userId:legacyAuthorById.get(c.id)??null,legacy:true})),...(extra??[]).map(c=>({id:c.id,body:c.body??'',created_at:c.created_at,userId:c.user_id,legacy:false,sessionId:c.session_id}))];
  return mapped.sort((a,b)=>a.created_at.localeCompare(b.created_at)).slice(-100).map(c=>{const p=profiles?.find(p=>p.id===c.userId);return {...c,username:p?.username??'',display_name:p?.display_name??visitorLabel(labels?.find(l=>'sessionId' in c&&l.id===c.sessionId)?.label??0),avatarUrl:avatars.get(p?.avatar_url??'')??null,role:c.userId===stream?.host_id?'host':members?.some(m=>m.user_id===c.userId)?'guest':'viewer',canDelete:Boolean(uid&&(c.userId===uid||stream?.host_id===uid||staff))};});
 });
 export const stopReportedLive=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>idInput.parse(i)).handler(async({data,context})=>{

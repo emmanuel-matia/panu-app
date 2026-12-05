@@ -18,7 +18,7 @@ export function useLiveExperience(streamId: string | null) {
   }, []);
   const receive = useCallback((m: RoomMessage, from: string | undefined) => {
     if (from !== undefined || !streamId) return;
-    if (acceptedHeartEvent(m, from)) { animate(Number(m['quantity'])); void qc.invalidateQueries({ queryKey: ['live-experience', streamId] }); }
+    if (acceptedHeartEvent(m, from)) { animate(m.quantity); void qc.invalidateQueries({ queryKey: ['live-experience', streamId] }); }
     if (m.t === 'live-update' || m.t === 'live-comment') { void qc.invalidateQueries({ queryKey: ['live-experience', streamId] }); void qc.invalidateQueries({ queryKey: ['live-comments', streamId] }); }
   }, [streamId, animate, qc]);
   useEffect(() => {
