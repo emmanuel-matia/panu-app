@@ -1,5 +1,12 @@
 # PANU — Roadmap
 
+## Communication 2.0 — 5 décembre 2026
+- [ ] Appels privés audio/vidéo : signalisation persistante, états sécurisés, réception globale, transport LiveKit existant, historique et contrôles réseau.
+- [ ] Messages vocaux : enregistrement, aperçu, stockage privé, lecture et téléchargement dans les conversations existantes.
+- [ ] Contacts choisis/VCF, normalisation internationale, correspondances privées, invitations personnalisables WhatsApp/SMS et lien de parrainage existant.
+- [ ] Intégrer Communication, conversations et profils ; préserver LIVE, comptes et données.
+- [ ] Vérifier permissions et parcours avec deux comptes ; rapport précis. Push hors application bloqué : connexion Firebase refusée. Deux Android physiques non disponibles dans le sandbox.
+
 ## Correction des erreurs LIVE — 5 décembre 2026
 - [x] Corriger les erreurs de types dans useLiveExperience, useLiveRoom et live.functions sans modifier les droits ni les données ; compilation automatique OK.
 - [x] Vérifier 28 tests LIVE et l’ouverture connectée liste → studio à 360/412 px avec caméra simulée, micro coupé/rétabli, sans erreur ni débordement ; aucun direct lancé, diffusion multi-comptes et Android physique non testés.
