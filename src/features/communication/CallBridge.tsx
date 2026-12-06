@@ -16,7 +16,7 @@ export function CallBridge(){
  const calls=useQuery({queryKey:['private-calls',user?.id],queryFn:()=>list(),enabled:!!user,refetchInterval:15000});
  const convList=useServerFn(listDirectConversations);const convs=useQuery({queryKey:['direct-conversations',user?.id],queryFn:()=>convList(),enabled:!!user});const unreadRef=useRef<Map<string,number>|null>(null);const ringRef=useRef('');
  const call=calls.data?.find(c=>activeCall(c.status));const roomRef=useRef<Room|null>(null);const remote=useRef<HTMLDivElement>(null),local=useRef<HTMLDivElement>(null),container=useRef<HTMLDivElement>(null);
- const [now,setNow]=useState(0),[mic,setMic]=useState(true),[camera,setCamera]=useState(true),[sound,setSound]=useState(true),[network,setNetwork]=useState('Connexion…'),[error,setError]=useState('');
+ const [now,setNow]=useState(0),[mic,setMic]=useState(true),[camera,setCamera]=useState(true),[sound,setSound]=useState(true),[network,setNetwork]=useState('Connexion…'),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
  useEffect(()=>{if(!user)return;let timer:ReturnType<typeof setTimeout>|undefined;let subscribed=false;
  const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>{void qc.invalidateQueries({queryKey:['private-calls']});void qc.invalidateQueries({queryKey:['direct-conversations']});void qc.invalidateQueries({queryKey:['direct-messages']});void qc.invalidateQueries({queryKey:['direct-voices']});},200);};
  const channel=supabase.channel(`communication:${user.id}`,{config:{private:true}}).on('broadcast',{event:'changed'},refresh).subscribe(status=>{if(status==='SUBSCRIBED'){if(subscribed)refresh();subscribed=true;}});
@@ -30,13 +30,13 @@ export function CallBridge(){
  room=new lk.Room({adaptiveStream:true,dynacast:true,videoCaptureDefaults:{resolution:{width:640,height:360,frameRate:24}}});roomRef.current=room;
  const attach=(track: {attach:()=>HTMLMediaElement})=>{const el=track.attach();el.className='h-full w-full object-contain';el.autoplay=true;remote.current?.append(el);void el.play().catch(()=>setError('Touchez Activer le son pour écouter.'));};
  room.on(lk.RoomEvent.TrackSubscribed,attach);room.on(lk.RoomEvent.TrackUnsubscribed,t=>t.detach().forEach(el=>el.remove()));
- room.on(lk.RoomEvent.Reconnecting,()=>setNetwork('Reconnexion…'));room.on(lk.RoomEvent.Reconnected,()=>setNetwork('Connecté'));room.on(lk.RoomEvent.Disconnected,()=>{setNetwork('Déconnecté');setError('Connexion interrompue. Terminez puis rappelez.');});
+ room.on(lk.RoomEvent.Reconnecting,()=>setNetwork('Reconnexion…'));room.on(lk.RoomEvent.Reconnected,()=>setNetwork('Connecté'));room.on(lk.RoomEvent.Disconnected,()=>{if(disposed)return;setNetwork('Reconnexion…');setError('Connexion interrompue. Nouvelle tentative dès le retour d’Internet…');const retry=()=>{if(!disposed)setAttempt(a=>a+1);};if(navigator.onLine)setTimeout(retry,3000);else window.addEventListener('online',retry,{once:true});});
  await room.connect(credentials.url,credentials.token);if(disposed){await room.disconnect();return;}
  await room.localParticipant.setMicrophoneEnabled(true);if(call.kind==='video'){await room.localParticipant.setCameraEnabled(true);const t=room.localParticipant.getTrackPublication(lk.Track.Source.Camera)?.track;if(t){const el=t.attach();el.muted=true;el.className='h-full w-full object-cover';local.current?.replaceChildren(el);}}
  setNetwork('Connecté');timer=setInterval(()=>void heartbeat({data:{id:call.id}}).catch(()=>undefined),5000);await heartbeat({data:{id:call.id}});
  }catch(e){setError(e instanceof Error?e.message:'Caméra ou microphone indisponible');}})();
  return()=>{disposed=true;clearInterval(timer);roomRef.current=null;void room?.disconnect();remote.current?.replaceChildren();local.current?.replaceChildren();};
- },[call?.id,call?.status==='ringing']);
+ },[call?.id,call?.status==='ringing',attempt]);
  useEffect(()=>{if(!call||call.status!=='ringing'||call.callee_id!==user?.id)return;
  let audio:AudioContext|undefined;try{audio=new AudioContext();const beep=()=>{if(!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=440;g.gain.value=.08;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.3);};beep();const t=setInterval(beep,2000);return()=>{clearInterval(t);void audio?.close();};}catch{return;}
  },[call?.id,call?.status,user?.id]);
