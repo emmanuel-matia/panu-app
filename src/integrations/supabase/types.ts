@@ -624,17 +624,29 @@ export type Database = {
       }
       communication_push_devices: {
         Row: {
+          created_at: string
+          enabled: boolean
+          id: string
+          label: string
           token: string
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          label?: string
           token: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          label?: string
           token?: string
           updated_at?: string
           user_id?: string
@@ -2368,6 +2380,131 @@ export type Database = {
           },
         ]
       }
+      push_deliveries: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          device_id: string
+          error_code: string | null
+          event_id: string
+          id: string
+          opened_at: string | null
+          provider_status: number | null
+          received_at: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          device_id: string
+          error_code?: string | null
+          event_id: string
+          id?: string
+          opened_at?: string | null
+          provider_status?: number | null
+          received_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          device_id?: string
+          error_code?: string | null
+          event_id?: string
+          id?: string
+          opened_at?: string | null
+          provider_status?: number | null
+          received_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_deliveries_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "push_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_deliveries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_dispatch_config: {
+        Row: {
+          endpoint: string
+          id: boolean
+          secret: string
+        }
+        ComputedFields: never
+        Insert: {
+          endpoint: string
+          id?: boolean
+          secret: string
+        }
+        Update: {
+          endpoint?: string
+          id?: boolean
+          secret?: string
+        }
+        Relationships: []
+      }
+      push_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          path: string
+          processed_at: string | null
+          source_id: string
+          status: string
+          type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          path: string
+          processed_at?: string | null
+          source_id: string
+          status?: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          path?: string
+          processed_at?: string | null
+          source_id?: string
+          status?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       referral_codes: {
         Row: {
           code: string
@@ -2917,6 +3054,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ack_push_delivery: {
+        Args: { _id: string; _opened: boolean }
+        Returns: undefined
+      }
       add_usage_seconds: {
         Args: { _day: string; _seconds: number }
         Returns: number
@@ -3004,6 +3145,7 @@ export type Database = {
         }[]
       }
       admin_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_push_status: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_remove_post: {
         Args: { _post_id: string; _reason?: string }
         Returns: Json
@@ -3039,6 +3181,27 @@ export type Database = {
           _visibility: string
         }
         Returns: boolean
+      }
+      claim_push_event: {
+        Args: { _id: string }
+        Returns: {
+          actor_id: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          path: string
+          processed_at: string | null
+          source_id: string
+          status: string
+          type: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "push_events"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       claim_welcome_credits: {
         Args: Record<PropertyKey, never>
@@ -3104,6 +3267,7 @@ export type Database = {
         Returns: undefined
       }
       creator_stats: { Args: { _from: string; _to: string }; Returns: Json }
+      disable_push_device: { Args: { _id: string }; Returns: undefined }
       founder_id: { Args: Record<PropertyKey, never>; Returns: string }
       get_live_public: {
         Args: { _id?: string }
@@ -3557,6 +3721,16 @@ export type Database = {
           username: string
         }[]
       }
+      my_push_devices: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          enabled: boolean
+          expired: boolean
+          id: string
+          label: string
+          updated_at: string
+        }[]
+      }
       my_referral_code: { Args: Record<PropertyKey, never>; Returns: string }
       my_staff_role: { Args: Record<PropertyKey, never>; Returns: string }
       open_direct_conversation: {
@@ -3629,6 +3803,10 @@ export type Database = {
       register_communication_push: {
         Args: { _token: string }
         Returns: undefined
+      }
+      register_push_device: {
+        Args: { _label: string; _token: string }
+        Returns: string
       }
       remove_communication_push: {
         Args: { _token: string }

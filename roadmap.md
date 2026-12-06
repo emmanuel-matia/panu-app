@@ -1,5 +1,13 @@
 # PANU — Roadmap
 
+## Finalisation Firebase tous appareils — 6 décembre 2026
+- [ ] Vérifier configuration Firebase/VAPID et corriger inscription/service worker.
+- [ ] Inscription confirmée, renouvellement et désactivation depuis Paramètres ; plusieurs appareils.
+- [ ] Relier événements réels appels/messages/social/LIVE, journal d’envoi et ouverture ciblée.
+- [ ] Tableau administrateur : appareils, erreurs, envois et accusés de réception distincts.
+- [ ] Tests navigateur/connecteur et tests physiques : téléphones physiques non accessibles ici.
+- [ ] Après publication : accompagner le fondateur pour les essais arrière-plan sur deux Android.
+
 ## Notifications Firebase des appels — 6 décembre 2026
 - [x] Vérifier et synchroniser les réglages web push de la connexion PANU.
 - [x] Relier Alertes à l’inscription privée des appareils et envoyer FCM après création autorisée d’un appel réel.
