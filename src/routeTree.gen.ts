@@ -60,6 +60,8 @@ import { Route as AuthenticatedProfilModifierRouteImport } from './routes/_authe
 import { Route as ApiPublicLiveLeaveRouteImport } from './routes/api/public/live-leave'
 import { Route as AuthenticatedCreerModeleSlugRouteImport } from './routes/_authenticated/creer_.modele.$slug'
 import { Route as ApiPublicOgPostIdRouteImport } from './routes/api/public/og.$postId'
+import { Route as ApiPublicPushDispatchRouteImport } from './routes/api/public/push/dispatch'
+import { Route as ApiPublicPushReceiptRouteImport } from './routes/api/public/push/receipt'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as ApiPublicOgLiveStreamIdRouteImport } from './routes/api/public/og.live.$streamId'
 import { Route as ApiPublicOgProfileUsernameRouteImport } from './routes/api/public/og.profile.$username'
@@ -328,6 +330,16 @@ const ApiPublicOgPostIdRoute = ApiPublicOgPostIdRouteImport.update({
   path: '/api/public/og/$postId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPushDispatchRoute = ApiPublicPushDispatchRouteImport.update({
+  id: '/api/public/push/dispatch',
+  path: '/api/public/push/dispatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicPushReceiptRoute = ApiPublicPushReceiptRouteImport.update({
+  id: '/api/public/push/receipt',
+  path: '/api/public/push/receipt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -402,6 +414,8 @@ export interface FileRoutesByFullPath {
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
+  '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
+  '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/og/live/$streamId': typeof ApiPublicOgLiveStreamIdRoute
   '/api/public/og/profile/$username': typeof ApiPublicOgProfileUsernameRoute
@@ -458,6 +472,8 @@ export interface FileRoutesByTo {
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
+  '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
+  '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/og/live/$streamId': typeof ApiPublicOgLiveStreamIdRoute
   '/api/public/og/profile/$username': typeof ApiPublicOgProfileUsernameRoute
@@ -516,6 +532,8 @@ export interface FileRoutesById {
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/_authenticated/creer_/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
+  '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
+  '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/og/live/$streamId': typeof ApiPublicOgLiveStreamIdRoute
   '/api/public/og/profile/$username': typeof ApiPublicOgProfileUsernameRoute
@@ -574,6 +592,8 @@ export interface FileRouteTypes {
     | '/api/public/live-leave'
     | '/creer/modele/$slug'
     | '/api/public/og/$postId'
+    | '/api/public/push/dispatch'
+    | '/api/public/push/receipt'
     | '/lovable/email/transactional/preview'
     | '/api/public/og/live/$streamId'
     | '/api/public/og/profile/$username'
@@ -630,6 +650,8 @@ export interface FileRouteTypes {
     | '/api/public/live-leave'
     | '/creer/modele/$slug'
     | '/api/public/og/$postId'
+    | '/api/public/push/dispatch'
+    | '/api/public/push/receipt'
     | '/lovable/email/transactional/preview'
     | '/api/public/og/live/$streamId'
     | '/api/public/og/profile/$username'
@@ -687,6 +709,8 @@ export interface FileRouteTypes {
     | '/api/public/live-leave'
     | '/_authenticated/creer_/modele/$slug'
     | '/api/public/og/$postId'
+    | '/api/public/push/dispatch'
+    | '/api/public/push/receipt'
     | '/lovable/email/transactional/preview'
     | '/api/public/og/live/$streamId'
     | '/api/public/og/profile/$username'
@@ -723,6 +747,8 @@ export interface RootRouteChildren {
   ModelesIndexRoute: typeof ModelesIndexRoute
   ApiPublicLiveLeaveRoute: typeof ApiPublicLiveLeaveRoute
   ApiPublicOgPostIdRoute: typeof ApiPublicOgPostIdRoute
+  ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
+  ApiPublicPushReceiptRoute: typeof ApiPublicPushReceiptRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
   ApiPublicOgLiveStreamIdRoute: typeof ApiPublicOgLiveStreamIdRoute
   ApiPublicOgProfileUsernameRoute: typeof ApiPublicOgProfileUsernameRoute
@@ -1088,6 +1114,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOgPostIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/push/dispatch': {
+      id: '/api/public/push/dispatch'
+      path: '/api/public/push/dispatch'
+      fullPath: '/api/public/push/dispatch'
+      preLoaderRoute: typeof ApiPublicPushDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/push/receipt': {
+      id: '/api/public/push/receipt'
+      path: '/api/public/push/receipt'
+      fullPath: '/api/public/push/receipt'
+      preLoaderRoute: typeof ApiPublicPushReceiptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
@@ -1202,6 +1242,8 @@ const rootRouteChildren: RootRouteChildren = {
   ModelesIndexRoute: ModelesIndexRoute,
   ApiPublicLiveLeaveRoute: ApiPublicLiveLeaveRoute,
   ApiPublicOgPostIdRoute: ApiPublicOgPostIdRoute,
+  ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
+  ApiPublicPushReceiptRoute: ApiPublicPushReceiptRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
   ApiPublicOgLiveStreamIdRoute: ApiPublicOgLiveStreamIdRoute,
   ApiPublicOgProfileUsernameRoute: ApiPublicOgProfileUsernameRoute,

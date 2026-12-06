@@ -393,6 +393,27 @@
       "when": 1796587273053,
       "tag": "0055_push_event_outbox_and_device_control",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796587609411,
+      "tag": "0056_push_live_and_mentions_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796587907844,
+      "tag": "0057_private_call_single_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796587962528,
+      "tag": "0058_single_expiry_safe_cleanup",
+      "breakpoints": true
     }
   ]
 }

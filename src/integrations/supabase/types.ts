@@ -3268,6 +3268,7 @@ export type Database = {
       }
       creator_stats: { Args: { _from: string; _to: string }; Returns: Json }
       disable_push_device: { Args: { _id: string }; Returns: undefined }
+      expire_single_private_call: { Args: { _id: string }; Returns: undefined }
       founder_id: { Args: Record<PropertyKey, never>; Returns: string }
       get_live_public: {
         Args: { _id?: string }

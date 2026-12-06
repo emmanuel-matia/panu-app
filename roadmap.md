@@ -1,11 +1,15 @@
 # PANU — Roadmap
 
 ## Finalisation Firebase tous appareils — 6 décembre 2026
-- [ ] Vérifier configuration Firebase/VAPID et corriger inscription/service worker.
-- [ ] Inscription confirmée, renouvellement et désactivation depuis Paramètres ; plusieurs appareils.
-- [ ] Relier événements réels appels/messages/social/LIVE, journal d’envoi et ouverture ciblée.
-- [ ] Tableau administrateur : appareils, erreurs, envois et accusés de réception distincts.
-- [ ] Tests navigateur/connecteur et tests physiques : téléphones physiques non accessibles ici.
+- [x] Connexion Firebase acceptée par un envoi de validation sans appareil ; clé VAPID et identifiant web au format attendu.
+- [x] Service de notifications : destinations autorisées, accusés de réception, ouverture de PANU et inscriptions confirmées par le serveur.
+- [x] Plusieurs appareils par compte, renouvellement à l’ouverture/retour Internet/quotidien et désactivation dans Paramètres.
+- [x] Événements réels : appels entrants/manqués, messages, abonnés, commentaires, mentions, invitations et démarrages LIVE, cadeaux et parrainages existants.
+- [x] Expiration serveur liée à chaque appel ; deux pages fermées puis appel relu comme Manqué.
+- [x] Tableau fondateur/admin : inscriptions, expirations, attentes, acceptations, réceptions, ouvertures et erreurs, sans jetons privés.
+- [x] 23 tests ciblés, compilation automatique OK ; appel/message entre deux comptes et expiration serveur vérifiés. Données jetables retirées.
+- [ ] Publication requise : service de notifications public encore à l’ancienne version.
+- [ ] Inscription navigateur sandbox non confirmée ; aucun appareil inscrit. Réception Android, arrière-plan, écran verrouillé et navigateur fermé non vérifiés.
 - [ ] Après publication : accompagner le fondateur pour les essais arrière-plan sur deux Android.
 
 ## Notifications Firebase des appels — 6 décembre 2026

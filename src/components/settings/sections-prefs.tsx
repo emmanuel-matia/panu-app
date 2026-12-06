@@ -1,3 +1,4 @@
+import { PushDeviceSettings } from "@/features/communication/PushControls";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -96,16 +97,16 @@ export function NotificationPrefs() {
         <ToggleRow label="Invitations et parrainages" checked={prefs.notify_invitations} onChange={(v) => save({ prefs: { notify_invitations: v } })} />
       </Card>
       <Card title="Autres catégories">
-        <ToggleRow label="Messages" checked={settings.notify_messages} pending onChange={(v) => save({ notify_messages: v })} />
+        <ToggleRow label="Messages" checked={settings.notify_messages} onChange={(v) => save({ notify_messages: v })} />
         <ToggleRow label="Partages" checked={prefs.notify_shares} pending onChange={(v) => save({ prefs: { notify_shares: v } })} />
         <ToggleRow label="Stories" checked={prefs.notify_stories} pending onChange={(v) => save({ prefs: { notify_stories: v } })} />
-        <ToggleRow label="Lives" checked={prefs.notify_lives} pending onChange={(v) => save({ prefs: { notify_lives: v } })} />
+        <ToggleRow label="Lives" checked={prefs.notify_lives} onChange={(v) => save({ prefs: { notify_lives: v } })} />
         <ToggleRow label="Activités du Studio IA" checked={prefs.notify_ai} pending onChange={(v) => save({ prefs: { notify_ai: v } })} />
         <ToggleRow label="Paiements et abonnements" checked={prefs.notify_payments} pending onChange={(v) => save({ prefs: { notify_payments: v } })} />
-        <Note>Ces événements n'existent pas encore dans PANU : votre choix est conservé pour quand ils seront disponibles.</Note>
+        <Note>Les choix marqués « effet à venir » restent en attente de leur événement correspondant.</Note>
       </Card>
       <Card title="Canaux">
-        <Note>Seules les notifications dans l'application sont disponibles pour le moment. Les notifications push et par e-mail ne sont pas encore proposées.</Note>
+        <PushDeviceSettings />
         <Link to="/notifications" className="text-sm font-medium text-accent underline">Ouvrir mes notifications</Link>
       </Card>
     </>

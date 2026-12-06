@@ -19,7 +19,7 @@ async function messaging() {
   return getMessaging(app);
 }
 
-export async function enablePush(requestPermission = true): Promise<PushResult> {
+async function registerBrowser(requestPermission: boolean): Promise<PushResult> {
   if (!config.apiKey || !config.projectId || !appId || !vapidKey || !config.messagingSenderId) return { status: 'not-configured' };
   if (window.top !== window.self) return { status: 'open-in-new-tab' };
   if (!('Notification' in window) || !('serviceWorker' in navigator)) return { status: 'unsupported' };
@@ -30,12 +30,16 @@ export async function enablePush(requestPermission = true): Promise<PushResult> 
   const query = new URLSearchParams({ apiKey: config.apiKey, projectId: config.projectId, appId, messagingSenderId: config.messagingSenderId });
   const registration = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${query}`);
   await navigator.serviceWorker.ready;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const token = await Promise.race([
-    getToken(await messaging(), { vapidKey, serviceWorkerRegistration: registration }),
-    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Inscription Firebase trop longue. Réessayez sur PANU publié.')), 20_000); }),
-  ]).finally(() => clearTimeout(timer));
+  const token = await getToken(await messaging(), { vapidKey, serviceWorkerRegistration: registration });
   return token ? { status: 'registered', token } : { status: 'denied' };
+}
+
+export async function enablePush(requestPermission = true): Promise<PushResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    registerBrowser(requestPermission),
+    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Inscription Firebase trop longue. Réessayez sur PANU publié.')), 25_000); }),
+  ]).finally(() => clearTimeout(timer));
 }
 
 export async function clearPush() {
@@ -43,8 +47,8 @@ export async function clearPush() {
   if (await isSupported()) await deleteToken(await messaging());
 }
 
-export async function listenForPush(refresh: () => void) {
+export async function listenForPush(refresh: (deliveryId?: string) => void) {
   const { onMessage, isSupported } = await import('firebase/messaging');
   if (!(await isSupported())) return () => {};
-  return onMessage(await messaging(), payload => { if (payload.data?.['type'] === 'incoming-call') refresh(); });
+  return onMessage(await messaging(), payload => { refresh(payload.data?.['deliveryId']); });
 }

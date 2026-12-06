@@ -1,2 +1,4 @@
 # Communication
-- Call web push uses private device tokens registered by authenticated users, server-side FCM only after authorized call creation, and a messaging-only service worker; delete the browser FCM token on logout/account change — why: keep notification credentials private and avoid replacing existing realtime calls.
+- Web push uses authenticated device registration, private event/delivery journals fed by existing real events, and pg_net wake-on-enqueue to a secret-verified server route; never expose tokens or treat FCM acceptance as receipt — why: durable delivery without client-forged activity or constant polling.
+- The messaging-only worker acknowledges received/touched notifications with a delivery-scoped proof and opens only whitelisted PANU paths; browser renewal respects per-device opt-out and deletes FCM tokens on logout/account change — why: protect private activity and preserve user consent.
+- Unanswered calls have an event-created bounded per-call deadline removed on response/expiry, never a permanent sweeper — why: mark missed calls while both clients are closed without continuous polling.

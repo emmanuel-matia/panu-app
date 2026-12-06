@@ -1,32 +1,87 @@
-import { callPushData, stalePushToken } from './push-rules';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { pushTitle, safePushPath, stalePushToken } from './push-rules';
 
-export async function sendIncomingCallPush(callId: string, callerId: string) {
+export function verifyPushWebhook(value: string | null, secret: string): boolean {
+  if (!value) return false;
+  const expected = Buffer.from(`Bearer ${secret}`);
+  const actual = Buffer.from(value);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+function receiptProof(id: string, secret: string) {
+  return createHmac('sha256', secret).update(`push-receipt:${id}`).digest('hex');
+}
+
+export function validReceiptProof(id: string, proof: string, secret: string) {
+  const expected = Buffer.from(receiptProof(id, secret));
+  const actual = Buffer.from(proof);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+export async function dispatchPushEvent(eventId: string) {
   const apiKey = process.env['LOVABLE_API_KEY'];
   const connectionKey = process.env['FIREBASE_MESSAGING_API_KEY'];
-  if (!apiKey || !connectionKey) throw new Error('Firebase non configuré');
-  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  // Invoked only after start_private_call has authorized and created the call.
-  const { data: call, error } = await supabaseAdmin.from('private_calls').select('id,caller_id,callee_id,kind,status,created_at').eq('id', callId).maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!call || call.caller_id !== callerId || call.status !== 'ringing' || Date.parse(call.created_at) + 45_000 <= Date.now()) return;
-  const blocked = await supabaseAdmin.rpc('is_blocked_between', { _a: callerId, _b: call.callee_id });
-  if (blocked.error) throw new Error(blocked.error.message);
-  if (blocked.data) return;
-  const devices = await supabaseAdmin.from('communication_push_devices').select('token').eq('user_id', call.callee_id).gte('updated_at', new Date(Date.now() - 30 * 86400_000).toISOString()).order('updated_at', { ascending: false }).limit(20);
-  if (devices.error) throw new Error(devices.error.message);
-  const kind = call.kind === 'video' ? 'video' : 'audio';
-  await Promise.all((devices.data ?? []).map(async ({ token }) => {
-    const response = await fetch('https://connector-gateway.lovable.dev/firebase_messaging/v1/projects/_/messages:send', {
-      method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'X-Connection-Api-Key': connectionKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: { token, data: callPushData(call.id, kind, call.created_at), webpush: { headers: { TTL: '45', Urgency: 'high' } } } }),
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!response.ok) {
-      const body = await response.text();
-      // Do not log the registration token or other notification credentials.
-      console.error(`FCM send failed [${response.status}]: ${body.replaceAll(token, '[device]')}`);
-      if (stalePushToken(response.status, body)) await supabaseAdmin.from('communication_push_devices').delete().eq('token', token);
-      throw new Error(`FCM [${response.status}]: ${body.replaceAll(token, '[device]')}`);
+  const secret = process.env['PANU_PUSH_WEBHOOK_SECRET'];
+  if (!apiKey || !connectionKey || !secret) throw new Error('Firebase non configuré');
+  const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
+  const claimed = await db.rpc('claim_push_event', { _id: eventId });
+  if (claimed.error) throw new Error(claimed.error.message);
+  const event = claimed.data?.[0];
+  if (!event) return;
+  const finish = async (status: string) => { const r = await db.from('push_events').update({ status, processed_at: new Date().toISOString() }).eq('id', event.id); if (r.error) throw new Error(r.error.message); };
+  try {
+    if (event.actor_id) {
+      const blocked = await db.rpc('is_blocked_between', { _a: event.user_id, _b: event.actor_id });
+      if (blocked.error) throw new Error(blocked.error.message);
+      if (blocked.data) { await finish('skipped'); return; }
     }
-  }));
+    let kind = '';
+    if (event.type === 'incoming-call' || event.type === 'missed-call') {
+      const call = await db.from('private_calls').select('status,kind,callee_id').eq('id', event.source_id).maybeSingle();
+      if (call.error) throw new Error(call.error.message);
+      if (!call.data || call.data.callee_id !== event.user_id || call.data.status !== (event.type === 'incoming-call' ? 'ringing' : 'missed')) { await finish('skipped'); return; }
+      kind = call.data.kind;
+    }
+    if (event.type === 'live_invite' || event.type === 'live_started') {
+      const id = event.path.split('/')[2];
+      const live = id ? await db.from('live_streams').select('status,last_heartbeat_at').eq('id', id).maybeSingle() : null;
+      if (!live?.data || !['live','paused'].includes(live.data.status) || Date.parse(live.data.last_heartbeat_at) < Date.now() - 60_000) { await finish('skipped'); return; }
+    }
+    const devices = await db.from('communication_push_devices').select('id,token').eq('user_id', event.user_id).eq('enabled', true).gte('updated_at', new Date(Date.now() - 30 * 86400_000).toISOString()).order('updated_at', { ascending: false }).limit(100);
+    if (devices.error) throw new Error(devices.error.message);
+    const results = await Promise.all((devices.data ?? []).map(async device => {
+      const insert = await db.from('push_deliveries').insert({ event_id: event.id, device_id: device.id, user_id: event.user_id }).select('id').single();
+      if (insert.error || !insert.data) throw new Error(insert.error?.message ?? 'Journal indisponible');
+      const deliveryId = insert.data.id;
+      try {
+        const response = await fetch('https://connector-gateway.lovable.dev/firebase_messaging/v1/projects/_/messages:send', {
+          method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'X-Connection-Api-Key': connectionKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: { token: device.token, data: {
+            type: event.type, kind, callId: event.source_id, path: safePushPath(event.path), title: pushTitle(event.type),
+            expiresAt: String(Date.parse(event.expires_at)), deliveryId, receiptProof: receiptProof(deliveryId, secret),
+          }, webpush: { headers: { TTL: String(Math.max(1, Math.min(86400, Math.floor((Date.parse(event.expires_at) - Date.now()) / 1000)))), Urgency: 'high' } } } }),
+          signal: AbortSignal.timeout(6000),
+        });
+        if (!response.ok) {
+          const body = await response.text();
+          console.error(`FCM send failed [${response.status}]: ${body.replaceAll(device.token, '[device]')}`);
+          const stale = stalePushToken(response.status, body);
+          if (stale) await db.from('communication_push_devices').update({ enabled: false }).eq('id', device.id);
+          await db.from('push_deliveries').update({ status: 'failed', provider_status: response.status, error_code: stale ? 'UNREGISTERED' : `FCM_HTTP_${response.status}` }).eq('id', deliveryId);
+          return false;
+        }
+        const recorded = await db.from('push_deliveries').update({ status: 'accepted', provider_status: response.status, accepted_at: new Date().toISOString() }).eq('id', deliveryId);
+        if (recorded.error) throw new Error(recorded.error.message);
+        return true;
+      } catch (error) {
+        await db.from('push_deliveries').update({ status: 'failed', error_code: 'NETWORK_OR_LOG_FAILURE' }).eq('id', deliveryId);
+        console.error('FCM delivery failed', error instanceof Error ? error.name : 'Error');
+        return false;
+      }
+    }));
+    await finish(results.length === 0 ? 'no_devices' : results.every(Boolean) ? 'sent' : 'partial_failure');
+  } catch (error) {
+    await finish('failed');
+    throw error;
+  }
 }

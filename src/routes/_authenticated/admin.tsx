@@ -1,3 +1,4 @@
+import { PushAdminPanel } from "@/features/communication/PushAdminPanel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { z } from "zod";
@@ -100,7 +101,7 @@ function AdminPage() {
             </Link>
           ))}
         </nav>
-        {current === "apercu" ? <OverviewPanel role={role.data} /> : null}
+        {current === "apercu" ? <><OverviewPanel role={role.data} /><PushAdminPanel founder={role.data === "founder"} /></> : null}
         {current === "utilisateurs" ? <UsersPanel role={role.data} /> : null}
         {current === "signalements" ? <ReportsPanel /> : null}
         {current === "administrateurs" ? <AdminsPanel /> : null}
