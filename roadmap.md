@@ -1,5 +1,11 @@
 # PANU — Roadmap
 
+## Notifications Firebase des appels — 6 décembre 2026
+- [x] Vérifier et synchroniser les réglages web push de la connexion PANU.
+- [x] Relier Alertes à l’inscription privée des appareils et envoyer FCM après création autorisée d’un appel réel.
+- [x] 14 tests réussis, compilation automatique OK ; compte connecté : erreur d’inscription bornée et branche aperçu intégré vérifiées sans erreur navigateur.
+- [ ] Réception FCM de bout en bout sur deux téléphones : inscription du navigateur de test expirée, aucune notification livrée ; nécessite essai sur application publiée et appareils physiques.
+
 ## Communication 2.0 — 5 décembre 2026
 - [x] Menu Communication : vidéo, audio, vocal, contacts et messages écrits reliés aux vraies pages.
 - [x] Conversations : appel audio/vidéo, message vocal, lecture des vocaux, statut en ligne / vu il y a, alertes d’appels et messages (appareil ouvert).
@@ -8,7 +14,7 @@
 - [ ] Messages vocaux : enregistrement, aperçu, stockage privé, lecture et téléchargement dans les conversations existantes.
 - [ ] Contacts choisis/VCF, normalisation internationale, correspondances privées, invitations personnalisables WhatsApp/SMS et lien de parrainage existant.
 - [ ] Intégrer Communication, conversations et profils ; préserver LIVE, comptes et données.
-- [ ] Vérifier permissions et parcours avec deux comptes ; rapport précis. Push hors application bloqué : connexion Firebase refusée. Deux Android physiques non disponibles dans le sandbox.
+- [ ] Vérifier permissions et parcours avec deux comptes ; rapport précis. Firebase connecté et code web push intégré ; réception physique non vérifiée, deux Android physiques non disponibles dans le sandbox.
 
 ## Correction des erreurs LIVE — 5 décembre 2026
 - [x] Corriger les erreurs de types dans useLiveExperience, useLiveRoom et live.functions sans modifier les droits ni les données ; compilation automatique OK.

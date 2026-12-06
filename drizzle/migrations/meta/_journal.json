@@ -379,6 +379,13 @@
       "when": 1796556994776,
       "tag": "0053_communication_last_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796586545228,
+      "tag": "0054_communication_web_push_devices",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,2 @@
+# Communication
+- Call web push uses private device tokens registered by authenticated users, server-side FCM only after authorized call creation, and a messaging-only service worker; delete the browser FCM token on logout/account change — why: keep notification credentials private and avoid replacing existing realtime calls.

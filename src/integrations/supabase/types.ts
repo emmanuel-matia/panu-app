@@ -622,6 +622,33 @@ export type Database = {
           },
         ]
       }
+      communication_push_devices: {
+        Row: {
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "communication_push_devices_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       content_reports: {
         Row: {
           created_at: string
@@ -3597,6 +3624,14 @@ export type Database = {
       redeem_referral: { Args: { _code: string }; Returns: string }
       refund_credits: {
         Args: { _amount: number; _reason: string; _user_id: string }
+        Returns: undefined
+      }
+      register_communication_push: {
+        Args: { _token: string }
+        Returns: undefined
+      }
+      remove_communication_push: {
+        Args: { _token: string }
         Returns: undefined
       }
       search_profiles: {

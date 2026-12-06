@@ -9,7 +9,10 @@ export const openConversation = createServerFn({method:'POST'}).middleware([requ
  const r=await context.supabase.rpc('open_direct_conversation',{_recipient:data.recipient});if(r.error||!r.data)throw new Error(r.error?.message??'Conversation indisponible');return r.data;
 });
 export const startCall=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({recipient:z.string().uuid(),kind:z.enum(['audio','video'])}).parse(v)).handler(async({data,context})=>{
- liveKitUrl(); const r=await context.supabase.rpc('start_private_call',{_recipient:data.recipient,_kind:data.kind});if(r.error||!r.data)throw new Error(r.error?.message??'Appel indisponible');return r.data;
+ liveKitUrl(); const r=await context.supabase.rpc('start_private_call',{_recipient:data.recipient,_kind:data.kind});if(r.error||!r.data)throw new Error(r.error?.message??'Appel indisponible');
+ const {sendIncomingCallPush}=await import('./push.server');
+ try{await sendIncomingCallPush(r.data,context.userId);}catch(e){console.error('Notification appel non envoyée',e);}
+ return r.data;
 });
 export const listCalls=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const r=await context.supabase.rpc('list_private_calls');if(r.error)throw new Error(r.error.message);
