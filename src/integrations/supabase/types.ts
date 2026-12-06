@@ -781,6 +781,9 @@ export type Database = {
           id: string
           post_id: string | null
           sender_id: string
+          voice_duration: number | null
+          voice_mime: string | null
+          voice_path: string | null
         }
         ComputedFields: never
         Insert: {
@@ -790,6 +793,9 @@ export type Database = {
           id?: string
           post_id?: string | null
           sender_id: string
+          voice_duration?: number | null
+          voice_mime?: string | null
+          voice_path?: string | null
         }
         Update: {
           body?: string
@@ -798,6 +804,9 @@ export type Database = {
           id?: string
           post_id?: string | null
           sender_id?: string
+          voice_duration?: number | null
+          voice_mime?: string | null
+          voice_path?: string | null
         }
         Relationships: [
           {
@@ -2150,6 +2159,64 @@ export type Database = {
           },
         ]
       }
+      private_calls: {
+        Row: {
+          accepted_at: string | null
+          callee_id: string
+          callee_seen_at: string | null
+          caller_id: string
+          caller_seen_at: string
+          connected_at: string | null
+          created_at: string
+          ended_at: string | null
+          id: string
+          kind: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          callee_id: string
+          callee_seen_at?: string | null
+          caller_id: string
+          caller_seen_at?: string
+          connected_at?: string | null
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          kind: string
+          status?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          callee_id?: string
+          callee_seen_at?: string | null
+          caller_id?: string
+          caller_seen_at?: string
+          connected_at?: string | null
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          kind?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "private_calls_callee_id_fkey"
+            columns: ["callee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "private_calls_caller_id_fkey"
+            columns: ["caller_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -3001,6 +3068,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      command_private_call: {
+        Args: { _action: string; _id: string }
+        Returns: undefined
+      }
+      confirm_private_call: {
+        Args: { _connected: boolean; _id: string; _user: string }
+        Returns: undefined
+      }
       creator_stats: { Args: { _from: string; _to: string }; Returns: Json }
       founder_id: { Args: Record<PropertyKey, never>; Returns: string }
       get_live_public: {
@@ -3305,6 +3380,28 @@ export type Database = {
           volume: number
         }[]
       }
+      list_private_calls: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          accepted_at: string | null
+          callee_id: string
+          callee_seen_at: string | null
+          caller_id: string
+          caller_seen_at: string
+          connected_at: string | null
+          created_at: string
+          ended_at: string | null
+          id: string
+          kind: string
+          status: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "private_calls"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       list_story_viewers: {
         Args: { _story_id: string }
         Returns: {
@@ -3353,6 +3450,16 @@ export type Database = {
           trim_start: number
           video_path: string
           volume: number
+        }[]
+      }
+      list_voice_messages: {
+        Args: { _conversation: string }
+        Returns: {
+          id: string
+          sender_id: string
+          voice_duration: number
+          voice_mime: string
+          voice_path: string
         }[]
       }
       live_finalize_replay: {
@@ -3404,8 +3511,23 @@ export type Database = {
           username: string
         }[]
       }
+      match_selected_contacts: {
+        Args: { _numbers: string[] }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          i_follow: boolean
+          id: string
+          number: string
+          username: string
+        }[]
+      }
       my_referral_code: { Args: Record<PropertyKey, never>; Returns: string }
       my_staff_role: { Args: Record<PropertyKey, never>; Returns: string }
+      open_direct_conversation: {
+        Args: { _recipient: string }
+        Returns: string
+      }
       phone_key: { Args: { _raw: string }; Returns: string }
       post_view_counts: {
         Args: { _ids: string[] }
@@ -3484,6 +3606,15 @@ export type Database = {
         Args: { _body: string; _post_id?: string; _recipient_id: string }
         Returns: string
       }
+      send_voice_message: {
+        Args: {
+          _duration: number
+          _mime: string
+          _path: string
+          _recipient: string
+        }
+        Returns: string
+      }
       set_my_phone: {
         Args: { _discoverable: boolean; _phone: string }
         Returns: undefined
@@ -3496,6 +3627,10 @@ export type Database = {
         Args: { _amount: number; _reason: string }
         Returns: number
       }
+      start_private_call: {
+        Args: { _kind: string; _recipient: string }
+        Returns: string
+      }
       suggested_profiles: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3506,6 +3641,10 @@ export type Database = {
           reason: string
           username: string
         }[]
+      }
+      touch_private_call: {
+        Args: { _connected?: boolean; _id: string }
+        Returns: undefined
       }
       unread_notifications_count: {
         Args: Record<PropertyKey, never>

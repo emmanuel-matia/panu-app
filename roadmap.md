@@ -1,6 +1,7 @@
 # PANU — Roadmap
 
 ## Communication 2.0 — 5 décembre 2026
+- [ ] Reprise du 6 décembre : respecter les trois captures, activer les quatre entrées Communication et vérifier avec deux comptes distincts.
 - [ ] Appels privés audio/vidéo : signalisation persistante, états sécurisés, réception globale, transport LiveKit existant, historique et contrôles réseau.
 - [ ] Messages vocaux : enregistrement, aperçu, stockage privé, lecture et téléchargement dans les conversations existantes.
 - [ ] Contacts choisis/VCF, normalisation internationale, correspondances privées, invitations personnalisables WhatsApp/SMS et lien de parrainage existant.

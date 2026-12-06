@@ -34,6 +34,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAmisRouteImport } from './routes/_authenticated/amis'
 import { Route as AuthenticatedCadeauxRouteImport } from './routes/_authenticated/cadeaux'
 import { Route as AuthenticatedCoinsRouteImport } from './routes/_authenticated/coins'
+import { Route as AuthenticatedCommunicationRouteImport } from './routes/_authenticated/communication'
 import { Route as AuthenticatedCreerRouteImport } from './routes/_authenticated/creer'
 import { Route as AuthenticatedInviterRouteImport } from './routes/_authenticated/inviter'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
@@ -189,6 +190,12 @@ const AuthenticatedCoinsRoute = AuthenticatedCoinsRouteImport.update({
   path: '/coins',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCommunicationRoute =
+  AuthenticatedCommunicationRouteImport.update({
+    id: '/communication',
+    path: '/communication',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCreerRoute = AuthenticatedCreerRouteImport.update({
   id: '/creer',
   path: '/creer',
@@ -369,6 +376,7 @@ export interface FileRoutesByFullPath {
   '/amis': typeof AuthenticatedAmisRoute
   '/cadeaux': typeof AuthenticatedCadeauxRoute
   '/coins': typeof AuthenticatedCoinsRoute
+  '/communication': typeof AuthenticatedCommunicationRoute
   '/creer': typeof AuthenticatedCreerRoute
   '/inviter': typeof AuthenticatedInviterRoute
   '/messages': typeof AuthenticatedMessagesRoute
@@ -424,6 +432,7 @@ export interface FileRoutesByTo {
   '/amis': typeof AuthenticatedAmisRoute
   '/cadeaux': typeof AuthenticatedCadeauxRoute
   '/coins': typeof AuthenticatedCoinsRoute
+  '/communication': typeof AuthenticatedCommunicationRoute
   '/creer': typeof AuthenticatedCreerRoute
   '/inviter': typeof AuthenticatedInviterRoute
   '/messages': typeof AuthenticatedMessagesRoute
@@ -481,6 +490,7 @@ export interface FileRoutesById {
   '/_authenticated/amis': typeof AuthenticatedAmisRoute
   '/_authenticated/cadeaux': typeof AuthenticatedCadeauxRoute
   '/_authenticated/coins': typeof AuthenticatedCoinsRoute
+  '/_authenticated/communication': typeof AuthenticatedCommunicationRoute
   '/_authenticated/creer': typeof AuthenticatedCreerRoute
   '/_authenticated/inviter': typeof AuthenticatedInviterRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
@@ -538,6 +548,7 @@ export interface FileRouteTypes {
     | '/amis'
     | '/cadeaux'
     | '/coins'
+    | '/communication'
     | '/creer'
     | '/inviter'
     | '/messages'
@@ -593,6 +604,7 @@ export interface FileRouteTypes {
     | '/amis'
     | '/cadeaux'
     | '/coins'
+    | '/communication'
     | '/creer'
     | '/inviter'
     | '/messages'
@@ -649,6 +661,7 @@ export interface FileRouteTypes {
     | '/_authenticated/amis'
     | '/_authenticated/cadeaux'
     | '/_authenticated/coins'
+    | '/_authenticated/communication'
     | '/_authenticated/creer'
     | '/_authenticated/inviter'
     | '/_authenticated/messages'
@@ -893,6 +906,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCoinsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/communication': {
+      id: '/_authenticated/communication'
+      path: '/communication'
+      fullPath: '/communication'
+      preLoaderRoute: typeof AuthenticatedCommunicationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/creer': {
       id: '/_authenticated/creer'
       path: '/creer'
@@ -1104,6 +1124,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAmisRoute: typeof AuthenticatedAmisRoute
   AuthenticatedCadeauxRoute: typeof AuthenticatedCadeauxRoute
   AuthenticatedCoinsRoute: typeof AuthenticatedCoinsRoute
+  AuthenticatedCommunicationRoute: typeof AuthenticatedCommunicationRoute
   AuthenticatedCreerRoute: typeof AuthenticatedCreerRoute
   AuthenticatedInviterRoute: typeof AuthenticatedInviterRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
@@ -1128,6 +1149,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAmisRoute: AuthenticatedAmisRoute,
   AuthenticatedCadeauxRoute: AuthenticatedCadeauxRoute,
   AuthenticatedCoinsRoute: AuthenticatedCoinsRoute,
+  AuthenticatedCommunicationRoute: AuthenticatedCommunicationRoute,
   AuthenticatedCreerRoute: AuthenticatedCreerRoute,
   AuthenticatedInviterRoute: AuthenticatedInviterRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,

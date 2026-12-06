@@ -21,6 +21,7 @@ import { APPEARANCE_BOOT_SCRIPT } from "../lib/appearance";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { GiftNotificationBridge } from '../features/gifts/GiftNotificationBridge';
 import { LiveInviteBridge } from '../features/live/LiveInviteBridge';
+import { CallBridge } from '../features/communication/CallBridge';
 
 function NotFoundComponent() {
   return (
@@ -148,6 +149,7 @@ function RootComponent() {
         <Outlet />
         <GiftNotificationBridge />
         <LiveInviteBridge />
+        <CallBridge />
         <PrefsEffects />
         <ConsentBanner />
         <NetworkBanner />

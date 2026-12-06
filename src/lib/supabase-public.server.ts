@@ -68,7 +68,7 @@ export function isOwnedPath(path: string, ownerId: string): boolean {
  * Chaque chemin doit appartenir au propriétaire indiqué, sinon il est ignoré.
  */
 export async function signStoragePaths(
-  bucket: "videos" | "avatars",
+  bucket: "videos" | "avatars" | "ai-audio",
   items: OwnedPath[],
   ttlSeconds: number = SIGNED_URL_TTL_SECONDS,
   /** Version réduite (ex. avatars affichés en petit) : économise beaucoup de données mobiles. */
