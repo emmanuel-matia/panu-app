@@ -1,5 +1,11 @@
 # PANU — Roadmap
 
+## Panel LIVE prioritaire — 6 décembre 2026
+- [ ] Vérifier studio, panel, accès serveur et transport existants.
+- [ ] Compléter réglages persistants, programmation, durée, plein écran et contrôles caméra fiables.
+- [ ] Relier contrôle spectateurs, modération, invitations, cadeaux et statistiques réelles.
+- [ ] Vérifier parcours à deux comptes, réception audio/vidéo et affichage mobile ; signaler séparément les essais physiques indisponibles.
+
 ## Finalisation Firebase tous appareils — 6 décembre 2026
 - [x] Connexion Firebase acceptée par un envoi de validation sans appareil ; clé VAPID et identifiant web au format attendu.
 - [x] Service de notifications : destinations autorisées, accusés de réception, ouverture de PANU et inscriptions confirmées par le serveur.

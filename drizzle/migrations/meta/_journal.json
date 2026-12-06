@@ -414,6 +414,20 @@
       "when": 1796587962528,
       "tag": "0058_single_expiry_safe_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796588728096,
+      "tag": "0059_live_studio_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796588805848,
+      "tag": "0060_live_verified_gift_totals",
+      "breakpoints": true
     }
   ]
 }

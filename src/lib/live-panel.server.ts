@@ -5,6 +5,7 @@ import { assertPanelAction, assertPanelPublish, type PanelAction, type PanelStat
 import { createViewerServerClient, signStoragePaths } from './supabase-public.server';
 
 export async function panelAccess(streamId: string, userId: string) {
+ const {assertLiveNotExcluded}=await import('./live-control.server');await assertLiveNotExcluded(streamId,userId);
  const viewer = createViewerServerClient();
  const {data:visible,error} = await viewer.rpc('get_live_public',{_id:streamId});
  if(error || !visible?.some(s=>s.status==='live'||s.status==='paused')) throw new Error('Direct inaccessible ou terminé.');

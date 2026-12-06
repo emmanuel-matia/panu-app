@@ -1228,6 +1228,107 @@ export type Database = {
           },
         ]
       }
+      live_exclusions: {
+        Row: {
+          created_at: string
+          excluded_by: string
+          session_id: string | null
+          stream_id: string
+          subject_key: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          excluded_by: string
+          session_id?: string | null
+          stream_id: string
+          subject_key: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          excluded_by?: string
+          session_id?: string | null
+          stream_id?: string
+          subject_key?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_exclusions_excluded_by_fkey"
+            columns: ["excluded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_exclusions_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "visitor_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_exclusions_stream_id_fkey"
+            columns: ["stream_id"]
+            isOneToOne: false
+            referencedRelation: "live_streams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_exclusions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_moderators: {
+        Row: {
+          appointed_by: string
+          created_at: string
+          stream_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointed_by: string
+          created_at?: string
+          stream_id: string
+          user_id: string
+        }
+        Update: {
+          appointed_by?: string
+          created_at?: string
+          stream_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_moderators_appointed_by_fkey"
+            columns: ["appointed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_moderators_stream_id_fkey"
+            columns: ["stream_id"]
+            isOneToOne: false
+            referencedRelation: "live_streams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_moderators_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       live_panel_members: {
         Row: {
           audio_track: string | null
@@ -1412,9 +1513,11 @@ export type Database = {
       live_streams: {
         Row: {
           audio_track: string | null
+          category: string
           cf_session_id: string | null
           cover_path: string | null
           created_at: string
+          description: string
           ended_at: string | null
           focus_user_id: string | null
           hearts_total: number
@@ -1430,6 +1533,7 @@ export type Database = {
           replay_mime: string | null
           replay_path: string | null
           replay_post_id: string | null
+          scheduled_at: string | null
           source_kind: string
           started_at: string
           status: string
@@ -1439,9 +1543,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           audio_track?: string | null
+          category?: string
           cf_session_id?: string | null
           cover_path?: string | null
           created_at?: string
+          description?: string
           ended_at?: string | null
           focus_user_id?: string | null
           hearts_total?: number
@@ -1457,6 +1563,7 @@ export type Database = {
           replay_mime?: string | null
           replay_path?: string | null
           replay_post_id?: string | null
+          scheduled_at?: string | null
           source_kind?: string
           started_at?: string
           status?: string
@@ -1465,9 +1572,11 @@ export type Database = {
         }
         Update: {
           audio_track?: string | null
+          category?: string
           cf_session_id?: string | null
           cover_path?: string | null
           created_at?: string
+          description?: string
           ended_at?: string | null
           focus_user_id?: string | null
           hearts_total?: number
@@ -1483,6 +1592,7 @@ export type Database = {
           replay_mime?: string | null
           replay_path?: string | null
           replay_post_id?: string | null
+          scheduled_at?: string | null
           source_kind?: string
           started_at?: string
           status?: string
@@ -3673,6 +3783,7 @@ export type Database = {
         }
         Returns: string
       }
+      live_gift_totals: { Args: { _stream: string }; Returns: Json }
       live_host_audience: {
         Args: { _id: string }
         Returns: {

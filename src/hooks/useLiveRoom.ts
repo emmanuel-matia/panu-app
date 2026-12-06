@@ -2,19 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Room, Participant, Track, LocalTrack } from 'livekit-client';
 import { useDataMode } from './useDataMode';
 import { liveNetwork } from '@/lib/live-experience-rules';
+import type { DataMode } from '@/lib/prefs';
 
 export type RoomTile = { identity: string; name: string; isLocal: boolean; video: Track | null; audio: Track | null; camOn: boolean; micOn: boolean };
 export type RoomState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 export type RoomMessage = { t: 'heart' } | { t: 'gift'; id: string; giftId: string; sender: string; coinsSpent?: string } | { t: string; [k: string]: unknown };
 
 /** One LiveKit room per call/live. livekit-client is loaded in the browser only. */
-export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefined) => void) {
-  const { mode } = useDataMode(); const policy = useRef(liveNetwork(mode)); policy.current = liveNetwork(mode);
+export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefined) => void, options?: { preserveTracks?: boolean; quality?: DataMode }) {
+  const { mode: preferredMode } = useDataMode(); const mode = options?.quality ?? preferredMode; const policy = useRef(liveNetwork(mode)); policy.current = liveNetwork(mode);
+  const preserveTracks = options?.preserveTracks ?? false;
   const room = useRef<Room | null>(null);
   const msg = useRef(onMessage); msg.current = onMessage;
   const [tiles, setTiles] = useState<RoomTile[]>([]);
   const [state, setState] = useState<RoomState>('idle');
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const [qualityError, setQualityError] = useState('');
+  const previousQuality = useRef(mode);
 
   const refresh = useCallback(async () => {
     const r = room.current; if (!r) { setTiles([]); return; }
@@ -26,12 +30,12 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
     setTiles([tile(r.localParticipant, true), ...Array.from(r.remoteParticipants.values()).map(p => tile(p, false))]);
   }, []);
 
-  const disconnect = useCallback(async () => { const r = room.current; room.current = null; setTiles([]); setState('idle'); if (r) await r.disconnect().catch(() => undefined); }, []);
+  const disconnect = useCallback(async () => { const r = room.current; room.current = null; setTiles([]); setState('idle'); if (r) await r.disconnect(!preserveTracks).catch(() => undefined); }, [preserveTracks]);
 
   const connect = useCallback(async (url: string, token: string) => {
     await disconnect(); setState('connecting');
     const { Room, RoomEvent } = await import('livekit-client');
-    const r = new Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: true, publishDefaults: { stopMicTrackOnMute: true } });
+    const r = new Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: true, publishDefaults: { stopMicTrackOnMute: !preserveTracks } });
     room.current = r;
     const up = () => { if (room.current === r) void refresh(); };
     for (const ev of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.ParticipantPermissionsChanged]) r.on(ev, up);
@@ -45,7 +49,7 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
     await r.connect(url, token, { autoSubscribe: true });
     setState('connected'); setAudioBlocked(!r.canPlaybackAudio); await refresh();
     return r;
-  }, [disconnect, refresh]);
+  }, [disconnect, refresh, preserveTracks]);
 
   const send = useCallback(async (m: RoomMessage) => {
     const r = room.current; if (!r || !r.localParticipant.permissions?.canPublishData) return false;
@@ -105,7 +109,14 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
     });
   }, [mode, state, tiles.length]);
 
+  useEffect(() => {
+    const changed=previousQuality.current!==mode;previousQuality.current=mode;
+    const r=room.current;if(!changed||!preserveTracks||!r||state!=='connected')return;
+    setQualityError('');
+    void r.localParticipant.republishAllTracks({videoEncoding:{maxBitrate:policy.current.bitrate,maxFramerate:policy.current.fps},simulcast:true},false).then(()=>refresh()).catch(()=>setQualityError('Qualité non appliquée. Réessayez ou reconnectez le direct.'));
+  }, [mode, preserveTracks, state, refresh]);
+
   useEffect(() => () => { void room.current?.disconnect(); room.current = null; }, []);
-  return { room, tiles, state, audioBlocked, connect, disconnect, send, publish, replace, setMuted, enableDevices, disableDevices, startAudio, refresh };
+  return { room, tiles, state, audioBlocked, qualityError, connect, disconnect, send, publish, replace, setMuted, enableDevices, disableDevices, startAudio, refresh };
 }
 export type LiveRoom = ReturnType<typeof useLiveRoom>;

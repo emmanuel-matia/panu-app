@@ -8,11 +8,12 @@ import { GiftHistory } from '@/features/gifts/GiftHistory';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { LiveGiftAnimation } from './LiveGiftAnimation';
+import { LiveGiftHistory } from './LiveGiftHistory';
 
 export function LiveGiftPanel({ streamId, host = false }: { streamId: string; host?: boolean }) {
  const [selected, setSelected] = useState<string | null>(null);
  const catalogue = useQuery({ queryKey: ['panu-gifts', 'catalogue'], queryFn: () => getGiftCatalogue(), enabled: !host });
- if (host) return <GiftHistory direction="received" />;
+ if (host) return <LiveGiftHistory streamId={streamId} />;
  const gift = catalogue.data?.find((item) => item.id === selected);
  if (gift) return <div className="space-y-3"><Button variant="ghost" size="sm" onClick={() => setSelected(null)}>← Tous les cadeaux</Button><div className="mx-auto w-28"><GiftArtwork name={gift.name} imageUrl={gift.imageUrl} animationUrl={gift.animationUrl} animation={gift.animation} animate /></div><h3 className="text-center font-semibold">{gift.name} · {BigInt(gift.price_coins).toLocaleString('fr-FR')} Coins</h3><GiftComposer key={gift.id} giftId={gift.id} available={gift.available} target={{ kind: 'live', targetId: streamId }} onSent={() => setSelected(null)} /></div>;
  return <div>
@@ -33,8 +34,9 @@ export function LiveGiftArrivals({ streamId }: { streamId: string }) {
   const rows = query.data?.filter((row) => row.target_kind === 'live' && row.target_id === streamId) ?? [];
   if (!query.data) return;
   if (!seen.current) { seen.current = new Set(rows.map((row) => row.id)); return; }
-  const fresh = rows.find((row) => !seen.current!.has(row.id));
-  rows.forEach((row) => seen.current!.add(row.id));
+  const known = seen.current;
+  const fresh = rows.find((row) => !known.has(row.id));
+  rows.forEach((row) => known.add(row.id));
   if (!fresh) return; setCurrent(fresh); const timer = setTimeout(() => setCurrent(null), 4500); return () => clearTimeout(timer);
  }, [query.data, streamId]);
  useEffect(() => { seen.current = null; setCurrent(null); }, [streamId]);

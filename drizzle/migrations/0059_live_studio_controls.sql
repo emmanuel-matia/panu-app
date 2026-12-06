@@ -1,0 +1,14 @@
+ALTER TABLE public.live_streams ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'general', ADD COLUMN IF NOT EXISTS scheduled_at timestamptz;
+CREATE TABLE public.live_moderators (stream_id uuid NOT NULL REFERENCES public.live_streams(id) ON DELETE CASCADE, user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE, appointed_by uuid NOT NULL REFERENCES public.profiles(id), created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(stream_id,user_id));
+GRANT SELECT ON public.live_moderators TO authenticated;
+GRANT ALL ON public.live_moderators TO service_role;
+ALTER TABLE public.live_moderators ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Host and own moderator seats" ON public.live_moderators FOR SELECT TO authenticated USING (user_id=(select auth.uid()) OR stream_id IN (SELECT id FROM public.live_streams WHERE host_id=(select auth.uid())));
+CREATE INDEX live_moderators_user_idx ON public.live_moderators(user_id);
+CREATE INDEX live_moderators_appointed_idx ON public.live_moderators(appointed_by);
+CREATE TABLE public.live_exclusions (stream_id uuid NOT NULL REFERENCES public.live_streams(id) ON DELETE CASCADE, subject_key text NOT NULL, user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE, session_id uuid REFERENCES public.visitor_sessions(id) ON DELETE CASCADE, excluded_by uuid NOT NULL REFERENCES public.profiles(id), created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(stream_id,subject_key), CONSTRAINT live_exclusion_subject CHECK ((user_id IS NOT NULL AND session_id IS NULL AND subject_key='u:'||user_id::text) OR (session_id IS NOT NULL AND user_id IS NULL AND subject_key='s:'||session_id::text)));
+GRANT ALL ON public.live_exclusions TO service_role;
+ALTER TABLE public.live_exclusions ENABLE ROW LEVEL SECURITY;
+CREATE INDEX live_exclusions_user_idx ON public.live_exclusions(user_id);
+CREATE INDEX live_exclusions_session_idx ON public.live_exclusions(session_id);
+CREATE INDEX live_exclusions_actor_idx ON public.live_exclusions(excluded_by);

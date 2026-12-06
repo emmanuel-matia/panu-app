@@ -190,7 +190,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
 
   return (
     <>
-      <section className="fixed inset-0 z-[60] overflow-hidden bg-media-scrim text-on-media">
+      <section className="fixed inset-0 z-[60] overflow-hidden bg-background text-on-media">
         <div className="absolute inset-0">
           <div className="absolute inset-0" onClick={e=>{if((e.target as HTMLElement).closest('button,a,input'))return;const r=e.currentTarget.getBoundingClientRect();tapHeart((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100);}}>
             <LiveStage experience={experience} tiles={lkRoom.tiles} hostId={initial.hostId}/>
@@ -253,6 +253,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
         </div>
 
         <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-media-scrim to-transparent p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {experience.data?.title || experience.data?.description ? <details className="text-sm"><summary className="max-w-full truncate font-semibold">{experience.data.title || 'À propos de ce direct'}</summary><p className="max-h-20 overflow-auto whitespace-pre-wrap break-words text-xs">{experience.data.description}</p></details> : null}
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {panel.error?<p role="alert" className="text-sm text-destructive">{panel.error}</p>:null}
         {active&&!isHost?(user?<><div className="flex flex-wrap gap-2 text-foreground"><PanelInvitation panel={panel}/>{panel.connected&&me?<><Button variant="outline" disabled={panel.mine?.muted} aria-label={me.micOn?'Couper mon micro':'Activer mon micro'} onClick={()=>void lkRoom.setMuted('mic',me.micOn)}>{me.micOn?<Mic/>:<MicOff/>}{panel.mine?.muted?'Micro coupé par l’hôte':me.micOn?'Micro':'Micro coupé'}</Button><Button variant="outline" disabled={panel.mine?.cameraOff} aria-label={me.camOn?'Couper ma caméra':'Activer ma caméra'} onClick={()=>void lkRoom.setMuted('camera',me.camOn)}>{me.camOn?<Video/>:<VideoOff/>}{panel.mine?.cameraOff?'Caméra coupée par l’hôte':'Caméra'}</Button></>:null}{!panel.mine||['left','rejected','expired'].includes(panel.mine.status)?<Button variant="outline" disabled={!panel.data?.open} onClick={()=>void panel.act('request')}>Demander à rejoindre le panel</Button>:null}</div></>:<MemberPrompt label="Rejoindre le panel"/>):null}

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { createPublicServerClient, createViewerServerClient, signStoragePaths } from './supabase-public.server';
 import { closeSession, liveDb, ownStream, authorizedWatch, watchHash, leaveWatch, audienceCounts } from './live.server';
+import { liveDetailsSchema } from './live-control-rules';
 const idInput=z.object({streamId:z.string().uuid()});
 export type LiveSummary={id:string;title:string;status:'live'|'paused'|'ended';startedAt:string;hostId:string;hostUsername:string;hostDisplayName:string;hostAvatarUrl:string|null;coverUrl:string|null;sourceKind:'camera'|'prerecorded';viewersCount:number;totalViews:number};
 export const publicLives=createServerFn({method:'GET'}).inputValidator((i:unknown)=>z.object({streamId:z.string().uuid().optional()}).parse(i??{})).handler(async({data}):Promise<LiveSummary[]>=>{
@@ -12,19 +13,22 @@ export const publicLives=createServerFn({method:'GET'}).inputValidator((i:unknow
  const covers=await signStoragePaths('videos',(rows??[]).map(r=>({path:r.cover_path,ownerId:r.host_id})),600);
  return (rows??[]).map(r=>({id:r.id,title:r.title,status:r.status as LiveSummary['status'],startedAt:r.started_at,hostId:r.host_id,hostUsername:r.host_username,hostDisplayName:r.host_display_name,hostAvatarUrl:avatars.get(r.host_avatar_url??'')??null,coverUrl:covers.get(r.cover_path??'')??null,sourceKind:r.source_kind as LiveSummary['sourceKind'],viewersCount:Number(r.viewers_count),totalViews:Number(r.total_views)}));
 });
-export const startLive=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>z.object({title:z.string().trim().max(100).default(''),coverPath:z.string().max(300).optional(),sourceKind:z.enum(['camera','prerecorded']).default('camera'),streamId:z.string().uuid().optional()}).parse(i)).handler(async({data,context})=>{
+export const startLive=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>liveDetailsSchema.extend({coverPath:z.string().max(300).optional(),sourceKind:z.enum(['camera','prerecorded']).default('camera'),streamId:z.string().uuid().optional()}).parse(i)).handler(async({data,context})=>{
  const {data:profile}=await context.supabase.from('profiles').select('is_locked,deactivated_at,display_name,username').eq('id',context.userId).single();
  if(!profile || profile.deactivated_at || profile.is_locked) throw new Error('Un compte public actif est nécessaire pour diffuser.');
  if(data.coverPath && (!data.coverPath.startsWith(`${context.userId}/`) || data.coverPath.includes('..'))) throw new Error('Miniature non autorisée.');
  const db=await liveDb();
- if(data.streamId) await ownStream(data.streamId,context.userId);
- const values={title:data.title||'Live PANU',cf_session_id:null,video_track:null,audio_track:null,last_heartbeat_at:new Date().toISOString(),status:'live',source_kind:data.sourceKind,...(data.coverPath?{cover_path:data.coverPath}:{})};
+ let scheduled=false;
+ if(data.streamId) {const {data:existing}=await db.from('live_streams').select('host_id,status,scheduled_at,ended_at').eq('id',data.streamId).single();if(!existing||existing.host_id!==context.userId)throw new Error('Direct non autorisé.');scheduled=Boolean(existing.scheduled_at&&!existing.ended_at);if(!scheduled)await ownStream(data.streamId,context.userId);}
+ const now=new Date().toISOString();
+ const values={title:data.title,description:data.description,category:data.category,cf_session_id:null,video_track:null,audio_track:null,last_heartbeat_at:now,status:'live',source_kind:data.sourceKind,...(scheduled?{scheduled_at:null,started_at:now,panel_open:true}:{}),...(data.coverPath?{cover_path:data.coverPath}:{})};
  const result=data.streamId?await db.from('live_streams').update(values).eq('id',data.streamId).eq('host_id',context.userId).select('id').single():await db.from('live_streams').insert({...values,host_id:context.userId}).select('id').single();
  if(result.error || !result.data) throw new Error('Impossible d’enregistrer le direct.');
  const lk=await import('./livekit.server');const room=lk.liveRoomName(result.data.id);
  try{await lk.ensureRoom(room);}catch{await db.from('live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',result.data.id);throw new Error('Salle LiveKit indisponible. Réessayez.');}
  const token=await lk.mintToken({room,identity:context.userId,name:profile.display_name||profile.username||'Hôte PANU',grant:{publish:true,data:true}});
- return {streamId:result.data.id,url:lk.liveKitUrl(),token};
+ const {data:saved}=await db.from('live_streams').select('started_at').eq('id',result.data.id).single();
+ return {streamId:result.data.id,startedAt:saved?.started_at??now,url:lk.liveKitUrl(),token};
 });
 export const liveHeartbeat=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>idInput.extend({status:z.enum(['live','paused'])}).parse(i)).handler(async({data,context})=>{
  const {db,stream}=await ownStream(data.streamId,context.userId); const counts=await audienceCounts(data.streamId);
@@ -37,6 +41,7 @@ const watchInput=z.object({watchToken:z.string().regex(/^[a-f0-9]{64}$/)});
 export const joinLive=createServerFn({method:'POST'}).inputValidator((i:unknown)=>idInput.parse(i)).handler(async({data})=>{
  const {visitorSession,verifiedPublicUser}=await import('./public-interactions.server');
  const visitor=await visitorSession();const userId=await verifiedPublicUser();
+ const {assertLiveNotExcluded}=await import('./live-control.server');await assertLiveNotExcluded(data.streamId,userId,visitor.id);
  const viewer=createViewerServerClient();
  const {data:rows}=await viewer.rpc('get_live_public',{_id:data.streamId});
  if(!rows?.some(s=>s.status==='live'||s.status==='paused')) throw new Error('Direct terminé ou accès refusé.');
@@ -87,11 +92,13 @@ export const liveComments=createServerFn({method:'GET'}).inputValidator((i:unkno
  const {data:profiles}=ids.length?await db.from('profiles').select('id,username,display_name,avatar_url').in('id',ids):{data:[]};
  const avatars=await signStoragePaths('avatars',(profiles??[]).map(p=>({path:p.avatar_url,ownerId:p.id})),600,128);
  const {data:members}=await db.from('live_panel_members').select('user_id').eq('stream_id',data.streamId).eq('status','connected').limit(10);
+ const {data:moderators}=await db.from('live_moderators').select('user_id').eq('stream_id',data.streamId).limit(100);
+ const moderating=Boolean(uid&&moderators?.some(m=>m.user_id===uid));
  const sessions=[...new Set((extra??[]).map(c=>c.session_id))];
  const {data:labels}=sessions.length?await db.from('visitor_sessions').select('id,label').in('id',sessions):{data:[]};
  const {visitorLabel}=await import('./public-interaction-rules');
  const mapped=[...(old??[]).map(c=>({id:c.id,body:c.body,created_at:c.created_at,userId:legacyAuthorById.get(c.id)??null,legacy:true})),...(extra??[]).map(c=>({id:c.id,body:c.body??'',created_at:c.created_at,userId:c.user_id,legacy:false,sessionId:c.session_id}))];
- return mapped.sort((a,b)=>a.created_at.localeCompare(b.created_at)).slice(-100).map(c=>{const p=profiles?.find(p=>p.id===c.userId);return {...c,username:p?.username??'',display_name:p?.display_name??visitorLabel(labels?.find(l=>'sessionId' in c&&l.id===c.sessionId)?.label??0),avatarUrl:avatars.get(p?.avatar_url??'')??null,role:c.userId===stream?.host_id?'host':members?.some(m=>m.user_id===c.userId)?'guest':'viewer',canDelete:Boolean(uid&&(c.userId===uid||stream?.host_id===uid||staff))};});
+ return mapped.sort((a,b)=>a.created_at.localeCompare(b.created_at)).slice(-100).map(c=>{const p=profiles?.find(p=>p.id===c.userId);return {...c,username:p?.username??'',display_name:p?.display_name??visitorLabel(labels?.find(l=>'sessionId' in c&&l.id===c.sessionId)?.label??0),avatarUrl:avatars.get(p?.avatar_url??'')??null,role:c.userId===stream?.host_id?'host':moderators?.some(m=>m.user_id===c.userId)?'moderator':members?.some(m=>m.user_id===c.userId)?'guest':'viewer',canExclude:Boolean(uid&&(stream?.host_id===uid||moderating)&&c.userId!==stream?.host_id&&c.userId!==uid),canDelete:Boolean(uid&&(c.userId===uid||stream?.host_id===uid||staff||moderating))};});
 });
 export const stopReportedLive=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>idInput.parse(i)).handler(async({data,context})=>{
  const {data:staff}=await context.supabase.rpc('my_staff_role');if(!staff) throw new Error('Accès refusé.');const db=await liveDb();const {data:s}=await db.from('live_streams').select('host_id,cf_session_id').eq('id',data.streamId).single();if(!s) throw new Error('Direct introuvable.');const {data:founder}=await context.supabase.rpc('is_founder',{_uid:s.host_id});if(founder && staff!=='founder') throw new Error('Réservé au fondateur.');const {error}=await db.from('live_streams').update({status:'ended',ended_at:new Date().toISOString(),panel_open:false}).eq('id',data.streamId);if(error) throw new Error('Arrêt impossible.');const {closePanelMembers}=await import('./live-panel.server');await closePanelMembers(data.streamId);await closeSession(s.cf_session_id);{const lk=await import('./livekit.server');await lk.closeRoom(lk.liveRoomName(data.streamId));}await db.from('admin_audit_log').insert({actor_id:context.userId,action:'live_stopped',target_user_id:s.host_id,details:{streamId:data.streamId}});return {ok:true};

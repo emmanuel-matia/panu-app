@@ -11,7 +11,7 @@ export function LiveStage({ experience, tiles, hostId, hostPreview, host = false
   const mode = experience.data?.layout ?? 'auto'; const grid = liveGrid(people.length, mode);
   const focus = people.find(p => p.id === experience.data?.focusId) ?? people.find(p => p.id === hostId);
   const ordered = grid.focus && focus ? [focus, ...people.filter(p => p.id !== focus.id)] : people;
-  return <section aria-label="Participants du LIVE" className={'live-stage ' + (grid.focus && people.length > 1 ? 'live-stage-focus' : 'live-stage-grid')} style={{ '--live-cols': grid.columns, '--live-rows': grid.rows } as React.CSSProperties}>
+  return <section aria-label="Participants du LIVE" className={'live-stage ' + (people.length>4?'live-stage-dense ':'') + (grid.focus && people.length > 1 ? 'live-stage-focus' : 'live-stage-grid')} style={{ '--live-cols': grid.columns, '--live-rows': grid.rows, '--live-guests':Math.max(1,people.length-1) } as React.CSSProperties}>
     {ordered.map(person => {
       const tile = tiles.find(t => t.identity === person.id); const camera = tile?.camOn ?? false;
       return <div key={person.id} className={'live-participant ' + (person.host ? 'live-participant-host' : '')}>
