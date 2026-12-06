@@ -3280,6 +3280,14 @@ export type Database = {
           sender_id: string
         }[]
       }
+      list_direct_presence: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          last_seen_at: string
+          online: boolean
+          other_id: string
+        }[]
+      }
       list_follow_users: {
         Args: { _kind: string }
         Returns: {

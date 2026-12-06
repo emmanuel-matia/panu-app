@@ -372,6 +372,13 @@
       "when": 1796538513577,
       "tag": "0052_communication_presence_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796556994776,
+      "tag": "0053_communication_last_seen",
+      "breakpoints": true
     }
   ]
 }

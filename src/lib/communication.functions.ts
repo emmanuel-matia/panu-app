@@ -51,3 +51,7 @@ export const listVoices=createServerFn({method:'GET'}).middleware([requireSupaba
 export const matchSelectedContacts=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({numbers:z.array(z.string().regex(/^\+[1-9]\d{7,14}$/)).max(1000)}).parse(v)).handler(async({data,context})=>{
  const r=await context.supabase.rpc('match_selected_contacts',{_numbers:data.numbers});if(r.error)throw new Error(r.error.message);const urls=await signStoragePaths('avatars',(r.data??[]).map(p=>({path:p.avatar_url,ownerId:p.id})),300,256);return(r.data??[]).map(p=>({...p,avatar: p.avatar_url?urls.get(p.avatar_url)??null:null}));
 });
+export const listPresence=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
+ const r=await context.supabase.rpc('list_direct_presence');if(r.error)throw new Error(r.error.message);
+ return (r.data??[]).map(p=>({id:p.other_id,online:Boolean(p.online),lastSeen:p.last_seen_at}));
+});

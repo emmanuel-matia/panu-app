@@ -83,7 +83,7 @@ export function PrefsEffects() {
       if (document.visibilityState === "visible") {
         void supabase.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", userId);
       }
-    }, 120_000);
+    }, 60_000);
     void supabase.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", userId);
 
     const onHide = () => {

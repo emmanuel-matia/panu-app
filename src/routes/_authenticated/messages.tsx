@@ -1,7 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, MessageCircle, Send } from "lucide-react";
+import { ArrowLeft, Loader2, MessageCircle, Phone, Send, Video } from "lucide-react";
+import { toast } from "sonner";
+import { VoiceRecorder } from "@/features/communication/VoiceRecorder";
+import { listPresence, listVoices, startCall } from "@/lib/communication.functions";
+import { presenceLabel } from "@/lib/communication-rules";
 import { useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/common/EmptyState";
@@ -37,6 +41,9 @@ function MessagesPage() {
   const fetchConversations = useServerFn(listDirectConversations);
   const fetchMessages = useServerFn(listDirectMessages);
   const sendMessage = useServerFn(sendDirectMessage);
+  const fetchPresence = useServerFn(listPresence);
+  const fetchVoices = useServerFn(listVoices);
+  const call = useServerFn(startCall);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +54,16 @@ function MessagesPage() {
     queryFn: () => fetchMessages({ data: { conversationId: conversation! } }),
     enabled: Boolean(conversation && selected),
   });
+
+  const presence = useQuery({ queryKey: ["direct-presence", user?.id], queryFn: () => fetchPresence(), refetchInterval: 60_000 });
+  const voices = useQuery({ queryKey: ["direct-voices", conversation], queryFn: () => fetchVoices({ data: { id: conversation! } }), enabled: Boolean(conversation && selected) });
+  const voiceById = new Map((voices.data ?? []).map((v) => [v.id, v]));
+  const status = (id: string) => { const p = presence.data?.find((x) => x.id === id); return presenceLabel(p?.online ?? false, p?.lastSeen ?? null, Date.now()); };
+  async function ring(kind: "audio" | "video") {
+    if (!selected) return;
+    try { await call({ data: { recipient: selected.id, kind } }); await queryClient.invalidateQueries({ queryKey: ["private-calls"] }); }
+    catch (cause) { toast.error(cause instanceof Error ? cause.message : "Appel impossible"); }
+  }
 
   useEffect(() => {
     if (messages.data) void queryClient.invalidateQueries({ queryKey: ["direct-conversations"] });
@@ -68,7 +85,7 @@ function MessagesPage() {
   }
 
   return (
-    <AppShell title="Messages" subtitle={selected ? selected.displayName : "Conversations privées"} headerAction={selected ? <button type="button" aria-label="Retour aux conversations" onClick={() => void navigate({ to: "/messages", search: {} })} className="flex size-9 items-center justify-center rounded-full border border-border"><ArrowLeft className="size-4" /></button> : undefined}>
+    <AppShell title="Messages" subtitle={selected ? `${selected.displayName} · ${status(selected.id)}` : "Conversations privées"} headerAction={selected ? <div className="flex gap-1"><button type="button" aria-label="Appel audio" onClick={() => void ring("audio")} className="flex size-9 items-center justify-center rounded-full border border-border"><Phone className="size-4" /></button><button type="button" aria-label="Appel vidéo" onClick={() => void ring("video")} className="flex size-9 items-center justify-center rounded-full border border-border"><Video className="size-4" /></button><button type="button" aria-label="Retour aux conversations" onClick={() => void navigate({ to: "/messages", search: {} })} className="flex size-9 items-center justify-center rounded-full border border-border"><ArrowLeft className="size-4" /></button></div> : undefined}>
       {!conversation ? (
         <section className="px-3 py-3">
           {conversations.isPending ? <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" /> : conversations.isError ? <p role="alert" className="px-4 py-12 text-center text-sm text-destructive">{conversations.error.message}</p> : conversations.data?.length ? (
@@ -90,7 +107,7 @@ function MessagesPage() {
               const mine = message.senderId === user?.id;
               return <div key={message.id} className={cn("max-w-[85%] space-y-1", mine && "ml-auto")}>
                 <div className={cn("rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words", mine ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>
-                  <p>{message.body}</p>
+                  {voiceById.get(message.id) ? (voiceById.get(message.id)?.url ? <audio controls preload="metadata" src={voiceById.get(message.id)?.url ?? undefined} className="h-10 max-w-full" /> : <p>Audio indisponible</p>) : <p>{message.body}</p>}
                   {message.postId ? <Link to="/p/$postId" params={{ postId: message.postId }} className={cn("mt-2 block rounded-lg border border-current/20 px-3 py-2 text-xs font-semibold underline", mine ? "text-primary-foreground" : "text-foreground")}>Voir la publication partagée</Link> : null}
                 </div>
                 <p className={cn("text-[0.625rem] text-muted-foreground", mine && "text-right")}>{timeAgo(message.createdAt)}</p>
@@ -98,6 +115,7 @@ function MessagesPage() {
             })}
           </div>
           <div className="shrink-0 border-t border-border p-3">
+            <VoiceRecorder recipient={selected.id} />
             {error ? <p role="alert" className="mb-2 text-xs text-destructive">{error}</p> : null}
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
               <textarea aria-label="Votre message" rows={2} maxLength={2000} value={body} onChange={(event) => setBody(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submit(); } }} placeholder="Votre message…" className="min-w-0 resize-none rounded-2xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />

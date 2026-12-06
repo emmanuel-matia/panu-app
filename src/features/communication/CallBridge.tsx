@@ -8,11 +8,13 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { listCalls,commandCall,joinCall,heartbeatCall } from '@/lib/communication.functions';
 import { activeCall,callDuration } from '@/lib/communication-rules';
+import { listDirectConversations } from '@/lib/messages.functions';
 import { Button } from '@/components/ui/button';
 import { ProfileAvatar } from '@/components/profile/ProfileAvatar';
 export function CallBridge(){
  const {user}=useAuth();const qc=useQueryClient();const list=useServerFn(listCalls),command=useServerFn(commandCall),join=useServerFn(joinCall),heartbeat=useServerFn(heartbeatCall);
  const calls=useQuery({queryKey:['private-calls',user?.id],queryFn:()=>list(),enabled:!!user,refetchInterval:15000});
+ const convList=useServerFn(listDirectConversations);const convs=useQuery({queryKey:['direct-conversations',user?.id],queryFn:()=>convList(),enabled:!!user});const unreadRef=useRef<Map<string,number>|null>(null);const ringRef=useRef('');
  const call=calls.data?.find(c=>activeCall(c.status));const roomRef=useRef<Room|null>(null);const remote=useRef<HTMLDivElement>(null),local=useRef<HTMLDivElement>(null),container=useRef<HTMLDivElement>(null);
  const [now,setNow]=useState(0),[mic,setMic]=useState(true),[camera,setCamera]=useState(true),[sound,setSound]=useState(true),[network,setNetwork]=useState('Connexion…'),[error,setError]=useState('');
  useEffect(()=>{if(!user)return;let timer:ReturnType<typeof setTimeout>|undefined;let subscribed=false;
@@ -38,6 +40,10 @@ export function CallBridge(){
  useEffect(()=>{if(!call||call.status!=='ringing'||call.callee_id!==user?.id)return;
  let audio:AudioContext|undefined;try{audio=new AudioContext();const beep=()=>{if(!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=440;g.gain.value=.08;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.3);};beep();const t=setInterval(beep,2000);return()=>{clearInterval(t);void audio?.close();};}catch{return;}
  },[call?.id,call?.status,user?.id]);
+ useEffect(()=>{const rows=convs.data;if(!rows)return;const prev=unreadRef.current;const next=new Map(rows.map(r=>[r.conversationId,r.unreadCount]));unreadRef.current=next;if(!prev)return;const open=new URLSearchParams(window.location.search).get('conversation');
+ for(const r of rows){if(r.unreadCount>(prev.get(r.conversationId)??0)&&r.conversationId!==open){const text=r.lastBody?.trim()||'Nouveau message vocal ou partage';toast(`Message de ${r.displayName}`,{description:text.slice(0,80)});if(document.visibilityState==='hidden'&&'Notification' in window&&Notification.permission==='granted')new Notification(`PANU · ${r.displayName}`,{body:text.slice(0,80),tag:r.conversationId});}}
+ },[convs.data]);
+ useEffect(()=>{if(!call||call.status!=='ringing'||call.callee_id!==user?.id||ringRef.current===call.id)return;ringRef.current=call.id;if('Notification' in window&&Notification.permission==='granted'&&document.visibilityState==='hidden')new Notification(`PANU · Appel ${call.kind==='video'?'vidéo':'audio'}`,{body:`${call.name} vous appelle`,tag:call.id,requireInteraction:true});},[call?.id,call?.status,user?.id]);
  if(!call)return null;
  const incoming=call.callee_id===user?.id&&call.status==='ringing';const seconds=callDuration(call.connected_at,null,now||Date.now());
  async function act(action:'accept'|'decline'|'end'){if(!call)return;try{await command({data:{id:call.id,action}});await qc.invalidateQueries({queryKey:['private-calls']});}catch(e){toast.error(e instanceof Error?e.message:'Action impossible');}}

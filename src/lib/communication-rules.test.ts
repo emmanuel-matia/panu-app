@@ -9,3 +9,11 @@ describe('Communication réelle',()=>{
  it('un appel terminé ne sonne plus',()=>expect(activeCall('ended')).toBe(false));
  it('audio enregistré dans la limite autorisée',()=>{expect(voiceValid(12,2048)).toBe(true);expect(voiceValid(0,2048)).toBe(false);expect(voiceValid(301,2048)).toBe(false);});
 });
+import { presenceLabel } from './communication-rules';
+describe('Statut de présence',()=>{
+ const now=Date.parse('2026-12-06T12:00:00Z');
+ it('en ligne prime',()=>expect(presenceLabel(true,null,now)).toBe('En ligne'));
+ it('statut masqué = hors ligne',()=>expect(presenceLabel(false,null,now)).toBe('Hors ligne'));
+ it('dernière connexion en minutes',()=>expect(presenceLabel(false,'2026-12-06T11:50:00Z',now)).toBe('Vu il y a 10 min'));
+ it('dernière connexion en heures',()=>expect(presenceLabel(false,'2026-12-06T09:00:00Z',now)).toBe('Vu il y a 3 h'));
+});
