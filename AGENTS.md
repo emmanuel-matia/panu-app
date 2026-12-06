@@ -39,9 +39,9 @@
 - AI templates (`ai_templates`, music studio, browser-rendered clips): rules in `src/components/templates/AGENTS.md`.
 - `tsyringe` is aliased to `src/lib/tsyringe-entry.ts` (nitro alias in `vite.config.ts`, kept via `sideEffects`) — why: @simplewebauthn→x509→tsyringe crashed the Worker (all pages 500). Check new server deps with a worker build.
 - Sharing via `share-link.ts`; `/story/$storyId` via `get_story_share` (media for author/followers only). Feed autoplay muted, `cover_path` poster; data saving in `data-saver-rules.ts`/`useDataMode`, feed avatars 256px.
-- Android = TWA `site.panu.app` on panu.site; `.well-known/assetlinks.json` lists upload + Play signing SHA-256 — why: web updates ship without Play releases.
+- Android = TWA `site.panu.app`; `assetlinks.json` lists upload + Play SHA-256.
 - Play Billing: `play-billing.browser.ts` (capabilities/products) + `play-billing.server.ts` (Google reads); no adapter until account/order binding, exact charge proof, durable credit and consumption are validated — why: a token or catalogue price cannot authorize Coins.
 - LIVE media: one LiveKit room per stream (`livekit.server.ts`); publish grants server-side only, spectators subscribe-only, gift animations sent by server after `gift_send` — why: no forged rights/gifts.
-- Face effects: on-device MediaPipe (`face-tracker.ts`), landmarks never stored/sent — why: biometrics rule.
+- Face effects: on-device MediaPipe, landmarks never stored/sent.
 - Text posts are `posts.kind='text'` with `video_path` NULL (no generated image); titles are optional everywhere (empty string allowed, ≤100) — why: no fake media box, title never blocks publishing.
-- Private calls/voice/presence: `private_calls` + LiveKit room per call, voice notes in `direct_messages` (`ai-audio` bucket), presence via `list_direct_presence` honouring `show_online`; per-user `communication:<id>` doorbell drives realtime — why: reuse existing conversations, no duplicate messaging.
+- Calls/voice/presence: `private_calls`+LiveKit, voice in `direct_messages`, `list_direct_presence`, `communication:<id>` doorbell — why: reuse conversations.
