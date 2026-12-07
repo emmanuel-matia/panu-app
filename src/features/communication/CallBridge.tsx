@@ -1,7 +1,7 @@
-import { useEffect,useRef,useState } from 'react';
+import { useEffect,useRef,useState,type ReactNode } from 'react';
 import { useQuery,useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Phone,PhoneOff,Mic,MicOff,Video,VideoOff,SwitchCamera,Volume2,VolumeX,Maximize } from 'lucide-react';
+import { Phone,PhoneOff,Mic,MicOff,Video,VideoOff,SwitchCamera,Volume2,VolumeX,Maximize,MoreHorizontal,MonitorUp,UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Room } from 'livekit-client';
 import { useAuth } from '@/hooks/useAuth';
@@ -9,15 +9,16 @@ import { supabase } from '@/integrations/supabase/client';
 import { listCalls,commandCall,joinCall,heartbeatCall } from '@/lib/communication.functions';
 import { activeCall,callDuration } from '@/lib/communication-rules';
 import { listDirectConversations } from '@/lib/messages.functions';
-import { Button } from '@/components/ui/button';
-import { ProfileAvatar } from '@/components/profile/ProfileAvatar';
+import { useAvatarUrl } from '@/components/profile/ProfileAvatar';
+import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PushBridge } from './PushBridge';
 export function CallBridge(){
  const {user}=useAuth();const qc=useQueryClient();const list=useServerFn(listCalls),command=useServerFn(commandCall),join=useServerFn(joinCall),heartbeat=useServerFn(heartbeatCall);
  const calls=useQuery({queryKey:['private-calls',user?.id],queryFn:()=>list(),enabled:!!user,refetchInterval:15000});
  const convList=useServerFn(listDirectConversations);const convs=useQuery({queryKey:['direct-conversations',user?.id],queryFn:()=>convList(),enabled:!!user});const unreadRef=useRef<Map<string,number>|null>(null);const ringRef=useRef('');
- const call=calls.data?.find(c=>activeCall(c.status));const roomRef=useRef<Room|null>(null);const remote=useRef<HTMLDivElement>(null),local=useRef<HTMLDivElement>(null),container=useRef<HTMLDivElement>(null);
- const [now,setNow]=useState(0),[mic,setMic]=useState(true),[camera,setCamera]=useState(true),[sound,setSound]=useState(true),[network,setNetwork]=useState('Connexion…'),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
+ const call=calls.data?.find(c=>activeCall(c.status));const roomRef=useRef<Room|null>(null);const remote=useRef<HTMLDivElement>(null),local=useRef<HTMLDivElement>(null),container=useRef<HTMLDivElement>(null),audioBox=useRef<HTMLDivElement>(null);
+ const [now,setNow]=useState(0),[mic,setMic]=useState(true),[camera,setCamera]=useState(true),[sound,setSound]=useState(true),[network,setNetwork]=useState('Connexion…'),[error,setError]=useState(''),[attempt,setAttempt]=useState(0),[remoteVideo,setRemoteVideo]=useState(false),[sharing,setSharing]=useState(false),[outputs,setOutputs]=useState(0);
+ const avatar=useAvatarUrl(call?.avatar);const canShare=typeof navigator!=='undefined'&&!!navigator.mediaDevices&&'getDisplayMedia' in navigator.mediaDevices;
  useEffect(()=>{if(!user)return;let timer:ReturnType<typeof setTimeout>|undefined;let subscribed=false;
  const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>{void qc.invalidateQueries({queryKey:['private-calls']});void qc.invalidateQueries({queryKey:['direct-conversations']});void qc.invalidateQueries({queryKey:['direct-messages']});void qc.invalidateQueries({queryKey:['direct-voices']});},200);};
  const channel=supabase.channel(`communication:${user.id}`,{config:{private:true}}).on('broadcast',{event:'changed'},refresh).subscribe(status=>{if(status==='SUBSCRIBED'){if(subscribed)refresh();subscribed=true;}});
@@ -25,18 +26,21 @@ export function CallBridge(){
  },[user?.id,qc]);
  useEffect(()=>{if(!call)return;const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t);},[call?.id]);
  useEffect(()=>{
- if(!call||call.status==='ringing')return;let disposed=false;let timer:ReturnType<typeof setInterval>|undefined;let room:Room|undefined;setError('');setMic(true);setCamera(call.kind==='video');setSound(true);
+ if(!call||call.status==='ringing')return;let disposed=false;let timer:ReturnType<typeof setInterval>|undefined;let room:Room|undefined;setError('');setMic(true);setCamera(call.kind==='video');setSound(true);setRemoteVideo(false);setSharing(false);
  void (async()=>{try{
  const lk=await import('livekit-client');const credentials=await join({data:{id:call.id}});if(disposed)return;
  room=new lk.Room({adaptiveStream:true,dynacast:true,videoCaptureDefaults:{resolution:{width:640,height:360,frameRate:24}}});roomRef.current=room;
- const attach=(track: {attach:()=>HTMLMediaElement})=>{const el=track.attach();el.className='h-full w-full object-contain';el.autoplay=true;remote.current?.append(el);void el.play().catch(()=>setError('Touchez Activer le son pour écouter.'));};
- room.on(lk.RoomEvent.TrackSubscribed,attach);room.on(lk.RoomEvent.TrackUnsubscribed,t=>t.detach().forEach(el=>el.remove()));
+ const sync=()=>{const any=[...room!.remoteParticipants.values()].some(p=>[...p.videoTrackPublications.values()].some(v=>v.track&&!v.isMuted));setRemoteVideo(any);};
+ const attach=(track:{kind:string;attach:()=>HTMLMediaElement})=>{const el=track.attach();el.autoplay=true;if(track.kind==='video'){el.className='h-full w-full object-cover';remote.current?.replaceChildren(el);}else{el.className='hidden';audioBox.current?.append(el);}void el.play().catch(()=>setError('Touchez le haut-parleur pour écouter.'));sync();};
+ room.on(lk.RoomEvent.TrackSubscribed,attach);room.on(lk.RoomEvent.TrackUnsubscribed,t=>{t.detach().forEach(el=>el.remove());sync();});room.on(lk.RoomEvent.TrackMuted,sync);room.on(lk.RoomEvent.TrackUnmuted,sync);
+ room.on(lk.RoomEvent.LocalTrackPublished,pub=>{if(pub.source===lk.Track.Source.Camera&&pub.track){const el=pub.track.attach();el.muted=true;el.className='h-full w-full object-cover';local.current?.replaceChildren(el);}});
+ room.on(lk.RoomEvent.LocalTrackUnpublished,pub=>{if(pub.source===lk.Track.Source.ScreenShare)setSharing(false);});
  room.on(lk.RoomEvent.Reconnecting,()=>setNetwork('Reconnexion…'));room.on(lk.RoomEvent.Reconnected,()=>setNetwork('Connecté'));room.on(lk.RoomEvent.Disconnected,()=>{if(disposed)return;setNetwork('Reconnexion…');setError('Connexion interrompue. Nouvelle tentative dès le retour d’Internet…');const retry=()=>{if(!disposed)setAttempt(a=>a+1);};if(navigator.onLine)setTimeout(retry,3000);else window.addEventListener('online',retry,{once:true});});
  await room.connect(credentials.url,credentials.token);if(disposed){await room.disconnect();return;}
- await room.localParticipant.setMicrophoneEnabled(true);if(call.kind==='video'){await room.localParticipant.setCameraEnabled(true);const t=room.localParticipant.getTrackPublication(lk.Track.Source.Camera)?.track;if(t){const el=t.attach();el.muted=true;el.className='h-full w-full object-cover';local.current?.replaceChildren(el);}}
+ await room.localParticipant.setMicrophoneEnabled(true);if(call.kind==='video')await room.localParticipant.setCameraEnabled(true);void lk.Room.getLocalDevices('audiooutput',false).then(d=>setOutputs(d.length)).catch(()=>undefined);
  setNetwork('Connecté');timer=setInterval(()=>void heartbeat({data:{id:call.id}}).catch(()=>undefined),5000);await heartbeat({data:{id:call.id}});
  }catch(e){setError(e instanceof Error?e.message:'Caméra ou microphone indisponible');}})();
- return()=>{disposed=true;clearInterval(timer);roomRef.current=null;void room?.disconnect();remote.current?.replaceChildren();local.current?.replaceChildren();};
+ return()=>{disposed=true;clearInterval(timer);roomRef.current=null;void room?.disconnect();remote.current?.replaceChildren();audioBox.current?.replaceChildren();local.current?.replaceChildren();};
  },[call?.id,call?.status==='ringing',attempt]);
  useEffect(()=>{if(!call||call.status!=='ringing'||call.callee_id!==user?.id)return;
  let audio:AudioContext|undefined;try{audio=new AudioContext();const beep=()=>{if(!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=440;g.gain.value=.08;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.3);};beep();const t=setInterval(beep,2000);return()=>{clearInterval(t);void audio?.close();};}catch{return;}
@@ -48,12 +52,45 @@ export function CallBridge(){
  if(!call)return <PushBridge/>;
  const incoming=call.callee_id===user?.id&&call.status==='ringing';const seconds=callDuration(call.connected_at,null,now||Date.now());
  async function act(action:'accept'|'decline'|'end'){if(!call)return;try{await command({data:{id:call.id,action}});await qc.invalidateQueries({queryKey:['private-calls']});}catch(e){toast.error(e instanceof Error?e.message:'Action impossible');}}
- async function toggle(kind:'mic'|'camera'){const r=roomRef.current;if(!r)return;try{if(kind==='mic'){await r.localParticipant.setMicrophoneEnabled(!mic);setMic(!mic);}else{await r.localParticipant.setCameraEnabled(!camera);setCamera(!camera);}}catch(e){setError(e instanceof Error?e.message:'Autorisation refusée');}}
- return <><PushBridge/><div ref={container} role="dialog" aria-modal="true" aria-label="Appel PANU" className="fixed inset-0 z-50 flex flex-col bg-background text-foreground p-4">
- <header className="flex items-center justify-between"><span className="font-semibold">PANU · Appel {call.kind==='video'?'vidéo':'audio'}</span><Button variant="ghost" size="icon" aria-label="Plein écran" onClick={()=>void container.current?.requestFullscreen().catch(()=>undefined)}><Maximize/></Button></header>
- <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-3"><div ref={remote} className="absolute inset-0 overflow-hidden"/><div className="z-10 flex flex-col items-center gap-2 pointer-events-none"><ProfileAvatar url={call.avatar} alt={call.name} size="lg"/><h2 className="text-xl font-semibold">{call.name}</h2><p>{incoming?'Appel entrant':call.status==='ringing'?'Appel en cours…':call.status==='connected'?`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`:network}</p></div>{call.kind==='video'&&call.status!=='ringing'?<div ref={local} className="absolute right-0 bottom-2 w-28 aspect-[3/4] overflow-hidden rounded-lg border border-border bg-surface"/>:null}</div>
- {error?<p role="alert" className="py-2 text-sm text-destructive">{error}</p>:null}
- <footer className="flex flex-wrap justify-center gap-3 py-4">{incoming?<><Button onClick={()=>void act('accept')} className="bg-communication text-communication-foreground"><Phone/>Accepter</Button><Button variant="destructive" onClick={()=>void act('decline')}><PhoneOff/>Refuser</Button></>:<>
- {call.status!=='ringing'?<><Button variant="outline" size="icon" aria-label={mic?'Couper le micro':'Activer le micro'} onClick={()=>void toggle('mic')}>{mic?<Mic/>:<MicOff/>}</Button>{call.kind==='video'?<><Button variant="outline" size="icon" aria-label={camera?'Couper la caméra':'Activer la caméra'} onClick={()=>void toggle('camera')}>{camera?<Video/>:<VideoOff/>}</Button><Button variant="outline" size="icon" aria-label="Changer de caméra" onClick={async()=>{try{const lk=await import('livekit-client');const t=roomRef.current?.localParticipant.getTrackPublication(lk.Track.Source.Camera)?.track;if(t instanceof lk.LocalVideoTrack)await t.restartTrack({facingMode:t.mediaStreamTrack.getSettings().facingMode==='environment'?'user':'environment'});}catch{setError('Changement de caméra indisponible.');}}}><SwitchCamera/></Button></>:null}<Button variant="outline" size="icon" aria-label={sound?'Couper le son':'Activer le son'} onClick={()=>{void roomRef.current?.startAudio();remote.current?.querySelectorAll('audio,video').forEach(el=>{(el as HTMLMediaElement).muted=sound;});setSound(!sound);}}>{sound?<Volume2/>:<VolumeX/>}</Button></>:null}<Button variant="destructive" onClick={()=>void act('end')}><PhoneOff/>Terminer</Button></>}</footer>
+ async function toggle(kind:'mic'|'camera'){const r=roomRef.current;if(!r)return;try{if(kind==='mic'){await r.localParticipant.setMicrophoneEnabled(!mic);setMic(!mic);}else{const pub=await r.localParticipant.setCameraEnabled(!camera);if(camera)local.current?.replaceChildren();else if(pub?.track){const el=pub.track.attach();el.muted=true;el.className='h-full w-full object-cover';local.current?.replaceChildren(el);}setCamera(!camera);}}catch(e){setError(e instanceof Error?e.message:'Autorisation refusée');}}
+ async function flip(){try{const lk=await import('livekit-client');const t=roomRef.current?.localParticipant.getTrackPublication(lk.Track.Source.Camera)?.track;if(t instanceof lk.LocalVideoTrack)await t.restartTrack({facingMode:t.mediaStreamTrack.getSettings().facingMode==='environment'?'user':'environment'});}catch{setError('Changement de caméra indisponible.');}}
+ async function speaker(){const r=roomRef.current;if(!r)return;void r.startAudio();
+  if(outputs>1){try{const lk=await import('livekit-client');const devs=await lk.Room.getLocalDevices('audiooutput',false);const cur=r.getActiveDevice('audiooutput');const idx=devs.findIndex(d=>d.deviceId===cur);const next=devs[(idx+1)%devs.length];if(next){await r.switchActiveDevice('audiooutput',next.deviceId);toast(`Sortie audio : ${next.label||'autre appareil'}`);}return;}catch{/* repli : couper le son */}}
+  audioBox.current?.querySelectorAll('audio').forEach(el=>{el.muted=sound;});setSound(!sound);}
+ async function share(){const r=roomRef.current;if(!r)return;try{await r.localParticipant.setScreenShareEnabled(!sharing);setSharing(!sharing);}catch(e){setError(e instanceof Error?e.message:'Partage d’écran refusé');}}
+ const live=call.status!=='ringing';const videoMode=camera||remoteVideo;const time=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
+ const state=incoming?`Appel ${call.kind==='video'?'vidéo':'audio'} entrant`:call.status==='ringing'?'Sonnerie…':call.status==='connected'?(network==='Connecté'?time:network):network;
+ const Ctl=({label,on=true,onClick,children,disabled}:{label:string;on?:boolean;onClick:()=>void;children:ReactNode;disabled?:boolean})=><button type="button" aria-label={label} aria-pressed={on} disabled={disabled} onClick={onClick} className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full transition disabled:opacity-40 ${on?'bg-white/15 text-white':'bg-white text-slate-900'}`}>{children}</button>;
+ const Avatar=({big}:{big?:boolean})=>avatar.data?<img src={avatar.data} alt={call.name} className={big?'h-40 w-40 rounded-full object-cover ring-4 ring-primary/40 shadow-2xl':'h-full w-full object-cover'}/>:<div className={`flex items-center justify-center rounded-full bg-primary/30 font-semibold text-white ${big?'h-40 w-40 text-5xl':'h-full w-full text-2xl'}`}>{call.name.slice(0,1).toUpperCase()}</div>;
+ return <><PushBridge/><div ref={container} role="dialog" aria-modal="true" aria-label="Appel PANU" className="fixed inset-0 z-50 overflow-hidden bg-[radial-gradient(ellipse_at_top,oklch(0.32_0.12_275),oklch(0.14_0.04_265)_70%)] text-white">
+ <div ref={audioBox} className="hidden"/>
+ <div ref={remote} className={`absolute inset-0 bg-black ${remoteVideo?'':'hidden'}`}/>
+ {remoteVideo?null:avatar.data&&call.kind==='video'?<img src={avatar.data} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-2xl"/>:null}
+ <header className="relative z-10 flex items-center justify-between bg-linear-to-b from-black/60 to-transparent px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-6">
+  <div className="min-w-0"><p className="text-xs font-medium tracking-wide text-white/70">🔒 PANU · Appel {call.kind==='video'?'vidéo':'audio'} privé</p>{remoteVideo?<><h2 className="truncate text-lg font-semibold">{call.name}</h2><p className="text-sm text-white/80">{state}</p></>:null}</div>
+  <button type="button" aria-label="Plein écran" className="shrink-0 rounded-full p-2 hover:bg-white/10" onClick={()=>void container.current?.requestFullscreen().catch(()=>undefined)}><Maximize className="h-5 w-5"/></button>
+ </header>
+ {remoteVideo?null:<div className="relative z-10 flex flex-col items-center gap-3 px-6 pt-[12vh] text-center"><Avatar big/><h2 className="text-2xl font-semibold">{call.name}</h2><p className="text-base text-white/80" aria-live="polite">{state}</p></div>}
+ <div className={`absolute right-3 bottom-44 z-20 aspect-[3/4] w-28 overflow-hidden rounded-2xl border-2 border-white/30 bg-slate-900 shadow-xl sm:w-36 ${live&&camera?'':'hidden'}`}><div ref={local} className="h-full w-full [&>video]:-scale-x-100"/></div>
+ {error?<p role="alert" className="absolute inset-x-4 bottom-44 z-20 rounded-xl bg-destructive/90 px-3 py-2 text-center text-sm">{error}</p>:null}
+ <footer className="absolute inset-x-0 bottom-0 z-20 px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+  {incoming?<div className="mx-auto flex max-w-sm justify-around pb-8"><div className="flex flex-col items-center gap-2"><button type="button" aria-label="Refuser" onClick={()=>void act('decline')} className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive"><PhoneOff/></button><span className="text-sm">Refuser</span></div><div className="flex flex-col items-center gap-2"><button type="button" aria-label="Accepter" onClick={()=>void act('accept')} className="flex h-16 w-16 animate-pulse items-center justify-center rounded-full bg-communication text-communication-foreground">{call.kind==='video'?<Video/>:<Phone/>}</button><span className="text-sm">Accepter</span></div></div>:
+  <div className="mx-auto max-w-md rounded-[2rem] border border-white/10 bg-slate-950/70 p-3 shadow-2xl backdrop-blur-xl">
+   <div className="flex items-center justify-between gap-1">
+    {videoMode&&camera?<Ctl label="Inverser la caméra" onClick={()=>void flip()} disabled={!live}><SwitchCamera/></Ctl>:<Ctl label={sound?'Haut-parleur : couper la sortie':'Haut-parleur : réactiver'} on={sound} onClick={()=>void speaker()} disabled={!live}>{sound?<Volume2/>:<VolumeX/>}</Ctl>}
+    <Ctl label={camera?'Désactiver la caméra':'Activer la vidéo'} on={!camera} onClick={()=>void toggle('camera')} disabled={!live}>{camera?<Video/>:<VideoOff/>}</Ctl>
+    <Ctl label={mic?'Couper le micro':'Activer le micro'} on={mic} onClick={()=>void toggle('mic')} disabled={!live}>{mic?<Mic/>:<MicOff/>}</Ctl>
+    <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label="Plus d’options" disabled={!live} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/15 disabled:opacity-40"><MoreHorizontal/></button></DropdownMenuTrigger>
+     <DropdownMenuContent align="end" side="top">
+      {videoMode&&camera?<DropdownMenuItem onSelect={()=>void speaker()}>{sound?<Volume2/>:<VolumeX/>}{outputs>1?'Changer la sortie audio':sound?'Couper le son':'Réactiver le son'}</DropdownMenuItem>:camera?null:<DropdownMenuItem disabled><SwitchCamera/>Inverser la caméra (activez la vidéo)</DropdownMenuItem>}
+      {canShare?<DropdownMenuItem onSelect={()=>void share()}><MonitorUp/>{sharing?'Arrêter le partage d’écran':'Partager l’écran'}</DropdownMenuItem>:<DropdownMenuItem disabled><MonitorUp/>Partage d’écran non pris en charge par ce navigateur</DropdownMenuItem>}
+      <DropdownMenuItem disabled><UserPlus/>Ajouter un participant (appels à deux uniquement)</DropdownMenuItem>
+      <DropdownMenuItem onSelect={()=>void container.current?.requestFullscreen().catch(()=>undefined)}><Maximize/>Plein écran</DropdownMenuItem>
+     </DropdownMenuContent></DropdownMenu>
+    {canShare?<Ctl label={sharing?'Arrêter le partage d’écran':'Partager l’écran'} on={!sharing} onClick={()=>void share()} disabled={!live}><MonitorUp/></Ctl>:null}
+    <button type="button" aria-label="Terminer l’appel" onClick={()=>void act('end')} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-destructive text-white"><PhoneOff/></button>
+   </div>
+  </div>}
+ </footer>
  </div></>;
 }
