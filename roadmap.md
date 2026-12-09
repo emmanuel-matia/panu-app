@@ -1,5 +1,12 @@
 # PANU — Roadmap
 
+## Application Android Capacitor — 9 décembre 2026
+- [x] Projet Capacitor `mobile/` (`app.panu.mobile`, cible API 36), icônes officielles, permissions, liens panu.site.
+- [x] AAB et APK Release compilés et signés avec la clé d'envoi existante ; signature et contenu vérifiés (apksigner, bundletool).
+- [ ] Essai sur téléphone réel non effectué (aucun émulateur ici) : connexion Google, passkeys, caméra/micro, appels.
+- [ ] Après création de l'app dans Play Console : ajouter l'empreinte SHA-256 de la clé Google Play à assetlinks.json.
+- [ ] Notifications en arrière-plan dans cette version : nécessitent Firebase natif (`google-services.json` pour app.panu.mobile).
+
 ## Panel LIVE prioritaire — 6 décembre 2026
 - [ ] Vérifier studio, panel, accès serveur et transport existants.
 - [ ] Compléter réglages persistants, programmation, durée, plein écran et contrôles caméra fiables.

@@ -1,0 +1,14 @@
+{
+  "appId": "app.panu.mobile",
+  "appName": "PANU",
+  "webDir": "www",
+  "server": {
+    "url": "https://panu.site/?source=app",
+    "androidScheme": "https",
+    "allowNavigation": ["panu.site", "www.panu.site"]
+  },
+  "android": {
+    "backgroundColor": "#050a2e",
+    "allowMixedContent": false
+  }
+}
