@@ -22,7 +22,7 @@ export function PushEnableButton({ label = 'Activer sur ce téléphone' }: { lab
         const confirmed = await register({ data: { token: result.token, label: pushLabel() } });
         localStorage.setItem('panu-push-user', user.id);
         localStorage.setItem('panu-push-device', confirmed.deviceId);
-        localStorage.removeItem(`panu-push-off:${user.id}`);
+        localStorage.removeItem(`panu-push-off:${user.id}`); localStorage.removeItem(`panu-push-later:${user.id}`);
         setStatus('Appareil inscrit : notifications activées.');
         window.dispatchEvent(new Event('panu-push-enabled'));
         await qc.invalidateQueries({ queryKey: ['push-devices'] });
@@ -48,7 +48,7 @@ export function PushDeviceSettings() {
     try {
       await disable({ data: { id } });
       if (id === current && user) {
-        localStorage.setItem(`panu-push-off:${user.id}`, 'true');
+        localStorage.setItem(`panu-push-off:${user.id}`, 'user');
         window.dispatchEvent(new Event('panu-push-enabled'));
         const { clearPush } = await import('@/lib/push.browser');
         await clearPush().catch(() => undefined);

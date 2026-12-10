@@ -13,6 +13,7 @@ import { useAvatarUrl } from '@/components/profile/ProfileAvatar';
 import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PushBridge } from './PushBridge';
 import { startTone } from './ringtones';
+import { callReachability } from '@/lib/push.functions';
 import { nativeShell,acceptHash } from '@/lib/native-shell';
 export function CallBridge(){
  const {user}=useAuth();const qc=useQueryClient();const list=useServerFn(listCalls),command=useServerFn(commandCall),join=useServerFn(joinCall),heartbeat=useServerFn(heartbeatCall);
@@ -59,6 +60,8 @@ export function CallBridge(){
  if(target&&target.status==='ringing'&&target.callee_id===user.id){setPendingAccept(null);void command({data:{id:target.id,action:'accept'}}).then(()=>qc.invalidateQueries({queryKey:['private-calls']})).catch(e=>toast.error(e instanceof Error?e.message:'Appel indisponible'));}
  else if(!calls.isFetching){setPendingAccept(null);if(!target||!activeCall(target.status))toast('Cet appel est déjà terminé.');}
  },[pendingAccept,calls.data,calls.isFetching,user?.id]);
+ const reachFn=useServerFn(callReachability);const outgoing=!!call&&call.status==='ringing'&&call.caller_id===user?.id;
+ const reach=useQuery({queryKey:['call-reach',call?.id],queryFn:()=>reachFn({data:{id:call?.id??''}}),enabled:outgoing,refetchInterval:3000}).data?.reach;
  const lastCall=useRef('');
  useEffect(()=>{
  const id=call?.id??lastCall.current;if(!id)return;lastCall.current=call?.id??'';const ringing=call?.status==='ringing';
@@ -79,7 +82,7 @@ export function CallBridge(){
   audioBox.current?.querySelectorAll('audio').forEach(el=>{el.muted=sound;});setSound(!sound);}
  async function share(){const r=roomRef.current;if(!r)return;try{await r.localParticipant.setScreenShareEnabled(!sharing);setSharing(!sharing);}catch(e){setError(e instanceof Error?e.message:'Partage d’écran refusé');}}
  const live=call.status!=='ringing';const videoMode=camera||remoteVideo;const time=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
- const state=incoming?`Appel ${call.kind==='video'?'vidéo':'audio'} entrant`:call.status==='ringing'?'Sonnerie…':call.status==='connected'?(network==='Connecté'?time:network):network;
+ const state=incoming?`Appel ${call.kind==='video'?'vidéo':'audio'} entrant`:call.status==='ringing'?(reach==='ringing'?'Ça sonne…':'Appel…'):call.status==='connected'?(network==='Connecté'?time:network):network;
  const Ctl=({label,on=true,onClick,children,disabled}:{label:string;on?:boolean;onClick:()=>void;children:ReactNode;disabled?:boolean})=><button type="button" aria-label={label} aria-pressed={on} disabled={disabled} onClick={onClick} className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full transition disabled:opacity-40 ${on?'bg-white/15 text-white':'bg-white text-slate-900'}`}>{children}</button>;
  const Avatar=({big}:{big?:boolean})=>avatar.data?<img src={avatar.data} alt={call.name} className={big?'h-40 w-40 rounded-full object-cover ring-4 ring-primary/40 shadow-2xl':'h-full w-full object-cover'}/>:<div className={`flex items-center justify-center rounded-full bg-primary/30 font-semibold text-white ${big?'h-40 w-40 text-5xl':'h-full w-full text-2xl'}`}>{call.name.slice(0,1).toUpperCase()}</div>;
  return <><PushBridge/><div ref={container} role="dialog" aria-modal="true" aria-label="Appel PANU" className="fixed inset-0 z-50 overflow-hidden bg-[radial-gradient(ellipse_at_top,oklch(0.32_0.12_275),oklch(0.14_0.04_265)_70%)] text-white">
@@ -90,7 +93,7 @@ export function CallBridge(){
   <div className="min-w-0"><p className="text-xs font-medium tracking-wide text-white/70">🔒 PANU · Appel {call.kind==='video'?'vidéo':'audio'} privé</p>{remoteVideo?<><h2 className="truncate text-lg font-semibold">{call.name}</h2><p className="text-sm text-white/80">{state}</p></>:null}</div>
   <button type="button" aria-label="Plein écran" className="shrink-0 rounded-full p-2 hover:bg-white/10" onClick={()=>void container.current?.requestFullscreen().catch(()=>undefined)}><Maximize className="h-5 w-5"/></button>
  </header>
- {remoteVideo?null:<div className="relative z-10 flex flex-col items-center gap-3 px-6 pt-[12vh] text-center"><Avatar big/><h2 className="text-2xl font-semibold">{call.name}</h2><p className="text-base text-white/80" aria-live="polite">{state}</p></div>}
+ {remoteVideo?null:<div className="relative z-10 flex flex-col items-center gap-3 px-6 pt-[12vh] text-center"><Avatar big/><h2 className="text-2xl font-semibold">{call.name}</h2><p className="text-base text-white/80" aria-live="polite">{state}</p>{outgoing&&reach==='none'?<p className="max-w-xs text-sm text-white/70">{call.name} n’a pas encore autorisé la sonnerie sur son téléphone : l’appel s’affichera seulement si PANU est ouvert.</p>:null}</div>}
  <div className={`absolute right-3 bottom-44 z-20 aspect-[3/4] w-28 overflow-hidden rounded-2xl border-2 border-white/30 bg-slate-900 shadow-xl sm:w-36 ${live&&camera?'':'hidden'}`}><div ref={local} className="h-full w-full [&>video]:-scale-x-100"/></div>
  {error?<p role="alert" className="absolute inset-x-4 bottom-44 z-20 rounded-xl bg-destructive/90 px-3 py-2 text-center text-sm">{error}</p>:null}
  <footer className="absolute inset-x-0 bottom-0 z-20 px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">

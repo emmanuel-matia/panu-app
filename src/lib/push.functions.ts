@@ -55,3 +55,10 @@ export const removePush = createServerFn({ method: 'POST' })
     const r = await context.supabase.rpc('remove_communication_push', { _token: data.token });
     if (r.error) throw new Error(r.error.message);
   });
+
+export const callReachability = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ id: z.string().uuid() }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { callReachFor } = await import('./push.server');
+    return { reach: await callReachFor(data.id, context.userId) };
+  });

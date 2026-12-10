@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { callPushAllowed, messagePreview, pushBody, pushTitle, safePushPath, stalePushToken } from './push-rules';
+import { callReach, type CallReach, callPushAllowed, messagePreview, pushBody, pushTitle, safePushPath, stalePushToken } from './push-rules';
 
 export function verifyPushWebhook(value: string | null, secret: string): boolean {
   if (!value) return false;
@@ -92,7 +92,8 @@ export async function dispatchPushEvent(eventId: string) {
           const body = await response.text();
           console.error(`FCM send failed [${response.status}]: ${body.replaceAll(device.token, '[device]')}`);
           const stale = stalePushToken(response.status, body);
-          if (stale) await db.from('communication_push_devices').update({ enabled: false }).eq('id', device.id);
+          // Inscription expirée : la ligne est retirée pour que l'appareil se réinscrive seul ; `enabled=false` reste réservé au refus de l'utilisateur.
+          if (stale) await db.from('communication_push_devices').delete().eq('id', device.id);
           await db.from('push_deliveries').update({ status: 'failed', provider_status: response.status, error_code: stale ? 'UNREGISTERED' : `FCM_HTTP_${response.status}` }).eq('id', deliveryId);
           return false;
         }
@@ -123,4 +124,27 @@ export async function declineCallFromPush(deliveryId: string): Promise<boolean> 
     .eq('id', event.data.source_id).eq('callee_id', delivery.data.user_id).eq('status', 'ringing').select('id');
   if (updated.error) throw new Error(updated.error.message);
   return (updated.data?.length ?? 0) > 0;
+}
+
+
+/** État de l'alerte d'un appel sortant, réservé à l'appelant tant que l'appel sonne. */
+export async function callReachFor(callId: string, userId: string): Promise<CallReach | null> {
+  const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
+  const call = await db.from('private_calls').select('caller_id,callee_id,status').eq('id', callId).maybeSingle();
+  if (call.error || !call.data || call.data.caller_id !== userId || call.data.status !== 'ringing') return null;
+  const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+  const [devices, events] = await Promise.all([
+    db.from('communication_push_devices').select('id', { count: 'exact', head: true }).eq('user_id', call.data.callee_id).eq('enabled', true).gte('updated_at', since),
+    db.from('push_events').select('id').eq('type', 'incoming-call').eq('source_id', callId).eq('user_id', call.data.callee_id),
+  ]);
+  if (devices.error || events.error) return null;
+  const ids = (events.data ?? []).map(e => e.id);
+  let accepted = 0, received = 0;
+  if (ids.length) {
+    const rows = await db.from('push_deliveries').select('status,received_at').in('event_id', ids);
+    if (rows.error) return null;
+    accepted = (rows.data ?? []).filter(r => r.status === 'accepted').length;
+    received = (rows.data ?? []).filter(r => r.received_at).length;
+  }
+  return callReach(devices.count ?? 0, accepted, received);
 }

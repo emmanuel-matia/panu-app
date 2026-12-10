@@ -20,6 +20,23 @@ async function closeCall(callId) {
   const shown = await self.registration.getNotifications({ tag: `call-${callId}` });
   shown.forEach(n => n.close());
 }
+// Un navigateur ne joue qu'un son par notification : l'alerte d'appel est donc relancée tant que l'appel sonne.
+const RING_EVERY = 5000, RING_MAX = 40000;
+async function ring(title, options, callId, expiresAt) {
+  const tag = `call-${callId}`;
+  const until = Math.min(expiresAt, Date.now() + RING_MAX);
+  await self.registration.showNotification(title, options);
+  while (Date.now() + RING_EVERY < until) {
+    await new Promise(resolve => setTimeout(resolve, RING_EVERY));
+    const shown = await self.registration.getNotifications({ tag });
+    // Décroché, refusé, terminé, manqué ou écarté : on ne sonne plus.
+    if (!shown.some(n => n.data?.type === 'incoming-call')) return;
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // PANU est à l'écran : c'est lui qui sonne.
+    if (windows.some(client => client.visibilityState === 'visible')) return;
+    await self.registration.showNotification(title, options);
+  }
+}
 self.addEventListener('notificationclick', event => {
   const data = event.notification.data;
   const action = event.action;
@@ -65,11 +82,11 @@ firebase.messaging().onBackgroundMessage(async payload => {
   }
   await receipt(data, false);
   if (data.type === 'incoming-call' && hasCall) {
-    await self.registration.showNotification(title, {
+    await ring(title, {
       body, icon, badge: '/favicon.png', tag: `call-${data.callId}`, renotify: true, requireInteraction: true,
-      vibrate: [600, 300, 600, 300, 600, 300, 600, 300, 600, 300, 600, 300, 600],
+      vibrate: [800, 400, 800, 400, 800, 400, 800],
       actions: [{ action: 'accept', title: 'Décrocher' }, { action: 'decline', title: 'Refuser' }], data,
-    });
+    }, data.callId, Number(data.expiresAt));
     return;
   }
   if (data.type === 'missed-call' && hasCall) {

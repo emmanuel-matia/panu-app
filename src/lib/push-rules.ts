@@ -56,3 +56,23 @@ export function callPushAllowed(type: string, status: string): boolean {
   if (type === 'call-ended') return status !== 'ringing' && status !== 'missed';
   return true;
 }
+
+
+/** Refus explicite des alertes sur cet appareil. L'ancienne valeur 'true' (« Plus tard » ou inscription expirée) ne bloque plus rien. */
+export function pushOptedOut(flag: string | null): boolean {
+  return flag === 'user';
+}
+
+export const PUSH_SNOOZE_MS = 24 * 60 * 60 * 1000;
+/** « Plus tard » ne reporte la demande que d'une journée. */
+export function pushSnoozed(until: string | null, now: number): boolean {
+  const t = Number(until);
+  return until !== null && Number.isFinite(t) && t > now;
+}
+
+export type CallReach = 'none' | 'sent' | 'ringing';
+/** Ce que l'appelant peut savoir : aucun appareil inscrit, alerte envoyée, ou alerte reçue par un appareil. */
+export function callReach(devices: number, accepted: number, received: number): CallReach {
+  if (received > 0) return 'ringing';
+  return devices > 0 || accepted > 0 ? 'sent' : 'none';
+}
