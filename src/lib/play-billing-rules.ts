@@ -98,3 +98,31 @@ export async function playTokenFingerprint(token: string): Promise<string> {
   return `play:${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 export const GRANT_CHANNELS = [{ value: 'mobile_money', label: 'Mobile Money' }, { value: 'card', label: 'Carte bancaire' }, { value: 'bank_transfer', label: 'Virement bancaire' }] as const;
+
+// Only the list read independently from Google (purchases.voidedpurchases) may enter this validator.
+export const playVoidedSchema = z.object({
+  voidedPurchases: z.array(z.object({ orderId: z.string().min(1).max(160).optional(), purchaseToken: z.string().min(1).max(4096), voidedTimeMillis: z.string().regex(/^\d{1,16}$/), voidedSource: z.number().int().optional(), voidedReason: z.number().int().optional() })).default([]),
+  tokenPagination: z.object({ nextPageToken: z.string().min(1).optional() }).optional(),
+});
+const VOID_SOURCES = ['Acheteur', 'PANU', 'Google'];
+const VOID_REASONS = ['Autre', 'Rétractation', 'Non reçu', 'Défectueux', 'Achat accidentel', 'Fraude', 'Fraude d’un proche', 'Contestation bancaire', 'Achat non clôturé'];
+/** A Google refund, revocation or chargeback, reduced to what PANU records. Entries without a Google order reference cannot be matched and are ignored. */
+export function playRefundEntries(raw: unknown) {
+  const page = playVoidedSchema.parse(raw);
+  return {
+    next: page.tokenPagination?.nextPageToken ?? null,
+    refunds: page.voidedPurchases.flatMap((v) => v.orderId ? [{ googleOrderId: v.orderId, purchaseToken: v.purchaseToken, voidedAt: new Date(Number(v.voidedTimeMillis)).toISOString(), source: VOID_SOURCES[v.voidedSource ?? -1] ?? 'Inconnue', reason: VOID_REASONS[v.voidedReason ?? -1] ?? 'Inconnu' }] : []),
+  };
+}
+
+/** What a member may be told about Google Play purchases: open only when the server reads Google AND a real purchase validated the channel. */
+export type PlayStage = 'not_connected' | 'awaiting_validation' | 'open';
+export function playPurchaseStage(serverConnected: boolean, channelVerified: boolean): PlayStage {
+  if (!serverConnected) return 'not_connected';
+  return channelVerified ? 'open' : 'awaiting_validation';
+}
+export const PLAY_STAGE_LABELS: Record<PlayStage, { state: string; detail: string }> = {
+  not_connected: { state: 'Pas encore ouvert', detail: 'PANU n’est pas encore relié à Google Play pour vérifier les paiements. Aucun achat n’est proposé.' },
+  awaiting_validation: { state: 'En validation', detail: 'PANU est relié à Google Play. Les achats s’ouvriront après la validation d’un premier achat réel.' },
+  open: { state: 'Ouvert', detail: 'Achat des packs dans l’application Android installée depuis Google Play. Les Coins sont crédités après vérification du paiement auprès de Google.' },
+};

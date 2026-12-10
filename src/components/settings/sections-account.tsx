@@ -16,6 +16,7 @@ import { nativeShare, shareUrl } from "@/lib/invite";
 import { referralLink } from "@/lib/prefs";
 
 import { Card, inputClass, Note } from "./controls";
+import { PaymentsOverview } from "@/features/wallet/PaymentsOverview";
 
 export function Unavailable({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -321,23 +322,7 @@ export function SubscriptionsSection() {
 }
 
 export function PaymentsSection() {
-  return (
-    <>
-      <Card title="PANU Coins">
-        <p className="text-sm text-muted-foreground">Solde de Coins, packs et historique de vos recharges.</p>
-        <Button asChild><Link to="/coins">Ouvrir mon portefeuille Coins</Link></Button>
-      </Card>
-      <Unavailable title="Paiement des publicités">
-        Les publicités et les moyens de paiement ne sont pas encore ouverts sur PANU. Aucune dépense, facture ni historique n'existe : rien n'est affiché pour ne pas inventer de montants.
-      </Unavailable>
-      <Unavailable title="Règlements">
-        La monétisation des créateurs (revenus, cadeaux, retraits) n'est pas encore active. Quand elle le sera, vos revenus, transactions et informations de règlement apparaîtront ici.
-      </Unavailable>
-      <Card>
-        <Link to="/parametres/$section" params={{ section: "abonnements" }} className="text-sm font-medium text-accent underline">Voir mes crédits et mon offre</Link>
-      </Card>
-    </>
-  );
+  return <PaymentsOverview />;
 }
 
 export function HistorySection() {

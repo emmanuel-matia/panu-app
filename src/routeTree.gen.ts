@@ -59,6 +59,7 @@ import { Route as AuthenticatedParametresSectionRouteImport } from './routes/_au
 import { Route as AuthenticatedProfilModifierRouteImport } from './routes/_authenticated/profil_.modifier'
 import { Route as ApiPublicLiveLeaveRouteImport } from './routes/api/public/live-leave'
 import { Route as AuthenticatedCreerModeleSlugRouteImport } from './routes/_authenticated/creer_.modele.$slug'
+import { Route as ApiPublicCoinsPlayRefundsRouteImport } from './routes/api/public/coins/play-refunds'
 import { Route as ApiPublicOgPostIdRouteImport } from './routes/api/public/og.$postId'
 import { Route as ApiPublicPushCallActionRouteImport } from './routes/api/public/push/call-action'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api/public/push/dispatch'
@@ -326,6 +327,12 @@ const AuthenticatedCreerModeleSlugRoute =
     path: '/creer/modele/$slug',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicCoinsPlayRefundsRoute =
+  ApiPublicCoinsPlayRefundsRouteImport.update({
+    id: '/api/public/coins/play-refunds',
+    path: '/api/public/coins/play-refunds',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicOgPostIdRoute = ApiPublicOgPostIdRouteImport.update({
   id: '/api/public/og/$postId',
   path: '/api/public/og/$postId',
@@ -419,6 +426,7 @@ export interface FileRoutesByFullPath {
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
+  '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
@@ -478,6 +486,7 @@ export interface FileRoutesByTo {
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
+  '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
@@ -539,6 +548,7 @@ export interface FileRoutesById {
   '/_authenticated/profil_/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/_authenticated/creer_/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
+  '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
@@ -600,6 +610,7 @@ export interface FileRouteTypes {
     | '/profil/modifier'
     | '/api/public/live-leave'
     | '/creer/modele/$slug'
+    | '/api/public/coins/play-refunds'
     | '/api/public/og/$postId'
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
@@ -659,6 +670,7 @@ export interface FileRouteTypes {
     | '/profil/modifier'
     | '/api/public/live-leave'
     | '/creer/modele/$slug'
+    | '/api/public/coins/play-refunds'
     | '/api/public/og/$postId'
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
@@ -719,6 +731,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profil_/modifier'
     | '/api/public/live-leave'
     | '/_authenticated/creer_/modele/$slug'
+    | '/api/public/coins/play-refunds'
     | '/api/public/og/$postId'
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
@@ -758,6 +771,7 @@ export interface RootRouteChildren {
   StoryStoryIdRoute: typeof StoryStoryIdRoute
   ModelesIndexRoute: typeof ModelesIndexRoute
   ApiPublicLiveLeaveRoute: typeof ApiPublicLiveLeaveRoute
+  ApiPublicCoinsPlayRefundsRoute: typeof ApiPublicCoinsPlayRefundsRoute
   ApiPublicOgPostIdRoute: typeof ApiPublicOgPostIdRoute
   ApiPublicPushCallActionRoute: typeof ApiPublicPushCallActionRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
@@ -1120,6 +1134,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCreerModeleSlugRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/coins/play-refunds': {
+      id: '/api/public/coins/play-refunds'
+      path: '/api/public/coins/play-refunds'
+      fullPath: '/api/public/coins/play-refunds'
+      preLoaderRoute: typeof ApiPublicCoinsPlayRefundsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/og/$postId': {
       id: '/api/public/og/$postId'
       path: '/api/public/og/$postId'
@@ -1261,6 +1282,7 @@ const rootRouteChildren: RootRouteChildren = {
   StoryStoryIdRoute: StoryStoryIdRoute,
   ModelesIndexRoute: ModelesIndexRoute,
   ApiPublicLiveLeaveRoute: ApiPublicLiveLeaveRoute,
+  ApiPublicCoinsPlayRefundsRoute: ApiPublicCoinsPlayRefundsRoute,
   ApiPublicOgPostIdRoute: ApiPublicOgPostIdRoute,
   ApiPublicPushCallActionRoute: ApiPublicPushCallActionRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,

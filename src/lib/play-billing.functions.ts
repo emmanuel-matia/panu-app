@@ -87,3 +87,11 @@ export const confirmPlayPurchase = createServerFn({ method: 'POST' }).middleware
     const consumed = item?.productOfferDetails.consumptionState === 'CONSUMPTION_STATE_CONSUMED' || await consumeGooglePlayPurchase(productId, data.purchaseToken, accessToken);
     return { state: 'succeeded' as const, netVerified, consumed };
   });
+
+/** Founder's manual run of the refund check that also runs every hour. */
+export const checkPlayRefunds = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data: founder } = await context.supabase.rpc('is_founder', { _uid: context.userId });
+  if (!founder) throw new Error('Réservé au fondateur');
+  const { syncPlayRefunds } = await import('./play-refunds.server');
+  return syncPlayRefunds();
+});

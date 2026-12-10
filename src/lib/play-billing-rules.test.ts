@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertPlayCharge, assertRealPlayPurchase, canUsePlayChannel, microsToDecimal, PANU_ANDROID_PACKAGE, playAccountBinding, playMoneyToMinor, playPriceMatches } from './play-billing-rules';
+import { assertPlayCharge, assertRealPlayPurchase, canUsePlayChannel, microsToDecimal, PANU_ANDROID_PACKAGE, playAccountBinding, playMoneyToMinor, playPriceMatches, playPurchaseStage, playRefundEntries } from './play-billing-rules';
 
 // Fixtures are local tests only; no API, financial row, or wallet is created.
 const expected = { productId: 'panu_coins_70', accountBinding: 'account-binding', orderBinding: 'order-binding' };
@@ -51,4 +51,17 @@ describe('Prix affiché sur le téléphone', () => {
   it('lit les micros de Google', () => { expect(microsToDecimal('990000')).toBe('0.99'); expect(microsToDecimal('109990000')).toBe('109.99'); expect(microsToDecimal('1000000')).toBe('1'); });
   it('propose l’achat seulement au prix PANU exact', () => { expect(playPriceMatches(product('0.99'), pack)).toBe(true); expect(playPriceMatches(product('1.09'), pack)).toBe(false); expect(playPriceMatches(product('0.99', 'CDF'), pack)).toBe(false); expect(playPriceMatches(product('0.995'), pack)).toBe(false); expect(playPriceMatches(undefined, pack)).toBe(false); });
   it('lie l’achat au compte par une empreinte de 64 caractères', async () => { const a = await playAccountBinding('user-1'); expect(a).toMatch(/^[0-9a-f]{64}$/); expect(await playAccountBinding('user-2')).not.toBe(a); });
+});
+
+describe('Remboursements Google Play', () => {
+  const voided = { orderId: 'GPA.unit-test', purchaseToken: 'token-unit-test', voidedTimeMillis: '1796947200000', voidedSource: 2, voidedReason: 7 };
+  it('lit un remboursement avec sa référence, son origine et son motif', () => expect(playRefundEntries({ voidedPurchases: [voided] })).toEqual({ next: null, refunds: [{ googleOrderId: 'GPA.unit-test', purchaseToken: 'token-unit-test', voidedAt: new Date(1796947200000).toISOString(), source: 'Google', reason: 'Contestation bancaire' }] }));
+  it('ignore un remboursement sans référence de commande Google', () => expect(playRefundEntries({ voidedPurchases: [{ ...voided, orderId: undefined }] }).refunds).toEqual([]));
+  it('accepte une liste vide et suit la page suivante', () => { expect(playRefundEntries({}).refunds).toEqual([]); expect(playRefundEntries({ tokenPagination: { nextPageToken: 'p2' } }).next).toBe('p2'); });
+  it('refuse une réponse sans jeton d’achat', () => expect(() => playRefundEntries({ voidedPurchases: [{ orderId: 'GPA.x', voidedTimeMillis: '1' }] })).toThrow());
+});
+describe('État des achats Google Play annoncé aux membres', () => {
+  it('n’annonce jamais des achats ouverts sans accès serveur', () => { expect(playPurchaseStage(false, false)).toBe('not_connected'); expect(playPurchaseStage(false, true)).toBe('not_connected'); });
+  it('reste en validation tant qu’aucun achat réel n’a validé le moyen', () => expect(playPurchaseStage(true, false)).toBe('awaiting_validation'));
+  it('ouvre seulement avec accès serveur et moyen validé', () => expect(playPurchaseStage(true, true)).toBe('open'));
 });

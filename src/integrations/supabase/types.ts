@@ -622,6 +622,57 @@ export type Database = {
           },
         ]
       }
+      coin_refunds: {
+        Row: {
+          coins: number
+          created_at: string
+          event_id: string
+          external_reference: string
+          id: string
+          order_id: string
+          provider: string
+          reason: string
+          source: string
+          user_id: string
+          voided_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          coins: number
+          created_at?: string
+          event_id: string
+          external_reference: string
+          id?: string
+          order_id: string
+          provider: string
+          reason?: string
+          source?: string
+          user_id: string
+          voided_at?: string | null
+        }
+        Update: {
+          coins?: number
+          created_at?: string
+          event_id?: string
+          external_reference?: string
+          id?: string
+          order_id?: string
+          provider?: string
+          reason?: string
+          source?: string
+          user_id?: string
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coin_refunds_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "coin_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       communication_push_devices: {
         Row: {
           created_at: string
@@ -3377,6 +3428,18 @@ export type Database = {
           _verification: string
         }
         Returns: string
+      }
+      coin_refund_verified: {
+        Args: {
+          _event: string
+          _order: string
+          _provider: string
+          _reason: string
+          _reference: string
+          _source: string
+          _voided_at: string
+        }
+        Returns: boolean
       }
       coin_set_default_method: { Args: { _id: string }; Returns: undefined }
       coin_settle_verified: {

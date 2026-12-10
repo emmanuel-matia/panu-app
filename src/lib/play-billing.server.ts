@@ -54,3 +54,19 @@ export async function consumeGooglePlayPurchase(productId: string, purchaseToken
   if (!response.ok) console.error(`Google Play consommation refusée [${response.status}]`);
   return response.ok;
 }
+
+/** Refunds, revocations and chargebacks Google recorded over the last 30 days (the longest window Google keeps). */
+export async function listGooglePlayRefunds(accessToken: string) {
+  const { playRefundEntries } = await import('./play-billing-rules');
+  const since = Date.now() - 29 * 24 * 3600 * 1000;
+  const all: ReturnType<typeof playRefundEntries>['refunds'] = [];
+  let token: string | null = null;
+  for (let page = 0; page < 20; page += 1) {
+    const query = new URLSearchParams({ startTime: String(since), type: '0', maxResults: '1000', ...(token ? { token } : {}) });
+    const parsed = playRefundEntries(await playGet(`/purchases/voidedpurchases?${query.toString()}`, accessToken));
+    all.push(...parsed.refunds);
+    token = parsed.next;
+    if (!token) break;
+  }
+  return all;
+}

@@ -13,6 +13,7 @@ export const giftHistorySchema = z.array(z.object({
 const giftOriginKind = z.enum(['profile','post','live']);
 export const giftSummarySchema = z.object({ received:z.number(),sent:z.number(),currencies:z.array(z.object({currency:z.string(),exponent:z.number(),pending_minor:z.string()})),
  origins:z.array(z.object({kind:giftOriginKind,gifts:z.number(),coins:z.string()})).default([]),
+ reversed:z.array(z.object({currency:z.string(),exponent:z.number(),pending_minor:z.string()})).default([]),
  origin_currencies:z.array(z.object({kind:giftOriginKind,currency:z.string(),exponent:z.number(),pending_minor:z.string()})).default([]) });
 export const providerNetProofSchema = z.object({
  orderId:z.string().uuid(),provider:z.string().regex(/^[a-z0-9_]{2,40}$/),externalReference:z.string().trim().min(1).max(160),verificationReference:z.string().trim().min(1).max(160),

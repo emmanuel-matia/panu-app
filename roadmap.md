@@ -1,5 +1,16 @@
 # PANU — Roadmap
 
+## Activation des paiements — 10 décembre 2026 (soir)
+- [x] Remboursements et contestations Google Play : lecture horaire chez Google, retrait unique des Coins, revenus créateur annulés ; essai à blanc en base réussi puis annulé, 451 tests OK. Jamais exécuté contre Google (accès non configuré).
+- [x] Page Paiements : état réel de chaque rubrique (Coins, publicités, règlements), vérifiée à l'écran.
+- [ ] Clé du compte de service Google (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`) : attend le fondateur.
+- [ ] Play Console : dix produits `panu_coins_*`, profil marchand, testeurs, AAB code 6 en test interne : attend le fondateur.
+- [ ] Premier achat réel vérifié, puis ouverture du moyen Google Play (validation en base).
+- [ ] Publier le site pour que la vérification horaire des remboursements et la nouvelle page Paiements soient en ligne.
+- [ ] Étape suivante (après réponses du fondateur) : abonnements payants aux créateurs.
+- [ ] Étape suivante (après réponses du fondateur) : demandes de retrait des créateurs (aucun prestataire de versement connecté).
+- [ ] Notifications instantanées de Google (Pub/Sub) : facultatif, non construit ; la lecture horaire couvre déjà les remboursements.
+
 ## Interface LIVE plein écran — 10 décembre 2026
 - [x] Préparation, Embellir (Optimiser, Beauté, Maquillage, Filtres + intensité), Effets, direct de l'hôte, écran spectateur, page LIVE sans direct.
 - [x] Essai navigateur : préparation et réglages (caméra simulée), live de test hôte + spectateur ; 9 tests d'effets réussis.
