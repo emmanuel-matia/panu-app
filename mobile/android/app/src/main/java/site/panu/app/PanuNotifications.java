@@ -141,6 +141,17 @@ final class PanuNotifications {
         }
     }
 
+    /** Vrai si la notification d'appel (donc la sonnerie du téléphone) est affichée pour cet appel. */
+    static boolean callShowing(Context c, String callId) {
+        if (!isUuid(callId)) return false;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return false;
+        int id = callNotificationId(callId);
+        try { for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) if (n.getId() == id) return true; }
+        catch (RuntimeException e) { return false; }
+        return false;
+    }
+
     static void cancelCall(Context c, String callId) {
         if (isUuid(callId)) NotificationManagerCompat.from(c).cancel(callNotificationId(callId));
     }
@@ -204,7 +215,7 @@ final class PanuNotifications {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setConnectTimeout(3000); conn.setReadTimeout(3000);
+            conn.setConnectTimeout(1500); conn.setReadTimeout(1500);
             try (InputStream in = conn.getInputStream()) {
                 Bitmap src = BitmapFactory.decodeStream(in);
                 if (src == null) return null;

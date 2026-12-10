@@ -47,7 +47,10 @@ export function CallBridge(){
  },[call?.id,call?.status==='ringing',attempt]);
  useEffect(()=>{if(!call||call.status!=='ringing'||!user)return;
  // Dans l'application Android, la sonnerie du téléphone est jouée par le système : PANU n'ajoute que la vibration.
- return startTone(call.callee_id===user.id?'ring':'ringback',call.callee_id!==user.id||!nativeShell());
+ const callee=call.callee_id===user.id,shell=callee?nativeShell():null;let done=false;let stop=startTone(callee?'ring':'ringback',!shell);
+ // Si l'alerte du téléphone n'est pas arrivée (réseau lent, autorisation manquante), PANU ouvert sonne lui-même.
+ const check=shell?setTimeout(()=>{void shell.callState({callId:call.id,ringing:true,active:true}).then(r=>{if(!done&&r?.notified===false){stop();stop=startTone('ring',true);}}).catch(()=>undefined);},3500):undefined;
+ return()=>{done=true;clearTimeout(check);stop();};
  },[call?.id,call?.status,user?.id]);
  const [pendingAccept,setPendingAccept]=useState<string|null>(null);
  useEffect(()=>{

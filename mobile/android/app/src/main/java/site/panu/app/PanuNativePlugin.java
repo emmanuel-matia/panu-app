@@ -1,6 +1,11 @@
 package site.panu.app;
 
 import android.Manifest;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
 import android.database.Cursor;
 import android.os.Build;
 import android.provider.ContactsContract;
@@ -47,9 +52,32 @@ public class PanuNativePlugin extends Plugin {
         return s.equals("granted") && !enabled ? "denied" : s;
     }
 
+    /** Android 14+ : l'affichage plein écran d'un appel (écran verrouillé) est une autorisation distincte. */
+    private boolean fullScreenAllowed() {
+        if (Build.VERSION.SDK_INT < 34) return true;
+        NotificationManager nm = getContext().getSystemService(NotificationManager.class);
+        return nm == null || nm.canUseFullScreenIntent();
+    }
+
     @PluginMethod
     public void pushStatus(PluginCall call) {
-        call.resolve(new JSObject().put("available", firebaseReady()).put("permission", notificationState()));
+        call.resolve(new JSObject().put("available", firebaseReady()).put("permission", notificationState()).put("fullScreen", fullScreenAllowed()));
+    }
+
+    /** Ouvre le réglage Android de PANU : notifications, ou affichage plein écran des appels. */
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        Context c = getContext();
+        Uri pkg = Uri.parse("package:" + c.getPackageName());
+        Intent i = "fullScreen".equals(call.getString("target")) && Build.VERSION.SDK_INT >= 34
+            ? new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)
+            : new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName());
+        try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (RuntimeException e) {
+            try { c.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (RuntimeException ignored) { call.reject("Réglages indisponibles"); return; }
+        }
+        call.resolve();
     }
 
     @PluginMethod
@@ -93,7 +121,8 @@ public class PanuNativePlugin extends Plugin {
             MainActivity activity = (MainActivity) getActivity();
             activity.runOnUiThread(() -> activity.showOverLockScreen(false));
         }
-        call.resolve();
+        // « notified » : la sonnerie du téléphone est bien en cours ; sinon le site sonne lui-même.
+        call.resolve(new JSObject().put("notified", ringing && PanuNotifications.callShowing(getContext(), callId)));
     }
 
     @PluginMethod

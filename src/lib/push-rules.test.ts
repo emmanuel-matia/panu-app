@@ -60,3 +60,27 @@ describe('notifications de communication', () => {
     expect(normalizeAllPhones(['0812345678', '+243 812 345 678', 'abc'])).toEqual(['+243812345678']);
   });
 });
+
+import { pushPrompt } from './push-rules';
+describe('demande de sonnerie', () => {
+  const base = { native: true, asked: true, optedOut: false, snoozed: false, fullScreen: true } as const;
+  it("laisse d'abord passer la demande du système dans l'application, puis rappelle après un refus", () => {
+    expect(pushPrompt({ ...base, state: 'default', asked: false })).toBe('');
+    expect(pushPrompt({ ...base, state: 'default' })).toBe('push');
+    expect(pushPrompt({ ...base, state: 'denied' })).toBe('push');
+    expect(pushPrompt({ ...base, state: 'denied', asked: false })).toBe('push');
+  });
+  it("demande l'affichage plein écran seulement quand Android le refuse", () => {
+    expect(pushPrompt({ ...base, state: 'granted', fullScreen: false })).toBe('screen');
+    expect(pushPrompt({ ...base, state: 'granted' })).toBe('');
+    expect(pushPrompt({ ...base, state: 'granted', fullScreen: undefined })).toBe('');
+    expect(pushPrompt({ ...base, state: 'granted', native: false, fullScreen: false })).toBe('');
+  });
+  it('respecte la désactivation choisie, « Plus tard » et un refus dans le navigateur', () => {
+    expect(pushPrompt({ ...base, state: 'denied', optedOut: true })).toBe('');
+    expect(pushPrompt({ ...base, state: 'default', snoozed: true })).toBe('');
+    expect(pushPrompt({ ...base, state: 'granted', fullScreen: false, snoozed: true })).toBe('');
+    expect(pushPrompt({ ...base, state: 'denied', native: false })).toBe('');
+    expect(pushPrompt({ ...base, state: 'default', native: false, asked: false })).toBe('push');
+  });
+});

@@ -76,3 +76,16 @@ export function callReach(devices: number, accepted: number, received: number): 
   if (received > 0) return 'ringing';
   return devices > 0 || accepted > 0 ? 'sent' : 'none';
 }
+
+export type PushPrompt = '' | 'push' | 'screen';
+/**
+ * Demande à afficher : 'push' = autoriser la sonnerie, 'screen' = autoriser l'appel plein écran (Android 14+).
+ * Dans l'application, la demande du système passe d'abord (asked=false) ; un refus n'est jamais définitif,
+ * seuls la désactivation choisie et « Plus tard » la masquent.
+ */
+export function pushPrompt(o: { state: 'granted' | 'denied' | 'default' | 'unsupported'; native: boolean; asked: boolean; optedOut: boolean; snoozed: boolean; fullScreen: boolean | undefined }): PushPrompt {
+  if (o.optedOut || o.snoozed || o.state === 'unsupported') return '';
+  if (o.state === 'granted') return o.native && o.fullScreen === false ? 'screen' : '';
+  if (o.native) return o.asked || o.state === 'denied' ? 'push' : '';
+  return o.state === 'default' ? 'push' : '';
+}

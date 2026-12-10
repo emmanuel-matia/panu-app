@@ -7,8 +7,10 @@
 - [x] Configuration Firebase Android générée avec l'ID Android fourni par le fondateur et les paramètres publics existants du projet panu-d2c85.
 - [x] Essai à deux comptes jetables (navigateur) : appel audio, appel vidéo décroché par lien de notification, fin synchronisée, appel sans réponse → Manqué ; compilation Android de vérification réussie.
 - [x] AAB versionCode 4 compilé et signé avec la clé PANU existante ; identifiant site.panu.app, cible API 36, certificat, bundletool et configuration Firebase intégrée vérifiés. Livré sous panu-android/v1.1.0-code4/PANU-release.aab ; aucun APK généré.
+- [x] Android : rappel d'autorisation après un refus avec ouverture directe du réglage, demande d'affichage plein écran (Android 14+), sonnerie de secours si l'alerte du téléphone n'arrive pas ; 20 tests de règles réussis, non essayé sur téléphone.
+- [ ] AAB versionCode 5 (1.1.0) à compiler, signer et vérifier.
 - [ ] Essais sur deux téléphones par le fondateur après distribution et publication : inscription confirmée, application fermée, écran verrouillé, contacts.
-- [ ] Publier le site pour mettre en ligne les nouvelles notifications.
+- [ ] Publier le site après chaque correction des notifications (dernière publication vérifiée : 12c82bf, 10 décembre 12 h 35 UTC).
 
 ## Application Android Capacitor — 9 décembre 2026
 - [x] Projet Capacitor `mobile/` (`site.panu.app`, cible API 36), icônes officielles, permissions, liens panu.site.

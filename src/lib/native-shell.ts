@@ -5,11 +5,12 @@
 export type NativeContact = { name: string; numbers: string[] };
 export type NativePermission = 'granted' | 'denied' | 'prompt';
 type NativeShell = {
-  pushStatus(): Promise<{ available: boolean; permission: NativePermission }>;
+  pushStatus(): Promise<{ available: boolean; permission: NativePermission; fullScreen?: boolean }>;
+  /** Absent des versions antérieures au code 5 : toujours appeler avec `.catch`. */
+  openSettings(options: { target: 'notifications' | 'fullScreen' }): Promise<void>;
   requestPush(options: { request: boolean }): Promise<{ available: boolean; permission: NativePermission; token?: string }>;
   deleteToken(): Promise<void>;
-  callState(options: { callId: string; ringing: boolean; active: boolean }): Promise<void>;
-  clearMessages(options: { conversationId: string }): Promise<void>;
+  callState(options: { callId: string; ringing: boolean; active: boolean }): Promise<{ notified?: boolean } | undefined>;
   readContacts(): Promise<{ permission: NativePermission; contacts: NativeContact[] }>;
 };
 

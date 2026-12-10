@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, RefreshCw, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
+import { nativeShell } from '@/lib/native-shell';
 import { disablePushDevice, myPushDevices, registerPush } from '@/lib/push.functions';
 
 export function PushEnableButton({ label = 'Activer sur ce téléphone' }: { label?: string }) {
@@ -28,7 +29,10 @@ export function PushEnableButton({ label = 'Activer sur ce téléphone' }: { lab
         await qc.invalidateQueries({ queryKey: ['push-devices'] });
       } else {
         const messages = { 'not-configured': 'Configuration Firebase incomplète.', unsupported: 'Notifications indisponibles sur ce navigateur. Sur iPhone, ouvrez PANU depuis son icône installée.', 'open-in-new-tab': 'Ouvrez PANU dans son propre onglet ou sur panu.site pour autoriser les notifications.', denied: 'Notifications refusées : autorisez-les dans les réglages du téléphone ou du site.', 'native-not-configured': 'Cette version de l’application ne contient pas encore le service de notification : installez la dernière version de PANU.' };
-        setStatus(messages[result.status]);
+        const shell = result.status === 'denied' ? nativeShell() : null;
+        // Dans l'application, après un refus Android n'affiche plus sa demande : on ouvre directement le bon réglage.
+        const opened = shell ? await shell.openSettings({ target: 'notifications' }).then(() => true).catch(() => false) : false;
+        setStatus(opened ? 'Activez les notifications de PANU dans le réglage qui vient de s’ouvrir, puis revenez ici.' : messages[result.status]);
       }
     } catch { setStatus('Inscription non confirmée. Vérifiez Internet et réessayez sur PANU publié.'); }
     finally { setBusy(false); }

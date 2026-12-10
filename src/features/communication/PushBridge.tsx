@@ -6,15 +6,15 @@ import { ackPush, myPushDevices, registerPush } from '@/lib/push.functions';
 import { PushEnableButton } from './PushControls';
 import { nativeShell } from '@/lib/native-shell';
 import { Button } from '@/components/ui/button';
-import { PUSH_SNOOZE_MS, pushOptedOut, pushSnoozed } from '@/lib/push-rules';
+import { PUSH_SNOOZE_MS, pushOptedOut, pushPrompt, pushSnoozed, type PushPrompt } from '@/lib/push-rules';
 
 export function PushBridge() {
   const { user, loading } = useAuth();
   const register = useServerFn(registerPush), list = useServerFn(myPushDevices), ack = useServerFn(ackPush);
   const qc = useQueryClient();
-  const [revision, setRevision] = useState(0), [prompt, setPrompt] = useState(false);
+  const [revision, setRevision] = useState(0), [prompt, setPrompt] = useState<PushPrompt>('');
   useEffect(() => {
-    const enabled = () => { setRevision(r => r + 1); setPrompt(false); };
+    const enabled = () => { setRevision(r => r + 1); setPrompt(''); };
     window.addEventListener('panu-push-enabled', enabled);
     return () => window.removeEventListener('panu-push-enabled', enabled);
   }, []);
@@ -25,28 +25,38 @@ export function PushBridge() {
     const owner = localStorage.getItem('panu-push-user');
     if (!user) {
       if (owner) void import('@/lib/push.browser').then(p => p.clearPush()).catch(() => undefined);
-      setPrompt(false); return;
+      setPrompt(''); return;
     }
     const off = () => pushOptedOut(localStorage.getItem(`panu-push-off:${user.id}`));
     const later = () => pushSnoozed(localStorage.getItem(`panu-push-later:${user.id}`), Date.now());
     // L'application Android peut afficher la demande du système sans attendre un geste ; un navigateur exige un appui.
-    const native = !!nativeShell();
-    void import('@/lib/push.browser').then(p => p.pushPermission()).then(state => { if (!disposed) setPrompt(state === 'default' && !off() && !later() && !native); }).catch(() => undefined);
+    const shell = nativeShell(), native = !!shell;
+    const askedKey = `panu-push-asked:${user.id}`;
+    const asked = () => localStorage.getItem(askedKey) === '1';
+    async function evaluate() {
+      const push = await import('@/lib/push.browser');
+      const state = await push.pushPermission();
+      const fullScreen = shell && state === 'granted' ? (await shell.pushStatus().catch(() => null))?.fullScreen : undefined;
+      if (!disposed) setPrompt(pushPrompt({ state, native, asked: asked(), optedOut: off(), snoozed: later(), fullScreen }));
+      return state;
+    }
+    void evaluate().catch(() => undefined);
     async function renew() {
       if (!user || disposed || renewing || off()) return;
       renewing = true;
       try {
         const push = await import('@/lib/push.browser');
-        const state = await push.pushPermission();
-        const ask = native && state === 'default' && !later();
+        const state = await evaluate();
+        const ask = native && state === 'default' && !asked();
         if (state !== 'granted' && !ask) return;
         if (owner && owner !== user.id) await push.clearPush();
         const rows = await list();
         const current = localStorage.getItem('panu-push-device');
         const device = rows.find(d => d.id === current);
         if (device && !device.enabled) { localStorage.setItem(`panu-push-off:${user.id}`, 'user'); await push.clearPush(); return; }
+        if (ask) localStorage.setItem(askedKey, '1');
         const result = await push.enablePush(ask);
-        if (result.status !== 'registered') { if (ask) localStorage.setItem(`panu-push-later:${user.id}`, String(Date.now() + PUSH_SNOOZE_MS)); return; }
+        if (result.status !== 'registered') { if (ask) await evaluate(); return; }
         if (disposed) return;
         const confirmed = await register({ data: { token: result.token, label: push.pushLabel() } });
         if (disposed) return;
@@ -56,6 +66,7 @@ export function PushBridge() {
           if (id) void ack({ data: { id, opened: false } }).catch(() => undefined);
         });
         void qc.invalidateQueries({ queryKey: ['push-devices'] });
+        if (ask) await evaluate();
       } catch { /* Never claim a failed inscription is active; the settings screen can retry. */ }
       finally { renewing = false; }
     }
@@ -66,9 +77,15 @@ export function PushBridge() {
     return () => { disposed = true; stop?.(); clearInterval(interval); window.removeEventListener('online', focus); document.removeEventListener('visibilitychange', focus); };
   }, [user?.id, loading, register, list, ack, qc, revision]);
   if (!prompt || !user) return null;
+  const snooze = () => { localStorage.setItem(`panu-push-later:${user.id}`, String(Date.now() + PUSH_SNOOZE_MS)); setPrompt(''); };
+  if (prompt === 'screen') return <aside aria-label="Afficher les appels PANU sur l’écran verrouillé" className="fixed bottom-24 inset-x-3 z-40 mx-auto max-w-sm space-y-2 rounded-lg border border-primary bg-surface p-4 shadow-lg">
+    <p className="text-sm font-semibold">Affichez les appels sur l’écran verrouillé</p>
+    <p className="text-xs text-muted-foreground">Votre téléphone sonne déjà. Pour que l’appel s’affiche en plein écran quand il est verrouillé, activez ce réglage Android pour PANU.</p>
+    <div className="flex items-start justify-between gap-2"><Button variant="outline" size="sm" onClick={() => void nativeShell()?.openSettings({ target: 'fullScreen' }).catch(() => undefined)}>Ouvrir le réglage</Button><Button variant="ghost" size="sm" onClick={snooze}>Plus tard</Button></div>
+  </aside>;
   return <aside aria-label="Autoriser la sonnerie des appels PANU" className="fixed bottom-24 inset-x-3 z-40 mx-auto max-w-sm space-y-2 rounded-lg border border-primary bg-surface p-4 shadow-lg">
     <p className="text-sm font-semibold">Faites sonner ce téléphone quand on vous appelle</p>
     <p className="text-xs text-muted-foreground">Sans cette autorisation, votre téléphone ne sonne pas : vous ne voyez l’appel qu’en ouvrant PANU.</p>
-    <div className="flex items-start justify-between gap-2"><PushEnableButton label="Autoriser la sonnerie"/><Button variant="ghost" size="sm" onClick={() => { localStorage.setItem(`panu-push-later:${user.id}`, String(Date.now() + PUSH_SNOOZE_MS)); setPrompt(false); }}>Plus tard</Button></div>
+    <div className="flex items-start justify-between gap-2"><PushEnableButton label="Autoriser la sonnerie"/><Button variant="ghost" size="sm" onClick={snooze}>Plus tard</Button></div>
   </aside>;
 }
