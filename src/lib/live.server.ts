@@ -23,8 +23,10 @@ export async function leaveWatch(token: string) {
 export async function liveDb() { return (await import('@/integrations/supabase/client.server')).supabaseAdmin; }
 export async function recordLiveView(db: Awaited<ReturnType<typeof liveDb>>, streamId: string, userId: string | null, visitorSessionId: string) {
  const viewerKey=await watchHash(liveViewIdentity(userId,visitorSessionId));
+ const {data:previous}=await db.from('live_view_visits').select('last_viewed_at').eq('stream_id',streamId).eq('viewer_key',viewerKey).maybeSingle();
  const {error}=await db.from('live_view_visits').upsert({stream_id:streamId,viewer_key:viewerKey,user_id:userId,visitor_session_id:visitorSessionId,last_viewed_at:new Date().toISOString()},{onConflict:'stream_id,viewer_key',ignoreDuplicates:false});
  if(error) throw new Error('Vue du direct non enregistrée.');
+ return {previousSeenAt:previous?.last_viewed_at??null};
 }
 export async function cf(path: string, body?: unknown, method = 'POST') {
  const app=process.env['CF_REALTIME_APP_ID'], secret=process.env['CF_REALTIME_APP_SECRET'];

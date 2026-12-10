@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeViewer, watchIdentity, isWatchingLive, isServerGiftBroadcast, liveAndroidIntent, liveStatus, liveShareTitle, validLiveTracks, LIVE_COMMENT_MAX, LIVE_COMMENT_INTERVAL_SECONDS } from './live-rules';
+import { activeViewer, watchIdentity, isWatchingLive, isServerGiftBroadcast, isServerArrivalBroadcast, shouldAnnounceArrival, LIVE_ARRIVAL_QUIET_MS, liveAndroidIntent, liveStatus, liveShareTitle, validLiveTracks, LIVE_COMMENT_MAX, LIVE_COMMENT_INTERVAL_SECONDS } from './live-rules';
 describe('Live real-state rules', () => {
  it('counts playback only when visible, connected and receiving video', () => {
   const state = { playing:true, paused:false, connected:true, visible:true, readyState:4 };
@@ -40,5 +40,18 @@ describe('Live real-state rules', () => {
   expect(isServerGiftBroadcast(gift,undefined)).toBe(true);
   expect(isServerGiftBroadcast(gift,'spectateur-invite')).toBe(false);
   expect(isServerGiftBroadcast({...gift,id:'reference-falsifiee'},undefined)).toBe(false);
+ });
+ it('announces a first arrival, not a quick reload, and again after a real absence', () => {
+  const now=Date.parse('2026-12-10T14:00:00Z');
+  expect(shouldAnnounceArrival(null,now)).toBe(true);
+  expect(shouldAnnounceArrival(new Date(now-30_000).toISOString(),now)).toBe(false);
+  expect(shouldAnnounceArrival(new Date(now-LIVE_ARRIVAL_QUIET_MS).toISOString(),now)).toBe(true);
+ });
+ it('shows only arrival alerts sent by the server', () => {
+  const arrival={t:'arrival',key:'11111111-1111-4111-8111-111111111111',name:'Amina'};
+  expect(isServerArrivalBroadcast(arrival,undefined)).toBe(true);
+  expect(isServerArrivalBroadcast(arrival,'spectateur')).toBe(false);
+  expect(isServerArrivalBroadcast({...arrival,name:''},undefined)).toBe(false);
+  expect(isServerArrivalBroadcast({...arrival,name:'x'.repeat(61)},undefined)).toBe(false);
  });
 });

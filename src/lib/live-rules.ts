@@ -37,3 +37,16 @@ export function liveShareTitle(s: { status: string; hostDisplayName: string; tit
 export function validLiveTracks(tracks: { mid: string; kind: string }[]): boolean {
   return tracks.some(t => t.kind === 'video') && new Set(tracks.map(t => t.kind)).size === tracks.length && new Set(tracks.map(t => t.mid)).size === tracks.length;
 }
+/** Une même personne qui recharge la page n'est pas annoncée de nouveau avant ce délai. */
+export const LIVE_ARRIVAL_QUIET_MS = 120_000;
+export const LIVE_ARRIVAL_NAME_MAX = 60;
+/** Annonce d'arrivée : première venue dans ce direct, ou retour après une vraie absence. */
+export function shouldAnnounceArrival(previousSeenAt: string | null, nowMs: number) {
+ if (!previousSeenAt) return true;
+ const t = Date.parse(previousSeenAt);
+ return !Number.isFinite(t) || nowMs - t >= LIVE_ARRIVAL_QUIET_MS;
+}
+/** Comme les cadeaux : seule l'annonce émise par le serveur (sans participant émetteur) est affichée. */
+export function isServerArrivalBroadcast(message: { t: string; key?: unknown; name?: unknown }, participantId: string | undefined): message is { t: 'arrival'; key: string; name: string } {
+ return participantId===undefined && message.t==='arrival' && typeof message.key==='string' && /^[0-9a-f-]{8,64}$/i.test(message.key) && typeof message.name==='string' && message.name.trim().length>0 && message.name.length<=LIVE_ARRIVAL_NAME_MAX;
+}

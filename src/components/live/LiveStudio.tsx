@@ -8,6 +8,7 @@ import { useLivePanel } from '@/hooks/useLivePanel';
 import { PanelHostControls, SpectatorMenu } from './PanelControls';
 import { LiveInviteContent } from './LiveInviteMenu';
 import { useLiveRoom, type RoomMessage } from '@/hooks/useLiveRoom';
+import { useLiveArrivals } from '@/hooks/useLiveArrivals';
 import { RoomAudio } from './RoomTrack';
 import { LiveGiftPanel } from './LiveGiftPanel';
 import { LiveGiftAnimation } from './LiveGiftAnimation';
@@ -67,7 +68,7 @@ export function LiveStudio() {
   const [torch, setTorch] = useState(false); const [torchOk, setTorchOk] = useState(false);
   const [state, setState] = useState('idle'); const [error, setError] = useState(''); const [count, setCount] = useState(0);
   const [streamId, setStreamId] = useState<string | null>(null); const [cover, setCover] = useState<File | null>(null); const [coverUrl, setCoverUrl] = useState<string | null>(null);
-  const [snapshot, setSnapshot] = useState<string | null>(null); const [faceNote, setFaceNote] = useState(''); const [faceFound, setFaceFound] = useState(true); const [arrivals, setArrivals] = useState<{ id: string; name: string }[]>([]);
+  const [snapshot, setSnapshot] = useState<string | null>(null); const [faceNote, setFaceNote] = useState(''); const [faceFound, setFaceFound] = useState(true);
   const [lk, setLk] = useState<LiveLook>(DEFAULT_LOOK);
   const [sheet, setSheet] = useState<'' | 'settings' | 'effects' | 'beauty' | 'objective' | 'gifts' | 'more' | 'audience' | 'viewers' | 'panel' | 'control'>('');
   const [mode, setMode] = useState<'camera' | 'prerecorded'>('camera'); const [fileUrl, setFileUrl] = useState<string | null>(null); const [rights, setRights] = useState(false);
@@ -78,7 +79,8 @@ export function LiveStudio() {
   const { mode: dataMode } = useDataMode();
   const [cameraOn, setCameraOn] = useState(true);
   const [giftShow, setGiftShow] = useState<{ id: string; giftId: string; sender: string; coins: string | null } | null>(null);
-  const onRoom = (m: RoomMessage, from: string | undefined) => { experience.receive(m, from); if(isServerGiftBroadcast(m,from)){setGiftShow({id:m.id,giftId:m.giftId,sender:String(m.sender??'Membre PANU'),coins:typeof m.coinsSpent==='string'?m.coinsSpent:null});} };
+  const { arrivals, receive: receiveArrival } = useLiveArrivals();
+  const onRoom = (m: RoomMessage, from: string | undefined) => { experience.receive(m, from); receiveArrival(m, from); if(isServerGiftBroadcast(m,from)){setGiftShow({id:m.id,giftId:m.giftId,sender:String(m.sender??'Membre PANU'),coins:typeof m.coinsSpent==='string'?m.coinsSpent:null});} };
   const lkRoom = useLiveRoom(onRoom, { preserveTracks: true, quality });
   const catalogue = useQuery({queryKey:['panu-gifts','catalogue'],queryFn:()=>getGiftCatalogue(),enabled:Boolean(giftShow)});
   const shownGift = catalogue.data?.find(g=>g.id===giftShow?.giftId);
@@ -93,10 +95,6 @@ export function LiveStudio() {
   useEffect(()=>{const changed=()=>setFullscreen(Boolean(document.fullscreenElement));document.addEventListener('fullscreenchange',changed);return()=>document.removeEventListener('fullscreenchange',changed);},[]);
   async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else if(studio.current?.requestFullscreen)await studio.current.requestFullscreen();else throw new Error('Plein écran non disponible sur ce navigateur.');}catch(e){setError(e instanceof Error?e.message:'Plein écran indisponible.');}}
   async function manageSpectator(action:'appoint'|'exclude',targetId:string){if(!streamId)return;if(action==='exclude'&&!window.confirm('Exclure cet utilisateur de ce direct ?'))return;try{await moderate({data:{streamId,action,targetId}});setSelected(null);toast.success(action==='appoint'?'Modérateur nommé.':'Utilisateur exclu de ce direct.');}catch(e){setError(e instanceof Error?e.message:'Action impossible.');}}
-  // Notification d'arrivée : seuls les membres réellement connectés, jamais à la première liste.
-  const seen = useRef<Set<string> | null>(null);
-  useEffect(() => { const list = audience.data?.users; if (!list) return; if (!seen.current) { seen.current = new Set(list.map(v => v.id)); return; } for (const v of list) if (!seen.current.has(v.id)) { seen.current.add(v.id); const item = { id: `${v.id}-${Date.now()}`, name: v.displayName }; setArrivals(l => [...l.slice(-3), item]); setTimeout(() => setArrivals(l => l.filter(x => x.id !== item.id)), 7000); } }, [audience.data]);
-  useEffect(() => { seen.current = null; }, [streamId]);
   // Boucle de rendu : la vidéo de la caméra passe par le canvas, donc les effets sont dans le flux diffusé.
   useEffect(() => {
     disposed.current = false; const c = canvas.current; if(!c)return; c.width = OUT_W; c.height = OUT_H;

@@ -48,12 +48,14 @@ export const joinLive=createServerFn({method:'POST'}).inputValidator((i:unknown)
  const db=await liveDb();const {count:open}=await db.from('live_watch_sessions').select('token_hash',{count:'exact',head:true}).eq('stream_id',data.streamId).eq('visitor_session_id',visitor.id).is('left_at',null).gt('created_at',new Date(Date.now()-60_000).toISOString());if((open??0)>=3) throw new Error('Trop de connexions, réessayez dans un instant.');
  const token=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
  const {error}=await db.from('live_watch_sessions').insert({token_hash:await watchHash(token),stream_id:data.streamId,rtc_session_id:`lk-${crypto.randomUUID()}`,user_id:userId,visitor_session_id:visitor.id});if(error) throw new Error('Connexion non enregistrée.');
- const {recordLiveView}=await import('./live.server');await recordLiveView(db,data.streamId,userId,visitor.id);
+ const {recordLiveView}=await import('./live.server');const visit=await recordLiveView(db,data.streamId,userId,visitor.id);
  let name='Visiteur';let grant={publish:false,data:true,mic:true,camera:true};
  if(userId){const {data:p}=await db.from('profiles').select('display_name,username').eq('id',userId).single();name=p?.display_name||p?.username||'Membre PANU';
   const {data:m}=await db.from('live_panel_members').select('status,muted_by_host,camera_off_by_host').eq('stream_id',data.streamId).eq('user_id',userId).maybeSingle();
   if(m&&['accepted','connected'].includes(m.status)) grant={publish:true,data:true,mic:!m.muted_by_host,camera:!m.camera_off_by_host};}
  const lk=await import('./livekit.server');
+ // Arrival alert for everyone in the room: members only, sent by the server so nobody can forge one.
+ if(userId){const {shouldAnnounceArrival,LIVE_ARRIVAL_NAME_MAX}=await import('./live-rules');if(shouldAnnounceArrival(visit.previousSeenAt,Date.now())) await lk.roomBroadcast(lk.liveRoomName(data.streamId),{t:'arrival',key:userId,name:name.trim().slice(0,LIVE_ARRIVAL_NAME_MAX)||'Membre PANU'});}
  // Spectators receive only; publishing is granted solely to accepted panel guests.
  const lkToken=await lk.mintToken({room:lk.liveRoomName(data.streamId),identity:userId??`v-${(await watchHash(token)).slice(0,20)}`,name,grant});
  return {watchToken:token,url:lk.liveKitUrl(),token:lkToken};
