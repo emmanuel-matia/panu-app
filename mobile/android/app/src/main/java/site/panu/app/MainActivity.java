@@ -1,4 +1,4 @@
-package app.panu.mobile;
+package site.panu.app;
 
 import android.content.Intent;
 import android.net.Uri;

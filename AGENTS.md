@@ -39,8 +39,7 @@
 - AI templates (`ai_templates`, music studio, browser-rendered clips): rules in `src/components/templates/AGENTS.md`.
 - `tsyringe` is aliased to `src/lib/tsyringe-entry.ts` (nitro alias in `vite.config.ts`, kept via `sideEffects`) — why: @simplewebauthn→x509→tsyringe crashed the Worker (all pages 500). Check new server deps with a worker build.
 - Sharing via `share-link.ts`; `/story/$storyId` via `get_story_share` (media for author/followers only). Feed autoplay muted, `cover_path` poster; data saving in `data-saver-rules.ts`/`useDataMode`, feed avatars 256px.
-- Android = TWA `site.panu.app`; `assetlinks.json` lists upload + Play SHA-256.
-- Capacitor shell `app.panu.mobile`: rules in `mobile/AGENTS.md`.
+- Android: only package `site.panu.app` (`mobile/AGENTS.md`).
 - Play Billing: `play-billing.browser.ts` (capabilities/products) + `play-billing.server.ts` (Google reads); no adapter until account/order binding, exact charge proof, durable credit and consumption are validated — why: a token or catalogue price cannot authorize Coins.
 - LIVE media: one LiveKit room per stream (`livekit.server.ts`); publish grants server-side only, spectators subscribe-only, gift animations sent by server after `gift_send` — why: no forged rights/gifts.
 - Face effects: on-device MediaPipe, landmarks never stored/sent.

@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">PANU</string>
     <string name="title_activity_main">PANU</string>
-    <string name="package_name">app.panu.mobile</string>
-    <string name="custom_url_scheme">app.panu.mobile</string>
+    <string name="package_name">site.panu.app</string>
+    <string name="custom_url_scheme">site.panu.app</string>
     <string name="asset_statements" translatable="false">[{\"include\": \"https://panu.site/.well-known/assetlinks.json\"}]</string>
 </resources>
