@@ -1,12 +1,21 @@
 # PANU — Roadmap
 
+## Communication type WhatsApp — 10 décembre 2026
+- [x] Notifications enrichies : nom, photo, aperçu du message (réglage), regroupement par conversation, Décrocher/Refuser, arrêt de la sonnerie à la réponse/refus/annulation.
+- [x] Sonnerie + vibration PANU ouvert, tonalité côté appelant.
+- [x] Code natif Android : service de notification, sonnerie du téléphone, écran verrouillé, lecture du répertoire.
+- [x] Connexion Firebase vérifiée : projet, expéditeur et clé réutilisables ; seul l'ID de l'application Android Firebase manque (demandé au fondateur).
+- [x] Essai à deux comptes jetables (navigateur) : appel audio, appel vidéo décroché par lien de notification, fin synchronisée, appel sans réponse → Manqué ; compilation Android de vérification réussie.
+- [ ] Attend l'ID Android Firebase : générer google-services.json, livrer l'AAB versionCode 3, puis essais sur deux téléphones par le fondateur (application fermée, écran verrouillé, contacts).
+- [ ] Publier le site pour mettre en ligne les nouvelles notifications.
+
 ## Application Android Capacitor — 9 décembre 2026
 - [x] Projet Capacitor `mobile/` (`site.panu.app`, cible API 36), icônes officielles, permissions, liens panu.site.
 - [x] `PANU-release.aab` (site.panu.app, versionCode 2) compilé et signé avec la clé d'envoi existante le 10 décembre ; signature et contenu vérifiés (jarsigner, bundletool). Aucun APK livré.
 - [x] `PANU-release.apk` (site.panu.app, extrait de validation Google inclus) compilé et signé avec la clé d'envoi le 10 décembre pour la validation de propriété Play Console ; non lancé sur un téléphone.
 - [ ] Essai sur téléphone réel non effectué (aucun émulateur ici) : connexion Google, passkeys, caméra/micro, appels.
 - [ ] Après création de l'app dans Play Console : ajouter l'empreinte SHA-256 de la clé Google Play à assetlinks.json.
-- [ ] Notifications en arrière-plan dans cette version : nécessitent Firebase natif (`google-services.json` pour site.panu.app).
+- [ ] Notifications en arrière-plan : code natif ajouté le 10 décembre ; reste `google-services.json` pour site.panu.app.
 
 ## Panel LIVE prioritaire — 6 décembre 2026
 - [ ] Vérifier studio, panel, accès serveur et transport existants.

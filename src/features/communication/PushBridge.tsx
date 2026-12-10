@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { ackPush, myPushDevices, registerPush } from '@/lib/push.functions';
 import { PushEnableButton } from './PushControls';
+import { nativeShell } from '@/lib/native-shell';
 import { Button } from '@/components/ui/button';
 
 export function PushBridge() {
@@ -17,7 +18,7 @@ export function PushBridge() {
     return () => window.removeEventListener('panu-push-enabled', enabled);
   }, []);
   useEffect(() => {
-    if (loading || window.top !== window.self || !('Notification' in window)) return;
+    if (loading || window.top !== window.self || (!('Notification' in window) && !nativeShell())) return;
     let disposed = false, renewing = false;
     let stop: (() => void) | undefined;
     const owner = localStorage.getItem('panu-push-user');
@@ -26,12 +27,13 @@ export function PushBridge() {
       setPrompt(false); return;
     }
     const off = () => localStorage.getItem(`panu-push-off:${user.id}`) === 'true';
-    setPrompt(Notification.permission === 'default' && !off());
+    void import('@/lib/push.browser').then(p => p.pushPermission()).then(state => { if (!disposed) setPrompt(state === 'default' && !off()); }).catch(() => undefined);
     async function renew() {
-      if (!user || disposed || renewing || off() || Notification.permission !== 'granted') return;
+      if (!user || disposed || renewing || off()) return;
       renewing = true;
       try {
         const push = await import('@/lib/push.browser');
+        if ((await push.pushPermission()) !== 'granted') return;
         if (owner && owner !== user.id) await push.clearPush();
         const rows = await list();
         const current = localStorage.getItem('panu-push-device');
@@ -39,7 +41,7 @@ export function PushBridge() {
         if (device && !device.enabled) { localStorage.setItem(`panu-push-off:${user.id}`, 'true'); await push.clearPush(); return; }
         const result = await push.enablePush(false);
         if (disposed || result.status !== 'registered') return;
-        const confirmed = await register({ data: { token: result.token, label: /Android/i.test(navigator.userAgent) ? 'Android · PANU' : 'Navigateur · PANU' } });
+        const confirmed = await register({ data: { token: result.token, label: push.pushLabel() } });
         if (disposed) return;
         localStorage.setItem('panu-push-user', user.id); localStorage.setItem('panu-push-device', confirmed.deviceId);
         if (!stop) stop = await push.listenForPush(id => {

@@ -60,6 +60,7 @@ import { Route as AuthenticatedProfilModifierRouteImport } from './routes/_authe
 import { Route as ApiPublicLiveLeaveRouteImport } from './routes/api/public/live-leave'
 import { Route as AuthenticatedCreerModeleSlugRouteImport } from './routes/_authenticated/creer_.modele.$slug'
 import { Route as ApiPublicOgPostIdRouteImport } from './routes/api/public/og.$postId'
+import { Route as ApiPublicPushCallActionRouteImport } from './routes/api/public/push/call-action'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api/public/push/dispatch'
 import { Route as ApiPublicPushReceiptRouteImport } from './routes/api/public/push/receipt'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -330,6 +331,11 @@ const ApiPublicOgPostIdRoute = ApiPublicOgPostIdRouteImport.update({
   path: '/api/public/og/$postId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPushCallActionRoute = ApiPublicPushCallActionRouteImport.update({
+  id: '/api/public/push/call-action',
+  path: '/api/public/push/call-action',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPushDispatchRoute = ApiPublicPushDispatchRouteImport.update({
   id: '/api/public/push/dispatch',
   path: '/api/public/push/dispatch',
@@ -414,6 +420,7 @@ export interface FileRoutesByFullPath {
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
+  '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -472,6 +479,7 @@ export interface FileRoutesByTo {
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
+  '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -532,6 +540,7 @@ export interface FileRoutesById {
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/_authenticated/creer_/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
+  '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -592,6 +601,7 @@ export interface FileRouteTypes {
     | '/api/public/live-leave'
     | '/creer/modele/$slug'
     | '/api/public/og/$postId'
+    | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
     | '/lovable/email/transactional/preview'
@@ -650,6 +660,7 @@ export interface FileRouteTypes {
     | '/api/public/live-leave'
     | '/creer/modele/$slug'
     | '/api/public/og/$postId'
+    | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
     | '/lovable/email/transactional/preview'
@@ -709,6 +720,7 @@ export interface FileRouteTypes {
     | '/api/public/live-leave'
     | '/_authenticated/creer_/modele/$slug'
     | '/api/public/og/$postId'
+    | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
     | '/lovable/email/transactional/preview'
@@ -747,6 +759,7 @@ export interface RootRouteChildren {
   ModelesIndexRoute: typeof ModelesIndexRoute
   ApiPublicLiveLeaveRoute: typeof ApiPublicLiveLeaveRoute
   ApiPublicOgPostIdRoute: typeof ApiPublicOgPostIdRoute
+  ApiPublicPushCallActionRoute: typeof ApiPublicPushCallActionRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicPushReceiptRoute: typeof ApiPublicPushReceiptRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -1114,6 +1127,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOgPostIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/push/call-action': {
+      id: '/api/public/push/call-action'
+      path: '/api/public/push/call-action'
+      fullPath: '/api/public/push/call-action'
+      preLoaderRoute: typeof ApiPublicPushCallActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/push/dispatch': {
       id: '/api/public/push/dispatch'
       path: '/api/public/push/dispatch'
@@ -1242,6 +1262,7 @@ const rootRouteChildren: RootRouteChildren = {
   ModelesIndexRoute: ModelesIndexRoute,
   ApiPublicLiveLeaveRoute: ApiPublicLiveLeaveRoute,
   ApiPublicOgPostIdRoute: ApiPublicOgPostIdRoute,
+  ApiPublicPushCallActionRoute: ApiPublicPushCallActionRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicPushReceiptRoute: ApiPublicPushReceiptRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,

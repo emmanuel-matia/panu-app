@@ -23,11 +23,36 @@ export function safePushPath(path: string): string {
 
 export function pushTitle(type: string): string {
   const titles: Record<string, string> = {
-    'incoming-call': 'PANU · Appel entrant', 'missed-call': 'PANU · Appel manqué',
+    'incoming-call': 'PANU · Appel entrant', 'missed-call': 'PANU · Appel manqué', 'call-ended': 'PANU · Appel terminé',
     message: 'PANU · Nouveau message', live_invite: 'PANU · Invitation LIVE',
     live_started: 'PANU · Direct en cours', follow: 'PANU · Nouvel abonné',
     comment: 'PANU · Nouveau commentaire', mention: 'PANU · Mention', like: 'PANU · J’aime',
     gift: 'PANU · Cadeau reçu', referral: 'PANU · Parrainage',
   };
   return titles[type] ?? 'PANU · Nouvelle activité';
+}
+
+/** Texte affiché dans la notification ; l'aperçu d'un message n'est fourni que si le destinataire l'autorise. */
+export function pushBody(type: string, kind: string, preview: string | null): string {
+  const call = kind === 'video' ? 'vidéo' : 'audio';
+  if (type === 'incoming-call') return `Appel ${call} entrant`;
+  if (type === 'missed-call') return `Appel ${call} manqué`;
+  if (type === 'call-ended') return 'Appel terminé';
+  if (type === 'message') return preview?.trim() ? preview.trim().slice(0, 120) : 'Nouveau message';
+  return 'Ouvrez PANU pour consulter cette activité.';
+}
+
+export function messagePreview(message: { body: string | null; voice_path: string | null; post_id: string | null }, allowed: boolean): string | null {
+  if (!allowed) return null;
+  if (message.voice_path) return '🎤 Message vocal';
+  if (message.body?.trim()) return message.body.trim().slice(0, 120);
+  return message.post_id ? 'Publication partagée' : null;
+}
+
+/** Statuts d'appel pour lesquels chaque type d'alerte reste légitime. */
+export function callPushAllowed(type: string, status: string): boolean {
+  if (type === 'incoming-call') return status === 'ringing';
+  if (type === 'missed-call') return status === 'missed';
+  if (type === 'call-ended') return status !== 'ringing' && status !== 'missed';
+  return true;
 }

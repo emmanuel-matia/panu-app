@@ -12,6 +12,8 @@ import { listDirectConversations } from '@/lib/messages.functions';
 import { useAvatarUrl } from '@/components/profile/ProfileAvatar';
 import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PushBridge } from './PushBridge';
+import { startTone } from './ringtones';
+import { nativeShell,acceptHash } from '@/lib/native-shell';
 export function CallBridge(){
  const {user}=useAuth();const qc=useQueryClient();const list=useServerFn(listCalls),command=useServerFn(commandCall),join=useServerFn(joinCall),heartbeat=useServerFn(heartbeatCall);
  const calls=useQuery({queryKey:['private-calls',user?.id],queryFn:()=>list(),enabled:!!user,refetchInterval:15000});
@@ -42,13 +44,31 @@ export function CallBridge(){
  }catch(e){setError(e instanceof Error?e.message:'Caméra ou microphone indisponible');}})();
  return()=>{disposed=true;clearInterval(timer);roomRef.current=null;void room?.disconnect();remote.current?.replaceChildren();audioBox.current?.replaceChildren();local.current?.replaceChildren();};
  },[call?.id,call?.status==='ringing',attempt]);
- useEffect(()=>{if(!call||call.status!=='ringing'||call.callee_id!==user?.id)return;
- let audio:AudioContext|undefined;try{audio=new AudioContext();const beep=()=>{if(!audio||audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=440;g.gain.value=.08;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.3);};beep();const t=setInterval(beep,2000);return()=>{clearInterval(t);void audio?.close();};}catch{return;}
+ useEffect(()=>{if(!call||call.status!=='ringing'||!user)return;
+ // Dans l'application Android, la sonnerie du téléphone est jouée par le système : PANU n'ajoute que la vibration.
+ return startTone(call.callee_id===user.id?'ring':'ringback',call.callee_id!==user.id||!nativeShell());
  },[call?.id,call?.status,user?.id]);
+ const [pendingAccept,setPendingAccept]=useState<string|null>(null);
+ useEffect(()=>{
+ const fromHash=()=>{const id=acceptHash(window.location.hash);if(!id)return;setPendingAccept(id);history.replaceState(null,'',window.location.pathname+window.location.search);void qc.invalidateQueries({queryKey:['private-calls']});};
+ const fromWorker=(e:MessageEvent)=>{const d=e.data as {type?:string;callId?:string}|null;if(d?.type==='panu-accept-call'&&typeof d.callId==='string'){setPendingAccept(d.callId);void qc.invalidateQueries({queryKey:['private-calls']});}};
+ fromHash();window.addEventListener('hashchange',fromHash);navigator.serviceWorker?.addEventListener('message',fromWorker);
+ return()=>{window.removeEventListener('hashchange',fromHash);navigator.serviceWorker?.removeEventListener('message',fromWorker);};
+ },[qc]);
+ useEffect(()=>{if(!pendingAccept||!user||!calls.data)return;const target=calls.data.find(c=>c.id===pendingAccept);
+ if(target&&target.status==='ringing'&&target.callee_id===user.id){setPendingAccept(null);void command({data:{id:target.id,action:'accept'}}).then(()=>qc.invalidateQueries({queryKey:['private-calls']})).catch(e=>toast.error(e instanceof Error?e.message:'Appel indisponible'));}
+ else if(!calls.isFetching){setPendingAccept(null);if(!target||!activeCall(target.status))toast('Cet appel est déjà terminé.');}
+ },[pendingAccept,calls.data,calls.isFetching,user?.id]);
+ const lastCall=useRef('');
+ useEffect(()=>{
+ const id=call?.id??lastCall.current;if(!id)return;lastCall.current=call?.id??'';const ringing=call?.status==='ringing';
+ void nativeShell()?.callState({callId:id,ringing,active:!!call}).catch(()=>undefined);
+ if(!ringing&&'serviceWorker' in navigator)void navigator.serviceWorker.getRegistration().then(r=>r?.getNotifications({tag:`call-${id}`})).then(list=>list?.forEach(n=>n.close())).catch(()=>undefined);
+ },[call?.id,call?.status]);
  useEffect(()=>{const rows=convs.data;if(!rows)return;const prev=unreadRef.current;const next=new Map(rows.map(r=>[r.conversationId,r.unreadCount]));unreadRef.current=next;if(!prev)return;const open=new URLSearchParams(window.location.search).get('conversation');
- for(const r of rows){if(r.unreadCount>(prev.get(r.conversationId)??0)&&r.conversationId!==open){const text=r.lastBody?.trim()||'Nouveau message vocal ou partage';toast(`Message de ${r.displayName}`,{description:text.slice(0,80)});if(document.visibilityState==='hidden'&&'Notification' in window&&Notification.permission==='granted')new Notification(`PANU · ${r.displayName}`,{body:text.slice(0,80),tag:r.conversationId});}}
+ for(const r of rows){if(r.unreadCount>(prev.get(r.conversationId)??0)&&r.conversationId!==open){const text=r.lastBody?.trim()||'Nouveau message vocal ou partage';toast(`Message de ${r.displayName}`,{description:text.slice(0,80)});if(document.visibilityState==='hidden'&&'Notification' in window&&Notification.permission==='granted')new Notification(`PANU · ${r.displayName}`,{body:text.slice(0,80),tag:`msg-${r.conversationId}`});}}
  },[convs.data]);
- useEffect(()=>{if(!call||call.status!=='ringing'||call.callee_id!==user?.id||ringRef.current===call.id)return;ringRef.current=call.id;if('Notification' in window&&'serviceWorker' in navigator&&Notification.permission==='granted'&&document.visibilityState==='hidden')void navigator.serviceWorker.getRegistration().then(r=>r?.showNotification(`PANU · Appel ${call.kind==='video'?'vidéo':'audio'}`,{body:'Un appel PANU vous attend.',tag:call.id,requireInteraction:true,data:{callId:call.id}})).catch(()=>undefined);},[call?.id,call?.status,user?.id]);
+ useEffect(()=>{if(!call||call.status!=='ringing'||call.callee_id!==user?.id||ringRef.current===call.id)return;ringRef.current=call.id;if('Notification' in window&&'serviceWorker' in navigator&&Notification.permission==='granted'&&document.visibilityState==='hidden')void navigator.serviceWorker.getRegistration().then(r=>r?.showNotification(call.name,{body:`Appel ${call.kind==='video'?'vidéo':'audio'} entrant`,icon:'/favicon.png',tag:`call-${call.id}`,requireInteraction:true,data:{type:'incoming-call',callId:call.id,path:'/communication'}})).catch(()=>undefined);},[call?.id,call?.status,user?.id]);
  if(!call)return <PushBridge/>;
  const incoming=call.callee_id===user?.id&&call.status==='ringing';const seconds=callDuration(call.connected_at,null,now||Date.now());
  async function act(action:'accept'|'decline'|'end'){if(!call)return;try{await command({data:{id:call.id,action}});await qc.invalidateQueries({queryKey:['private-calls']});}catch(e){toast.error(e instanceof Error?e.message:'Action impossible');}}

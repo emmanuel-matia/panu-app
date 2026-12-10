@@ -1,0 +1,27 @@
+/**
+ * Pont vers l'application Android PANU (site.panu.app). Aucune dépendance native dans le site :
+ * l'enveloppe Capacitor injecte `window.Capacitor` ; absent, PANU fonctionne comme dans un navigateur.
+ */
+export type NativeContact = { name: string; numbers: string[] };
+export type NativePermission = 'granted' | 'denied' | 'prompt';
+type NativeShell = {
+  pushStatus(): Promise<{ available: boolean; permission: NativePermission }>;
+  requestPush(options: { request: boolean }): Promise<{ available: boolean; permission: NativePermission; token?: string }>;
+  deleteToken(): Promise<void>;
+  callState(options: { callId: string; ringing: boolean; active: boolean }): Promise<void>;
+  clearMessages(options: { conversationId: string }): Promise<void>;
+  readContacts(): Promise<{ permission: NativePermission; contacts: NativeContact[] }>;
+};
+
+export function nativeShell(): NativeShell | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: Record<string, unknown> } }).Capacitor;
+  if (!cap?.isNativePlatform?.()) return null;
+  const plugin = cap.Plugins?.['PanuNative'];
+  return plugin ? (plugin as NativeShell) : null;
+}
+
+/** Identifiant d'appel à décrocher, transmis par une notification (`#decrocher=<id>`). */
+export function acceptHash(hash: string): string | null {
+  return hash.match(/^#decrocher=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)?.[1] ?? null;
+}

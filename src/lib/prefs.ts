@@ -32,6 +32,8 @@ export type Prefs = {
   notify_invitations: boolean;
   notify_ai: boolean;
   notify_payments: boolean;
+  /** Afficher l'aperçu du message dans les notifications. */
+  message_preview: boolean;
   // Accessibilité
   text_size: TextSize;
   high_contrast: boolean;
@@ -101,6 +103,7 @@ export const DEFAULT_PREFS: Prefs = {
   notify_invitations: true,
   notify_ai: true,
   notify_payments: true,
+  message_preview: true,
   text_size: "normal",
   high_contrast: false,
   captions: true,

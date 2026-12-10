@@ -26,3 +26,37 @@ describe('FCM call rules', () => {
     expect(stalePushToken(503, 'unavailable')).toBe(false);
   });
 });
+import { pushBody, messagePreview, callPushAllowed } from './push-rules';
+import { acceptHash } from './native-shell';
+import { normalizeAllPhones } from './communication-rules';
+
+describe('notifications de communication', () => {
+  it('n’affiche l’aperçu du message que si le destinataire l’autorise', () => {
+    const m = { body: 'Bonjour Emmanuel', voice_path: null, post_id: null };
+    expect(messagePreview(m, true)).toBe('Bonjour Emmanuel');
+    expect(messagePreview(m, false)).toBeNull();
+    expect(pushBody('message', '', messagePreview(m, false))).toBe('Nouveau message');
+    expect(messagePreview({ body: null, voice_path: 'u/voice-1.webm', post_id: null }, true)).toBe('🎤 Message vocal');
+  });
+  it('distingue appel audio, vidéo et manqué', () => {
+    expect(pushBody('incoming-call', 'video', null)).toBe('Appel vidéo entrant');
+    expect(pushBody('incoming-call', 'audio', null)).toBe('Appel audio entrant');
+    expect(pushBody('missed-call', 'audio', null)).toBe('Appel audio manqué');
+  });
+  it('n’envoie une alerte d’appel que pour l’état correspondant (pas d’appel fantôme)', () => {
+    expect(callPushAllowed('incoming-call', 'ringing')).toBe(true);
+    expect(callPushAllowed('incoming-call', 'declined')).toBe(false);
+    expect(callPushAllowed('missed-call', 'missed')).toBe(true);
+    expect(callPushAllowed('missed-call', 'ended')).toBe(false);
+    expect(callPushAllowed('call-ended', 'accepted')).toBe(true);
+    expect(callPushAllowed('call-ended', 'ringing')).toBe(false);
+  });
+  it('ne décroche depuis une notification qu’avec un identifiant d’appel valide', () => {
+    expect(acceptHash('#decrocher=00000000-0000-0000-0000-000000000001')).toBe('00000000-0000-0000-0000-000000000001');
+    expect(acceptHash('#decrocher=../../x')).toBeNull();
+    expect(acceptHash('')).toBeNull();
+  });
+  it('normalise tout un répertoire sans doublon (RDC par défaut)', () => {
+    expect(normalizeAllPhones(['0812345678', '+243 812 345 678', 'abc'])).toEqual(['+243812345678']);
+  });
+});

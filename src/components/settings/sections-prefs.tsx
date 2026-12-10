@@ -98,6 +98,7 @@ export function NotificationPrefs() {
       </Card>
       <Card title="Autres catégories">
         <ToggleRow label="Messages" checked={settings.notify_messages} onChange={(v) => save({ notify_messages: v })} />
+        <ToggleRow label="Aperçu des messages" hint="Affiche le début du message dans la notification." checked={prefs.message_preview} onChange={(v) => save({ prefs: { message_preview: v } })} />
         <ToggleRow label="Partages" checked={prefs.notify_shares} pending onChange={(v) => save({ prefs: { notify_shares: v } })} />
         <ToggleRow label="Stories" checked={prefs.notify_stories} pending onChange={(v) => save({ prefs: { notify_stories: v } })} />
         <ToggleRow label="Lives" checked={prefs.notify_lives} onChange={(v) => save({ prefs: { notify_lives: v } })} />

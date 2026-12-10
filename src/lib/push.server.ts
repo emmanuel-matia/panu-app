@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { pushTitle, safePushPath, stalePushToken } from './push-rules';
+import { callPushAllowed, messagePreview, pushBody, pushTitle, safePushPath, stalePushToken } from './push-rules';
 
 export function verifyPushWebhook(value: string | null, secret: string): boolean {
   if (!value) return false;
@@ -36,10 +36,11 @@ export async function dispatchPushEvent(eventId: string) {
       if (blocked.data) { await finish('skipped'); return; }
     }
     let kind = '';
-    if (event.type === 'incoming-call' || event.type === 'missed-call') {
+    let name = '', avatar = '', preview: string | null = null, conversationId = '';
+    if (event.type === 'incoming-call' || event.type === 'missed-call' || event.type === 'call-ended') {
       const call = await db.from('private_calls').select('status,kind,callee_id').eq('id', event.source_id).maybeSingle();
       if (call.error) throw new Error(call.error.message);
-      if (!call.data || call.data.callee_id !== event.user_id || call.data.status !== (event.type === 'incoming-call' ? 'ringing' : 'missed')) { await finish('skipped'); return; }
+      if (!call.data || call.data.callee_id !== event.user_id || !callPushAllowed(event.type, call.data.status)) { await finish('skipped'); return; }
       kind = call.data.kind;
     }
     if (event.type === 'live_invite' || event.type === 'live_started') {
@@ -47,6 +48,30 @@ export async function dispatchPushEvent(eventId: string) {
       const live = id ? await db.from('live_streams').select('status,last_heartbeat_at').eq('id', id).maybeSingle() : null;
       if (!live?.data || !['live','paused'].includes(live.data.status) || Date.parse(live.data.last_heartbeat_at) < Date.now() - 60_000) { await finish('skipped'); return; }
     }
+    if (event.type === 'message') {
+      const [message, settings] = await Promise.all([
+        db.from('direct_messages').select('body,voice_path,post_id,conversation_id').eq('id', event.source_id).maybeSingle(),
+        db.from('user_settings').select('prefs').eq('user_id', event.user_id).maybeSingle(),
+      ]);
+      if (message.error) throw new Error(message.error.message);
+      if (!message.data) { await finish('skipped'); return; }
+      const prefs = settings.data?.prefs;
+      const allowed = !(prefs && typeof prefs === 'object' && !Array.isArray(prefs) && prefs['message_preview'] === false);
+      preview = messagePreview(message.data, allowed);
+      conversationId = message.data.conversation_id;
+    }
+    if (event.actor_id && ['incoming-call', 'missed-call', 'message'].includes(event.type)) {
+      const actor = await db.from('profiles').select('display_name,username,avatar_url').eq('id', event.actor_id).maybeSingle();
+      if (actor.data) {
+        name = (actor.data.display_name?.trim() || actor.data.username || '').slice(0, 80);
+        if (actor.data.avatar_url) {
+          const { signStoragePaths } = await import('./supabase-public.server');
+          const urls = await signStoragePaths('avatars', [{ path: actor.data.avatar_url, ownerId: event.actor_id }], 3600, 256).catch(() => new Map<string, string>());
+          avatar = urls.get(actor.data.avatar_url) ?? '';
+        }
+      }
+    }
+    const ttl = String(Math.max(1, Math.min(86400, Math.floor((Date.parse(event.expires_at) - Date.now()) / 1000))));
     const devices = await db.from('communication_push_devices').select('id,token').eq('user_id', event.user_id).eq('enabled', true).gte('updated_at', new Date(Date.now() - 30 * 86400_000).toISOString()).order('updated_at', { ascending: false }).limit(100);
     if (devices.error) throw new Error(devices.error.message);
     const results = await Promise.all((devices.data ?? []).map(async device => {
@@ -57,9 +82,10 @@ export async function dispatchPushEvent(eventId: string) {
         const response = await fetch('https://connector-gateway.lovable.dev/firebase_messaging/v1/projects/_/messages:send', {
           method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'X-Connection-Api-Key': connectionKey, 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: { token: device.token, data: {
-            type: event.type, kind, callId: event.source_id, path: safePushPath(event.path), title: pushTitle(event.type),
+            type: event.type, kind, callId: event.source_id, path: safePushPath(event.path), title: name || pushTitle(event.type),
+            body: pushBody(event.type, kind, preview), name, avatar, conversationId,
             expiresAt: String(Date.parse(event.expires_at)), deliveryId, receiptProof: receiptProof(deliveryId, secret),
-          }, webpush: { headers: { TTL: String(Math.max(1, Math.min(86400, Math.floor((Date.parse(event.expires_at) - Date.now()) / 1000)))), Urgency: 'high' } } } }),
+          }, android: { priority: 'HIGH', ttl: `${ttl}s` }, webpush: { headers: { TTL: ttl, Urgency: 'high' } } } }),
           signal: AbortSignal.timeout(6000),
         });
         if (!response.ok) {
@@ -84,4 +110,17 @@ export async function dispatchPushEvent(eventId: string) {
     await finish('failed');
     throw error;
   }
+}
+
+/** Refus d'un appel depuis la notification : la preuve liée à la livraison désigne le seul destinataire autorisé. */
+export async function declineCallFromPush(deliveryId: string): Promise<boolean> {
+  const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
+  const delivery = await db.from('push_deliveries').select('user_id,event_id').eq('id', deliveryId).maybeSingle();
+  if (delivery.error || !delivery.data) return false;
+  const event = await db.from('push_events').select('type,source_id,user_id').eq('id', delivery.data.event_id).maybeSingle();
+  if (event.error || !event.data || event.data.type !== 'incoming-call' || event.data.user_id !== delivery.data.user_id) return false;
+  const updated = await db.from('private_calls').update({ status: 'declined', ended_at: new Date().toISOString() })
+    .eq('id', event.data.source_id).eq('callee_id', delivery.data.user_id).eq('status', 'ringing').select('id');
+  if (updated.error) throw new Error(updated.error.message);
+  return (updated.data?.length ?? 0) > 0;
 }

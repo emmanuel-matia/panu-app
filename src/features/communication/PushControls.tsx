@@ -16,10 +16,10 @@ export function PushEnableButton({ label = 'Activer sur ce téléphone' }: { lab
     if (!user || busy) return;
     setBusy(true); setStatus('Inscription de cet appareil…');
     try {
-      const { enablePush } = await import('@/lib/push.browser');
+      const { enablePush, pushLabel } = await import('@/lib/push.browser');
       const result = await enablePush();
       if (result.status === 'registered') {
-        const confirmed = await register({ data: { token: result.token, label: /Android/i.test(navigator.userAgent) ? 'Android · PANU' : 'Navigateur · PANU' } });
+        const confirmed = await register({ data: { token: result.token, label: pushLabel() } });
         localStorage.setItem('panu-push-user', user.id);
         localStorage.setItem('panu-push-device', confirmed.deviceId);
         localStorage.removeItem(`panu-push-off:${user.id}`);
@@ -27,7 +27,7 @@ export function PushEnableButton({ label = 'Activer sur ce téléphone' }: { lab
         window.dispatchEvent(new Event('panu-push-enabled'));
         await qc.invalidateQueries({ queryKey: ['push-devices'] });
       } else {
-        const messages = { 'not-configured': 'Configuration Firebase incomplète.', unsupported: 'Notifications indisponibles sur ce navigateur. Sur iPhone, ouvrez PANU depuis son icône installée.', 'open-in-new-tab': 'Ouvrez PANU dans son propre onglet ou sur panu.site pour autoriser les notifications.', denied: 'Notifications refusées : autorisez-les dans les réglages du site.' };
+        const messages = { 'not-configured': 'Configuration Firebase incomplète.', unsupported: 'Notifications indisponibles sur ce navigateur. Sur iPhone, ouvrez PANU depuis son icône installée.', 'open-in-new-tab': 'Ouvrez PANU dans son propre onglet ou sur panu.site pour autoriser les notifications.', denied: 'Notifications refusées : autorisez-les dans les réglages du téléphone ou du site.', 'native-not-configured': 'Cette version de l’application ne contient pas encore le service de notification : installez la dernière version de PANU.' };
         setStatus(messages[result.status]);
       }
     } catch { setStatus('Inscription non confirmée. Vérifiez Internet et réessayez sur PANU publié.'); }

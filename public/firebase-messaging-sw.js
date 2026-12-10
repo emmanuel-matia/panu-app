@@ -2,26 +2,42 @@
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function safePath(path) {
   if (path === '/communication' || path === '/notifications') return path;
   if (/^\/messages\?conversation=[0-9a-f-]{36}$/i.test(path) || /^\/(?:live|p)\/[0-9a-f-]{36}$/i.test(path)) return path;
   return '/notifications';
 }
+function post(url, body) {
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+}
 async function receipt(data, opened) {
   if (!data?.deliveryId || !data.receiptProof) return;
-  try {
-    await fetch('/api/public/push/receipt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: data.deliveryId, proof: data.receiptProof, opened }) });
-  } catch { /* Offline receipts are not counted as confirmed. */ }
+  try { await post('/api/public/push/receipt', { id: data.deliveryId, proof: data.receiptProof, opened }); }
+  catch { /* Offline receipts are not counted as confirmed. */ }
+}
+async function closeCall(callId) {
+  const shown = await self.registration.getNotifications({ tag: `call-${callId}` });
+  shown.forEach(n => n.close());
 }
 self.addEventListener('notificationclick', event => {
+  const data = event.notification.data;
+  const action = event.action;
   event.notification.close();
   event.waitUntil((async () => {
-    const data = event.notification.data;
+    const call = data?.type === 'incoming-call' && UUID.test(data.callId || '');
+    if (call && action === 'decline') {
+      // Refus sans ouvrir PANU : la preuve de livraison identifie le destinataire.
+      try { await post('/api/public/push/call-action', { id: data.deliveryId, proof: data.receiptProof, action: 'decline' }); } catch { /* l'appel expirera côté serveur */ }
+      return;
+    }
     await receipt(data, true);
-    const url = new URL(safePath(data?.path), self.location.origin).href;
+    const accept = call && action === 'accept';
+    const url = new URL(accept ? `/communication#decrocher=${data.callId}` : safePath(data?.path), self.location.origin).href;
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const existing = windows.find(client => new URL(client.url).origin === self.location.origin);
-    if (existing) { await existing.navigate(url); await existing.focus(); }
+    if (existing && call) { if (accept) existing.postMessage({ type: 'panu-accept-call', callId: data.callId }); await existing.focus(); }
+    else if (existing) { await existing.navigate(url); await existing.focus(); }
     else await self.clients.openWindow(url);
   })());
 });
@@ -32,10 +48,44 @@ self.addEventListener('install', () => self.skipWaiting());
 firebase.messaging().onBackgroundMessage(async payload => {
   const data = payload.data;
   if (!data?.type || !data.deliveryId || !Number.isFinite(Number(data.expiresAt)) || Number(data.expiresAt) <= Date.now()) return;
+  const icon = typeof data.avatar === 'string' && data.avatar.startsWith('https://') ? data.avatar : '/favicon.png';
+  const title = data.title || 'PANU · Nouvelle activité';
+  const body = data.body || 'Ouvrez PANU pour consulter cette activité.';
+  const hasCall = UUID.test(data.callId || '');
+  if (data.type === 'call-ended') {
+    // L'appel a été décroché ailleurs, refusé ou annulé : la sonnerie s'arrête sur cet appareil.
+    if (!hasCall) return;
+    const tag = `call-${data.callId}`;
+    const shown = await self.registration.getNotifications({ tag });
+    if (!shown.length) return;
+    await self.registration.showNotification(title, { body, icon, badge: '/favicon.png', tag, silent: true, data });
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    await closeCall(data.callId);
+    return;
+  }
   await receipt(data, false);
-  await self.registration.showNotification(data.title || 'PANU · Nouvelle activité', {
-    body: data.type === 'incoming-call' ? `Un appel ${data.kind === 'video' ? 'vidéo' : 'audio'} PANU vous attend.` : 'Ouvrez PANU pour consulter cette activité.',
-    icon: '/favicon.png', badge: '/favicon.png', tag: data.deliveryId,
-    requireInteraction: data.type === 'incoming-call', data,
-  });
+  if (data.type === 'incoming-call' && hasCall) {
+    await self.registration.showNotification(title, {
+      body, icon, badge: '/favicon.png', tag: `call-${data.callId}`, renotify: true, requireInteraction: true,
+      vibrate: [600, 300, 600, 300, 600, 300, 600, 300, 600, 300, 600, 300, 600],
+      actions: [{ action: 'accept', title: 'Décrocher' }, { action: 'decline', title: 'Refuser' }], data,
+    });
+    return;
+  }
+  if (data.type === 'missed-call' && hasCall) {
+    // Remplace la notification d'appel entrant par l'appel manqué.
+    await self.registration.showNotification(title, { body, icon, badge: '/favicon.png', tag: `call-${data.callId}`, renotify: true, data });
+    return;
+  }
+  if (data.type === 'message' && UUID.test(data.conversationId || '')) {
+    const tag = `msg-${data.conversationId}`;
+    const previous = await self.registration.getNotifications({ tag });
+    const count = (Number(previous[0]?.data?.count) || 0) + 1;
+    await self.registration.showNotification(title, {
+      body: count > 1 ? `${count} nouveaux messages · ${body}` : body,
+      icon, badge: '/favicon.png', tag, renotify: true, vibrate: [200, 100, 200], data: { ...data, count },
+    });
+    return;
+  }
+  await self.registration.showNotification(title, { body, icon, badge: '/favicon.png', tag: data.deliveryId, data });
 });

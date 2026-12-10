@@ -428,6 +428,13 @@
       "when": 1796588805848,
       "tag": "0060_live_verified_gift_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796900455179,
+      "tag": "0061_push_call_ended_event",
+      "breakpoints": true
     }
   ]
 }

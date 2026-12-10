@@ -1,6 +1,10 @@
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
+/** Tous les numéros valides d'un répertoire, sans doublon ; l'appelant les compare par lots de 1000. */
+export function normalizeAllPhones(numbers: string[], country: CountryCode = 'CD') {
+ return [...new Set(numbers.map(n => { const p = parsePhoneNumberFromString(n, country); return p?.isValid() ? p.number : null; }).filter((n): n is NonNullable<typeof n> => Boolean(n)))];
+}
 export function normalizePhones(numbers: string[], country: CountryCode = 'CD') {
- return [...new Set(numbers.map(n => { const p = parsePhoneNumberFromString(n, country); return p?.isValid() ? p.number : null; }).filter((n): n is NonNullable<typeof n> => Boolean(n)))].slice(0,1000);
+ return normalizeAllPhones(numbers, country).slice(0,1000);
 }
 export function parseVcf(text: string) {
  const unfolded = text.replace(/\r?\n[ \t]/g,'');

@@ -4,3 +4,5 @@
 - The only package id is `site.panu.app` (founder's Play Console id), listed in `public/.well-known/assetlinks.json`; never introduce another id.
 - Deliver only the signed AAB; bump `versionCode` for every new bundle.
 - `assets/adi-registration.properties` holds Google's ownership-verification snippet; keep it. A signed APK is built only when the founder asks for that verification — why: Play Console's ownership check takes an APK, releases take the AAB.
+- Native code is limited to `PanuNativePlugin` (push registration, call state, contacts), `PanuMessagingService`/`PanuNotifications` (system notifications, phone ringtone via the calls channel) and `CallActionReceiver`; it calls only PANU public routes with the delivery proof — why: the site stays the single source of account and call logic.
+- Firebase needs `android/app/google-services.json` for `site.panu.app`; without it the build still succeeds and the plugin reports push as unavailable.

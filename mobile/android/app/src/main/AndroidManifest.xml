@@ -11,6 +11,13 @@
     <!-- Vibration des sonneries et alertes -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Notifications système, appel entrant sur écran verrouillé -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Répertoire : lu seulement après accord, pour retrouver les contacts déjà sur PANU -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -49,6 +56,15 @@
                 <data android:scheme="https" android:host="www.panu.site" />
             </intent-filter>
         </activity>
+
+        <!-- Réception des alertes PANU (appels, messages) même application fermée -->
+        <service android:name=".PanuMessagingService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".CallActionReceiver" android:exported="false" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="panu_activity_v1" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
