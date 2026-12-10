@@ -36,3 +36,64 @@
 .panu-live-rose-petal-8 { --rose-angle: 315deg; --rose-delay: 240ms; }
 @media (prefers-reduced-motion: reduce) { .panu-live-rose-petal { display: none; } }
 :root[data-motion="reduce"] .panu-live-rose-petal { display: none; }
+
+/* ── Scènes de cadeaux : une par type de mouvement, teintée et dimensionnée par cadeau. ── */
+.panu-scene { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; container-type: size; display: grid; place-items: center; --scene-tint: var(--color-gold); --scene-dur: 4500ms; --scene-size: 48cqmin; --scene-loop: 1; }
+.panu-scene-loop { --scene-loop: infinite; }
+.panu-scene-frame { position: relative; aspect-ratio: 1; width: 100%; overflow: hidden; border-radius: 1rem; background: radial-gradient(circle at 50% 40%, oklch(0.3 0.09 275), oklch(0.14 0.04 265)); }
+.panu-scene-dim::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, color-mix(in oklab, var(--scene-tint) 22%, transparent), oklch(0.1 0.04 265 / .72)); animation: panu-scene-veil var(--scene-dur) ease-in-out var(--scene-loop) both; }
+.panu-tint-gold { --scene-tint: var(--color-gold); }
+.panu-tint-fire { --scene-tint: oklch(0.72 0.21 45); }
+.panu-tint-ice { --scene-tint: oklch(0.86 0.1 215); }
+.panu-tint-violet { --scene-tint: oklch(0.66 0.24 300); }
+.panu-tint-blue { --scene-tint: oklch(0.68 0.2 255); }
+.panu-tint-rose { --scene-tint: oklch(0.72 0.21 0); }
+.panu-tint-green { --scene-tint: oklch(0.8 0.19 150); }
+.panu-tint-rainbow { --scene-tint: oklch(0.78 0.18 90); }
+.panu-scene-art { position: relative; z-index: 2; grid-area: 1 / 1; width: var(--scene-size); aspect-ratio: 1; filter: drop-shadow(0 0 2.2cqmin color-mix(in oklab, var(--scene-tint) 70%, transparent)); animation: var(--scene-art) var(--scene-dur) cubic-bezier(.2,.8,.2,1) var(--scene-loop) both; }
+.panu-scene-art img { width: 100%; height: 100%; object-fit: cover; border-radius: 9999px; mask-image: radial-gradient(closest-side, #000 82%, transparent 100%); }
+.panu-scene-p { position: absolute; left: 50%; top: 50%; z-index: 1; --a: calc(360deg / var(--n) * var(--i)); --d: calc(var(--scene-dur) * var(--i) / var(--n) * .45); background: var(--scene-tint); opacity: 0; animation: var(--scene-particle) calc(var(--scene-dur) * .55) var(--d) ease-out var(--scene-loop) both; }
+.panu-tint-rainbow .panu-scene-p { background: oklch(0.78 0.2 calc(var(--i) * 47)); }
+.panu-scene-rays { position: absolute; z-index: 0; width: 150cqmax; aspect-ratio: 1; border-radius: 9999px; background: repeating-conic-gradient(color-mix(in oklab, var(--scene-tint) 38%, transparent) 0 7deg, transparent 7deg 20deg); mask-image: radial-gradient(closest-side, #000 10%, transparent 70%); animation: panu-scene-rays var(--scene-dur) linear var(--scene-loop) both; }
+.panu-scene-ring { position: absolute; z-index: 1; aspect-ratio: 1; border-radius: 9999px; border: .9cqmin solid color-mix(in oklab, var(--scene-tint) 80%, transparent); box-shadow: 0 0 4cqmin var(--scene-tint), inset 0 0 4cqmin var(--scene-tint); animation: panu-scene-ring var(--scene-dur) ease-in-out var(--scene-loop) both; }
+.panu-scene-ring-1 { width: calc(var(--scene-size) * 1.12); }
+.panu-scene-ring-2 { width: calc(var(--scene-size) * 1.34); animation-direction: reverse; border-style: dashed; opacity: .7; }
+
+/* Traversée : arrive de la gauche, ralentit au centre, repart à droite ; traînées de vitesse. */
+.panu-scene-cross { --scene-art: panu-art-cross; --scene-particle: panu-p-streak; }
+.panu-scene-cross .panu-scene-p { width: 16cqw; height: .5cqmin; border-radius: 9999px; top: calc(22% + 56% * var(--i) / var(--n)); left: 0; }
+@keyframes panu-art-cross { 0% { transform: translateX(-110cqw) rotate(-4deg); } 22% { transform: translateX(-4cqw) rotate(0); } 72% { transform: translateX(6cqw) rotate(0); } 100% { transform: translateX(115cqw) rotate(3deg); } }
+@keyframes panu-p-streak { 0% { opacity: 0; transform: translateX(110cqw); } 20% { opacity: .75; } 100% { opacity: 0; transform: translateX(-30cqw); } }
+/* Envol : plonge depuis un coin, plane, puis repart vers le ciel ; étincelles dans le sillage. */
+.panu-scene-swoop { --scene-art: panu-art-swoop; --scene-particle: panu-p-spark; }
+@keyframes panu-art-swoop { 0% { opacity: 0; transform: translate(70cqw,-60cqh) scale(.3) rotate(18deg); } 24% { opacity: 1; transform: translate(0,0) scale(1) rotate(0); } 40% { transform: translate(-2cqw,-3cqh) scale(1.03) rotate(-2deg); } 58% { transform: translate(2cqw,2cqh) scale(1) rotate(2deg); } 76% { opacity: 1; transform: translate(0,-2cqh) scale(1.02) rotate(0); } 100% { opacity: 0; transform: translate(-75cqw,-70cqh) scale(.35) rotate(-16deg); } }
+/* Ascension : monte du bas de l'écran et s'envole ; bulles de lumière. */
+.panu-scene-rise { --scene-art: panu-art-rise; --scene-particle: panu-p-bubble; }
+.panu-scene-rise .panu-scene-p { width: 2.4cqmin; aspect-ratio: 1; border-radius: 9999px; left: calc(12% + 76% * var(--i) / var(--n)); top: 100%; }
+@keyframes panu-art-rise { 0% { opacity: 0; transform: translateY(85cqh) scale(.7); } 30% { opacity: 1; transform: translateY(4cqh) scale(1) rotate(-3deg); } 70% { opacity: 1; transform: translateY(-6cqh) scale(1.04) rotate(3deg); } 100% { opacity: 0; transform: translateY(-95cqh) scale(.8); } }
+@keyframes panu-p-bubble { 0% { opacity: 0; transform: translateY(0) scale(.4); } 15% { opacity: .85; } 100% { opacity: 0; transform: translateY(-110cqh) scale(1.2); } }
+/* Explosion : jaillit au centre, étincelles projetées en étoile. */
+.panu-scene-burst { --scene-art: panu-art-burst; --scene-particle: panu-p-spark; }
+.panu-scene-burst .panu-scene-p, .panu-scene-swoop .panu-scene-p, .panu-scene-portal .panu-scene-p { width: 1.3cqmin; height: 4.2cqmin; border-radius: 9999px; box-shadow: 0 0 2cqmin var(--scene-tint); }
+@keyframes panu-art-burst { 0% { opacity: 0; transform: scale(0) rotate(-25deg); } 14% { opacity: 1; transform: scale(1.28) rotate(6deg); } 24% { transform: scale(.94) rotate(-3deg); } 34%, 80% { opacity: 1; transform: scale(1) rotate(0); } 100% { opacity: 0; transform: scale(1.45); } }
+@keyframes panu-p-spark { 0% { opacity: 0; transform: translate(-50%,-50%) rotate(var(--a)) translateY(calc(var(--scene-size) * -.2)) scaleY(.3); } 18% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%,-50%) rotate(var(--a)) translateY(calc(var(--scene-size) * -1.05)) scaleY(1); } }
+/* Pluie d'or : tombe, rebondit, puis une pluie de pièces traverse l'écran. */
+.panu-scene-rain { --scene-art: panu-art-drop; --scene-particle: panu-p-coin; }
+.panu-scene-rain .panu-scene-p { width: 3.4cqmin; aspect-ratio: 1; border-radius: 9999px; top: 0; left: calc(6% + 88% * mod(var(--i) * 7, var(--n)) / var(--n)); background: radial-gradient(circle at 35% 30%, oklch(0.97 0.08 95), var(--scene-tint) 60%); box-shadow: inset 0 0 0 .35cqmin color-mix(in oklab, var(--scene-tint) 60%, #000); }
+@keyframes panu-art-drop { 0% { opacity: 0; transform: translateY(-80cqh) scale(.8); } 20% { opacity: 1; transform: translateY(0) scale(1.05,.92); } 28% { transform: translateY(-7cqh) scale(1); } 36% { transform: translateY(0) scale(1.02,.97); } 42%, 82% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(6cqh) scale(.9); } }
+@keyframes panu-p-coin { 0% { opacity: 0; transform: translateY(-8cqh) rotateY(0); } 12% { opacity: 1; } 100% { opacity: 0; transform: translateY(112cqh) rotateY(720deg); } }
+/* Apparition : surgit de la lumière, rayons tournants, lent zoom, scintillements. */
+.panu-scene-reveal { --scene-art: panu-art-reveal; --scene-particle: panu-p-twinkle; }
+.panu-scene-reveal .panu-scene-p { width: 2.2cqmin; aspect-ratio: 1; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); left: calc(8% + 84% * mod(var(--i) * 5, var(--n)) / var(--n)); top: calc(10% + 80% * mod(var(--i) * 3, var(--n)) / var(--n)); background: oklch(0.97 0.05 95); }
+@keyframes panu-art-reveal { 0% { opacity: 0; transform: scale(.55); filter: blur(1.5cqmin) brightness(2.2); } 26% { opacity: 1; transform: scale(1); filter: blur(0) brightness(1) drop-shadow(0 0 3cqmin var(--scene-tint)); } 84% { opacity: 1; transform: scale(1.12); filter: drop-shadow(0 0 4cqmin var(--scene-tint)); } 100% { opacity: 0; transform: scale(1.22); } }
+@keyframes panu-p-twinkle { 0%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 50% { opacity: 1; transform: scale(1.3) rotate(90deg); } }
+/* Portail : anneaux de lumière, le cadeau en sort puis l'écran le traverse. */
+.panu-scene-portal { --scene-art: panu-art-portal; --scene-particle: panu-p-spark; }
+@keyframes panu-art-portal { 0% { opacity: 0; transform: scale(0) rotate(-160deg); } 22% { opacity: 1; transform: scale(1) rotate(0); } 50% { transform: scale(1.06); } 78% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
+@keyframes panu-scene-ring { 0% { opacity: 0; transform: scale(.2) rotate(0); } 20% { opacity: 1; transform: scale(1) rotate(90deg); } 78% { opacity: 1; transform: scale(1.05) rotate(330deg); } 100% { opacity: 0; transform: scale(3.4) rotate(400deg); } }
+@keyframes panu-scene-rays { 0% { opacity: 0; transform: rotate(0) scale(.6); } 20%, 82% { opacity: 1; } 100% { opacity: 0; transform: rotate(140deg) scale(1.15); } }
+@keyframes panu-scene-veil { 0%, 100% { opacity: 0; } 15%, 85% { opacity: 1; } }
+@keyframes panu-scene-fade { 0%, 100% { opacity: 0; } 12%, 88% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .panu-scene-p, .panu-scene-rays, .panu-scene-ring { display: none; } .panu-scene .panu-scene-art { animation: none; } }
+:root[data-motion="reduce"] .panu-scene-p, :root[data-motion="reduce"] .panu-scene-rays, :root[data-motion="reduce"] .panu-scene-ring { display: none; }
+:root[data-motion="reduce"] .panu-scene .panu-scene-art { animation: none !important; }

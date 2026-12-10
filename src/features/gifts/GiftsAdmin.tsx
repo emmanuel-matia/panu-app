@@ -11,13 +11,13 @@ import { useStepUp } from '@/components/security/StepUp';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { getAdminGifts, saveGiftConfig, saveGiftRevenueConfig } from '@/lib/gifts.functions';
-import { giftCategoryLabel, giftConfigSchema, creatorPercentSchema, type Gift as GiftData } from '@/lib/gifts-rules';
+import { GIFT_RARITIES, GIFT_SCENES, giftCategoryLabel, giftConfigSchema, giftRarityLabel, giftSceneLabel, creatorPercentSchema, type Gift as GiftData } from '@/lib/gifts-rules';
 import { isStepUpRequiredError } from '@/lib/passkey-rules';
 import { CoinField, CoinSelect } from '@/features/wallet/CoinControls';
 import { GiftArtwork } from './GiftArtwork';
 import { GiftHistory } from './GiftHistory';
 
-const blank = { id: '', slug: '', name: '', description: '', image_path: '', animation: 'none', animation_path: '', price_coins: '', category: 'accessible', active: false, available: true, popular: false, position: 0 };
+const blank = { id: '', slug: '', name: '', description: '', image_path: '', animation: 'none', animation_path: '', price_coins: '', category: 'accessible', active: false, available: true, popular: false, position: 0, rarity: 'commun' as string, scene: 'none' as string };
 export function GiftsAdmin() {
   const fetch = useServerFn(getAdminGifts);
   const save = useServerFn(saveGiftConfig);
@@ -73,8 +73,9 @@ export function GiftsAdmin() {
       <CoinField label="Identifiant unique"><Input required disabled={Boolean(form.id)} maxLength={80} value={form.slug} onChange={(e) => update('slug',e.target.value)}/></CoinField>
       <CoinField label="Description"><Input maxLength={500} value={form.description} onChange={(e) => update('description',e.target.value)}/></CoinField>
       <div className="grid grid-cols-2 gap-3"><CoinField label="Prix en Coins"><Input required type="number" min="1" max="1000000000" step="1" value={form.price_coins} onChange={(e) => update('price_coins',e.target.value)}/></CoinField><CoinField label="Position"><Input required type="number" min="0" max="1000000" step="1" value={form.position} onChange={(e) => update('position',Number(e.target.value))}/></CoinField></div>
-      <CoinField label="Catégorie"><Input required maxLength={40} list="panu-gift-categories" value={form.category} onChange={(e) => update('category',e.target.value)}/><datalist id="panu-gift-categories">{[...new Set(['accessible','populaire','premium','special',...data.gifts.map((g) => g.category)])].map((c) => <option key={c} value={c}/>)}</datalist></CoinField>
+      <CoinField label="Catégorie"><Input required maxLength={40} list="panu-gift-categories" value={form.category} onChange={(e) => update('category',e.target.value)}/><datalist id="panu-gift-categories">{[...new Set(['accessible','populaire','premium','special','fleurs','animaux','vehicules','prestige','fete','afrique','fantastique','vip',...data.gifts.map((g) => g.category)])].map((c) => <option key={c} value={c}/>)}</datalist></CoinField>
       <div className="flex items-center gap-3"><div className="w-24"><GiftArtwork name={form.name || 'Illustration du cadeau'} imageUrl={preview}/></div><label className="min-w-0 flex-1 text-sm"><span className="mb-2 flex items-center gap-2"><Upload className="size-4"/>Illustration</span><Input aria-label="Importer une illustration cadeau" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading} onChange={(e) => { const file=e.target.files?.[0]; if(file) void upload(file,false); e.target.value=''; }}/></label></div>
+      <div className="grid grid-cols-2 gap-3"><CoinSelect label="Rareté" value={form.rarity} onChange={(value) => update('rarity',value)} options={GIFT_RARITIES.map((r) => ({ value: r, label: giftRarityLabel(r) }))}/><CoinSelect label="Animation à l’envoi" value={form.scene} onChange={(value) => update('scene',value)} options={GIFT_SCENES.map((sc) => ({ value: sc, label: giftSceneLabel(sc) }))}/></div>
       <CoinSelect label="Animation légère" value={form.animation} onChange={(value) => update('animation',value)} options={[{ value:'none',label:'Aucune' },{ value:'pulse',label:'Pulsation' },{ value:'float',label:'Flottement' },{ value:'sparkle',label:'Éclat' }]}/>
       <label className="block text-sm">Animation GIF facultative<Input aria-label="Importer une animation GIF cadeau" type="file" accept="image/gif" disabled={uploading} onChange={(e) => { const file=e.target.files?.[0]; if(file) void upload(file,true); e.target.value=''; }}/></label>{form.animation_path ? <Button type="button" variant="ghost" size="sm" onClick={() => update('animation_path','')}><X/>Retirer l’animation GIF</Button> : null}
       <div className="space-y-3">{[{ key:'active',label:'Actif dans la galerie' },{ key:'available',label:'Disponible au catalogue' },{ key:'popular',label:'Mise en avant populaire' }].map(({key,label}) => <label key={key} className="flex items-center gap-2 text-sm"><Checkbox checked={Boolean(form[key as 'active'|'available'|'popular'])} onCheckedChange={(v) => update(key as 'active'|'available'|'popular',v===true)}/>{label}</label>)}</div>

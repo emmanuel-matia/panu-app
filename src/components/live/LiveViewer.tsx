@@ -25,6 +25,7 @@ import { useLiveExperience } from '@/hooks/useLiveExperience';
 import { useDataMode } from '@/hooks/useDataMode';
 import { LiveChat } from "./LiveChat";
 import { LiveGiftAnimation } from "./LiveGiftAnimation";
+import { giftShowDuration } from "@/lib/gifts-rules";
 
 type PlayState = "idle" | "connecting" | "playing" | "error";
 
@@ -64,7 +65,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   const onRoom = (m: RoomMessage, from: string | undefined) => {
     experience.receive(m, from);
     receiveArrival(m, from);
-    if (isServerGiftBroadcast(m, from)) { const coinsSpent=typeof m.coinsSpent==='string'&&/^[1-9]\d*$/.test(m.coinsSpent)?m.coinsSpent:null; const g = { id: m.id, giftId: m.giftId, sender: String(m.sender ?? 'Membre PANU'), coinsSpent, quantity: giftBroadcastQuantity(m.quantity) }; setGiftShow(g); setTimeout(() => setGiftShow(c => (c?.id === g.id ? null : c)), 4500); }
+    if (isServerGiftBroadcast(m, from)) { const coinsSpent=typeof m.coinsSpent==='string'&&/^[1-9]\d*$/.test(m.coinsSpent)?m.coinsSpent:null; const g = { id: m.id, giftId: m.giftId, sender: String(m.sender ?? 'Membre PANU'), coinsSpent, quantity: giftBroadcastQuantity(m.quantity) }; setGiftShow(g); }
   };
   const lkRoom = useLiveRoom(onRoom);
   const hostTile = lkRoom.tiles.find(t => t.identity === initial.hostId);
@@ -78,6 +79,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   const me = lkRoom.tiles.find(t => t.isLocal);
   const catalogue = useQuery({ queryKey: ['panu-gifts', 'catalogue'], queryFn: () => getGiftCatalogue(), enabled: Boolean(giftShow) });
   const shownGift = giftShow ? catalogue.data?.find(g => g.id === giftShow.giftId) : undefined;
+  useEffect(() => { if (!giftShow) return; const timer = setTimeout(() => setGiftShow(c => (c?.id === giftShow.id ? null : c)), giftShowDuration(shownGift)); return () => clearTimeout(timer); }, [giftShow, shownGift]);
   /** Tap = free heart, never a paid gift, never a wallet debit. */
   function tapHeart(x=88,y=72) { if (lkRoom.state !== 'connected') return; experience.tap(x,y); }
   useEffect(() => { if (lkRoom.state === 'connected') setPlay(hostTile?.video || hostTile?.audio || dataMode==='max' ? 'playing' : 'connecting'); if (lkRoom.state === 'reconnecting') setPlay('connecting'); if (lkRoom.state === 'disconnected' && watchToken.current) { setPlay('error'); setError('Connexion au direct perdue. Touchez « Regarder » pour réessayer.'); } }, [lkRoom.state, hostTile?.video]);
@@ -205,7 +207,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
         <LiveHearts experience={experience}/>
         <div className="live-shade-top" />
         <div className="live-shade-bottom" />
-        {giftShow ? shownGift ? <LiveGiftAnimation gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coinsSpent} quantity={giftShow.quantity} /> : <div role="status" className="pointer-events-none absolute left-4 top-40 z-20 flex w-64 items-center gap-3 rounded-2xl border border-gold/40 bg-media-scrim p-3 shadow-xl backdrop-blur-md"><Gift className="size-12 text-gold" /><div><p className="text-sm font-semibold text-gold">{giftShow.sender}</p><p className="text-xs">a envoyé un cadeau</p></div></div> : null}
+        {giftShow ? shownGift ? <LiveGiftAnimation key={giftShow.id} gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coinsSpent} quantity={giftShow.quantity} /> : <div role="status" className="pointer-events-none absolute left-4 top-40 z-20 flex w-64 items-center gap-3 rounded-2xl border border-gold/40 bg-media-scrim p-3 shadow-xl backdrop-blur-md"><Gift className="size-12 text-gold" /><div><p className="text-sm font-semibold text-gold">{giftShow.sender}</p><p className="text-xs">a envoyé un cadeau</p></div></div> : null}
         {active && play !== "playing" ? (
           <div className="absolute inset-0 z-[1] flex items-center justify-center bg-background/40">
             {isHost ? (

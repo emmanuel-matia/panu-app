@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Coins } from 'lucide-react';
 import { getGiftCatalogue, getGiftHistory } from '@/lib/gifts.functions';
-import { GiftArtwork } from '@/features/gifts/GiftArtwork';
+import { GiftGrid } from '@/features/gifts/GiftGrid';
+import { GiftPreview } from '@/features/gifts/GiftScene';
 import { GiftComposer } from '@/features/gifts/GiftComposer';
 import { GiftHistory } from '@/features/gifts/GiftHistory';
 import { Button } from '@/components/ui/button';
@@ -15,11 +15,11 @@ export function LiveGiftPanel({ streamId, host = false }: { streamId: string; ho
  const catalogue = useQuery({ queryKey: ['panu-gifts', 'catalogue'], queryFn: () => getGiftCatalogue(), enabled: !host });
  if (host) return <LiveGiftHistory streamId={streamId} />;
  const gift = catalogue.data?.find((item) => item.id === selected);
- if (gift) return <div className="space-y-3"><Button variant="ghost" size="sm" onClick={() => setSelected(null)}>← Tous les cadeaux</Button><div className="mx-auto w-28"><GiftArtwork name={gift.name} imageUrl={gift.imageUrl} animationUrl={gift.animationUrl} animation={gift.animation} animate /></div><h3 className="text-center font-semibold">{gift.name} · {BigInt(gift.price_coins).toLocaleString('fr-FR')} Coins</h3><GiftComposer key={gift.id} giftId={gift.id} available={gift.available} target={{ kind: 'live', targetId: streamId }} quantity onSent={() => setSelected(null)} /></div>;
+ if (gift) return <div className="space-y-3"><Button variant="ghost" size="sm" onClick={() => setSelected(null)}>← Tous les cadeaux</Button><div className="mx-auto w-44"><GiftPreview gift={gift} /></div><h3 className="text-center font-semibold">{gift.name} · {BigInt(gift.price_coins).toLocaleString('fr-FR')} Coins</h3><GiftComposer key={gift.id} giftId={gift.id} available={gift.available} target={{ kind: 'live', targetId: streamId }} quantity onSent={() => setSelected(null)} /></div>;
  return <div>
   {catalogue.isPending ? <p className="text-sm text-muted-foreground">Chargement du catalogue réel…</p> : null}
   {catalogue.isError ? <p role="alert" className="text-sm text-destructive">{catalogue.error.message}</p> : null}
-  <div className="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto">{catalogue.data?.map((item) => <Button key={item.id} variant="outline" className="h-auto flex-col p-2" disabled={!item.available} onClick={() => setSelected(item.id)}><GiftArtwork name={item.name} imageUrl={item.imageUrl} /><span className="text-xs font-semibold">{item.name}</span><span className="flex items-center gap-1 text-xs text-gold"><Coins className="size-3" />{BigInt(item.price_coins).toLocaleString('fr-FR')}</span></Button>)}</div>
+  {catalogue.data?.length ? <GiftGrid gifts={catalogue.data} onSelect={setSelected} /> : null}
   {catalogue.data?.length === 0 ? <p className="py-4 text-sm text-muted-foreground">Aucun cadeau disponible.</p> : null}
  </div>;
 }

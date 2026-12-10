@@ -12,6 +12,7 @@ import { useLiveArrivals } from '@/hooks/useLiveArrivals';
 import { RoomAudio } from './RoomTrack';
 import { LiveGiftPanel } from './LiveGiftPanel';
 import { LiveGiftAnimation } from './LiveGiftAnimation';
+import { giftShowDuration } from '@/lib/gifts-rules';
 import { LiveControlPanel, LiveDetailsFields, LiveScheduleControl } from './LiveControlPanel';
 import { LIVE_CATEGORIES, liveDuration, type LiveDetails } from '@/lib/live-control-rules';
 import { liveModerationCommand } from '@/lib/live-control.functions';
@@ -90,7 +91,7 @@ export function LiveStudio() {
   look.current = lk;
   useWakeLock(Boolean(streamId) && ['live','paused','reconnecting','connecting'].includes(state));
   const audience = useQuery({queryKey:['live-host-audience',streamId],enabled:Boolean(streamId),queryFn:()=>streamId ? hostAudience({data:{streamId}}) : Promise.resolve(null),refetchInterval:2000});
-  useEffect(()=>{if(!giftShow)return;const timer=setTimeout(()=>setGiftShow(null),4500);return()=>clearTimeout(timer);},[giftShow]);
+  useEffect(()=>{if(!giftShow)return;const timer=setTimeout(()=>setGiftShow(null),giftShowDuration(shownGift));return()=>clearTimeout(timer);},[giftShow,shownGift]);
   useEffect(()=>{if(!streamId||!startedAt)return;const tick=()=>setDuration(liveDuration(startedAt,Date.now()));tick();const timer=setInterval(tick,1000);return()=>clearInterval(timer);},[streamId,startedAt]);
   useEffect(()=>{const changed=()=>setFullscreen(Boolean(document.fullscreenElement));document.addEventListener('fullscreenchange',changed);return()=>document.removeEventListener('fullscreenchange',changed);},[]);
   async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else if(studio.current?.requestFullscreen)await studio.current.requestFullscreen();else throw new Error('Plein écran non disponible sur ce navigateur.');}catch(e){setError(e instanceof Error?e.message:'Plein écran indisponible.');}}
@@ -283,7 +284,7 @@ export function LiveStudio() {
       <canvas ref={canvas} aria-label="Aperçu de la caméra" className={live ? 'hidden' : 'absolute inset-0 h-full w-full object-cover'} style={{ transform: mirror ? 'scaleX(-1)' : undefined }} />
       <RoomAudio tiles={lkRoom.tiles} muted={false} />
       {live ? <><LiveStage experience={experience} tiles={lkRoom.tiles} hostId={user.id} host /><LiveHearts experience={experience} /></> : null}
-      {live && giftShow && shownGift ? <LiveGiftAnimation gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coins} quantity={giftShow.quantity} /> : null}
+      {live && giftShow && shownGift ? <LiveGiftAnimation key={giftShow.id} gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coins} quantity={giftShow.quantity} /> : null}
       <SpectatorMenu spectator={selected} onClose={()=>setSelected(null)} panel={panel} onAppoint={target=>void manageSpectator('appoint',target)} onExclude={target=>void manageSpectator('exclude',target)}/>
       <div className="live-shade-top" />
       {lookOpen ? null : <div className="live-shade-bottom" />}

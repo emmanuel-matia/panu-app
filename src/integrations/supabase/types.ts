@@ -920,6 +920,8 @@ export type Database = {
           popular: boolean
           position: number
           price_coins: number
+          rarity: string
+          scene: string
           slug: string
           updated_at: string
         }
@@ -938,6 +940,8 @@ export type Database = {
           popular?: boolean
           position?: number
           price_coins: number
+          rarity?: string
+          scene?: string
           slug: string
           updated_at?: string
         }
@@ -955,6 +959,8 @@ export type Database = {
           popular?: boolean
           position?: number
           price_coins?: number
+          rarity?: string
+          scene?: string
           slug?: string
           updated_at?: string
         }
