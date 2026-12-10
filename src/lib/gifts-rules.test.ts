@@ -32,18 +32,18 @@ const extensionPrices = [
   ['Ballons',10],['Feux d’artifice',100],['Micro doré',250],['DJ Party',999],['Disco Royal',2999],['Méga concert',9999],
   ['Arc-en-ciel',500],['Château de glace',2999],['Phoenix éternel',7777],['Dragon céleste',12999],['Planète d’or',19999],['Portail cosmique',49999],
   ['Phoenix PANU',69999],['Dragon PANU',79999],['Empire PANU',99999],['Univers éternel',149999],
-  ['Glace',10],['Papillon',20],['Gâteau',50],['Ourson',100],['Bague',199],['Chiot',299],['Pluie d’or',500],['Galaxie',1000],['Supercar',1999],['Yacht',2999],['Jet privé',4888],['Bouquet',30],
+  ['Glace',10],['Papillon',20],['Gâteau',50],['Ourson',100],['Bague',199],['Chiot',299],['Pluie d’or',500],['Galaxie',1000],['Supercar',1999],['Yacht',2999],['Jet privé',4888],['Bouquet',30],['Masque africain',100],['Tambour royal',250],['Éléphant d’or',999],['Trône africain',2999],['Roi de la savane',5999],['Royaume PANU',19999],
 ] as const;
 describe('Catalogue étendu (prix du document du fondateur)', () => {
   for (const [name,price] of extensionPrices) it(`${name} coûte ${price} Coins`, () => { expect(extension.find((g) => g.name === name)?.price_coins).toBe(String(price)); });
   it('n’a aucun doublon de nom ou d’identifiant avec les 18 cadeaux d’origine', () => {
     const all=[...catalogue,...extension];
-    expect(extension).toHaveLength(46);
-    expect(new Set(all.map((g)=>g.slug)).size).toBe(64);
-    expect(new Set(all.map((g)=>g.name.toLocaleLowerCase('fr'))).size).toBe(64);
+    expect(extension).toHaveLength(52);
+    expect(new Set(all.map((g)=>g.slug)).size).toBe(70);
+    expect(new Set(all.map((g)=>g.name.toLocaleLowerCase('fr'))).size).toBe(70);
   });
   it('valide chaque cadeau et lui donne une vraie scène animée', () => { for (const g of extension) { expect(giftConfigSchema.safeParse({...g,animation_path:null}).success).toBe(true); expect(g.scene).not.toBe('none'); } });
-  it('range les nouveaux cadeaux dans huit catégories', () => { expect(giftCategories(extension).sort()).toEqual(['accessible','animaux','fantastique','fete','populaire','prestige','vehicules','vip']); });
+  it('range les nouveaux cadeaux dans neuf catégories', () => { expect(giftCategories(extension).sort()).toEqual(['accessible','afrique','animaux','fantastique','fete','populaire','prestige','vehicules','vip']); });
 });
 describe('Scènes des cadeaux', () => {
   it('dure et grandit avec la rareté', () => {
