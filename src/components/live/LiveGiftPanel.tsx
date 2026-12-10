@@ -15,7 +15,7 @@ export function LiveGiftPanel({ streamId, host = false }: { streamId: string; ho
  const catalogue = useQuery({ queryKey: ['panu-gifts', 'catalogue'], queryFn: () => getGiftCatalogue(), enabled: !host });
  if (host) return <LiveGiftHistory streamId={streamId} />;
  const gift = catalogue.data?.find((item) => item.id === selected);
- if (gift) return <div className="space-y-3"><Button variant="ghost" size="sm" onClick={() => setSelected(null)}>← Tous les cadeaux</Button><div className="mx-auto w-28"><GiftArtwork name={gift.name} imageUrl={gift.imageUrl} animationUrl={gift.animationUrl} animation={gift.animation} animate /></div><h3 className="text-center font-semibold">{gift.name} · {BigInt(gift.price_coins).toLocaleString('fr-FR')} Coins</h3><GiftComposer key={gift.id} giftId={gift.id} available={gift.available} target={{ kind: 'live', targetId: streamId }} onSent={() => setSelected(null)} /></div>;
+ if (gift) return <div className="space-y-3"><Button variant="ghost" size="sm" onClick={() => setSelected(null)}>← Tous les cadeaux</Button><div className="mx-auto w-28"><GiftArtwork name={gift.name} imageUrl={gift.imageUrl} animationUrl={gift.animationUrl} animation={gift.animation} animate /></div><h3 className="text-center font-semibold">{gift.name} · {BigInt(gift.price_coins).toLocaleString('fr-FR')} Coins</h3><GiftComposer key={gift.id} giftId={gift.id} available={gift.available} target={{ kind: 'live', targetId: streamId }} quantity onSent={() => setSelected(null)} /></div>;
  return <div>
   {catalogue.isPending ? <p className="text-sm text-muted-foreground">Chargement du catalogue réel…</p> : null}
   {catalogue.isError ? <p role="alert" className="text-sm text-destructive">{catalogue.error.message}</p> : null}
@@ -41,5 +41,5 @@ export function LiveGiftArrivals({ streamId }: { streamId: string }) {
  }, [query.data, streamId]);
  useEffect(() => { seen.current = null; setCurrent(null); }, [streamId]);
  if (!current) return null;
- return <LiveGiftAnimation gift={{name:current.gift_name,imageUrl:current.imageUrl,animationUrl:current.animationUrl,animation:current.animation}} senderName={current.sender_name} coinsSpent={current.coins_spent} />;
+ return <LiveGiftAnimation gift={{name:current.gift_name,imageUrl:current.imageUrl,animationUrl:current.animationUrl,animation:current.animation}} senderName={current.sender_name} coinsSpent={current.coins_spent} quantity={current.quantity} />;
 }

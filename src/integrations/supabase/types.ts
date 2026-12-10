@@ -1072,6 +1072,7 @@ export type Database = {
           image_path: string
           message: string
           panu_percent: number
+          quantity: number
           recipient_avatar_path: string | null
           recipient_id: string
           recipient_name: string
@@ -1098,6 +1099,7 @@ export type Database = {
           image_path: string
           message?: string
           panu_percent: number
+          quantity?: number
           recipient_avatar_path?: string | null
           recipient_id: string
           recipient_name: string
@@ -1123,6 +1125,7 @@ export type Database = {
           image_path?: string
           message?: string
           panu_percent?: number
+          quantity?: number
           recipient_avatar_path?: string | null
           recipient_id?: string
           recipient_name?: string
@@ -3484,6 +3487,7 @@ export type Database = {
           _gift: string
           _kind: string
           _message?: string
+          _quantity?: number
           _request: string
           _target: string
         }

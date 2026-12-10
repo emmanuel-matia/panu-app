@@ -442,6 +442,13 @@
       "when": 1796907357131,
       "tag": "0062_push_device_inactivity_270_days",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796912165170,
+      "tag": "0063_gift_quantity_and_origin_totals",
+      "breakpoints": true
     }
   ]
 }

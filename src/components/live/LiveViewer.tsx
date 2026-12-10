@@ -11,7 +11,7 @@ import { ShareMenu } from "@/components/share/ShareMenu";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { joinLive, publicLives, stopReportedLive, viewerPresence, type LiveSummary } from "@/lib/live.functions";
-import { isServerGiftBroadcast, isWatchingLive, liveAndroidIntent, liveShareTitle, panelGridClass } from "@/lib/live-rules";
+import { giftBroadcastQuantity, isServerGiftBroadcast, isWatchingLive, liveAndroidIntent, liveShareTitle, panelGridClass } from "@/lib/live-rules";
 import { LiveInviteMenu } from "./LiveInviteMenu";
 import { LiveGiftPanel } from "./LiveGiftPanel";
 import { useLiveRoom, type RoomMessage } from "@/hooks/useLiveRoom";
@@ -58,13 +58,13 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   const {mode:dataMode} = useDataMode();
   const [hearts, setHearts] = useState<{ id: number; x: number }[]>([]);
   const [likes, setLikes] = useState(0);
-  const [giftShow, setGiftShow] = useState<{ id: string; giftId: string; sender: string; coinsSpent: string | null } | null>(null);
+  const [giftShow, setGiftShow] = useState<{ id: string; giftId: string; sender: string; coinsSpent: string | null; quantity: number } | null>(null);
   function floatHeart() { const h = { id: Date.now() + Math.random(), x: Math.random() * 40 }; setHearts(l => [...l.slice(-16), h]); setTimeout(() => setHearts(l => l.filter(x => x.id !== h.id)), 2200); }
   const { arrivals, receive: receiveArrival } = useLiveArrivals(user?.id);
   const onRoom = (m: RoomMessage, from: string | undefined) => {
     experience.receive(m, from);
     receiveArrival(m, from);
-    if (isServerGiftBroadcast(m, from)) { const coinsSpent=typeof m.coinsSpent==='string'&&/^[1-9]\d*$/.test(m.coinsSpent)?m.coinsSpent:null; const g = { id: m.id, giftId: m.giftId, sender: String(m.sender ?? 'Membre PANU'), coinsSpent }; setGiftShow(g); setTimeout(() => setGiftShow(c => (c?.id === g.id ? null : c)), 4500); }
+    if (isServerGiftBroadcast(m, from)) { const coinsSpent=typeof m.coinsSpent==='string'&&/^[1-9]\d*$/.test(m.coinsSpent)?m.coinsSpent:null; const g = { id: m.id, giftId: m.giftId, sender: String(m.sender ?? 'Membre PANU'), coinsSpent, quantity: giftBroadcastQuantity(m.quantity) }; setGiftShow(g); setTimeout(() => setGiftShow(c => (c?.id === g.id ? null : c)), 4500); }
   };
   const lkRoom = useLiveRoom(onRoom);
   const hostTile = lkRoom.tiles.find(t => t.identity === initial.hostId);
@@ -205,7 +205,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
         <LiveHearts experience={experience}/>
         <div className="live-shade-top" />
         <div className="live-shade-bottom" />
-        {giftShow ? shownGift ? <LiveGiftAnimation gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coinsSpent} /> : <div role="status" className="pointer-events-none absolute left-4 top-40 z-20 flex w-64 items-center gap-3 rounded-2xl border border-gold/40 bg-media-scrim p-3 shadow-xl backdrop-blur-md"><Gift className="size-12 text-gold" /><div><p className="text-sm font-semibold text-gold">{giftShow.sender}</p><p className="text-xs">a envoyé un cadeau</p></div></div> : null}
+        {giftShow ? shownGift ? <LiveGiftAnimation gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coinsSpent} quantity={giftShow.quantity} /> : <div role="status" className="pointer-events-none absolute left-4 top-40 z-20 flex w-64 items-center gap-3 rounded-2xl border border-gold/40 bg-media-scrim p-3 shadow-xl backdrop-blur-md"><Gift className="size-12 text-gold" /><div><p className="text-sm font-semibold text-gold">{giftShow.sender}</p><p className="text-xs">a envoyé un cadeau</p></div></div> : null}
         {active && play !== "playing" ? (
           <div className="absolute inset-0 z-[1] flex items-center justify-center bg-background/40">
             {isHost ? (

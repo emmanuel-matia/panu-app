@@ -89,7 +89,7 @@ export const liveGiftControl = createServerFn({ method: 'GET' }).middleware([req
   const { ownStream } = await import('./live.server'); const { db } = await ownStream(data.streamId, context.userId);
   const [{ data: totals, error }, history] = await Promise.all([
     db.rpc('live_gift_totals', { _stream: data.streamId }),
-    db.from('gift_sends').select('id,gift_name,sender_name,sender_username,coins_spent,created_at').eq('target_kind', 'live').eq('target_id', data.streamId).eq('recipient_id', context.userId).order('created_at', { ascending: false }).range(data.offset, data.offset + 29),
+    db.from('gift_sends').select('id,gift_name,sender_name,sender_username,coins_spent,quantity,created_at').eq('target_kind', 'live').eq('target_id', data.streamId).eq('recipient_id', context.userId).order('created_at', { ascending: false }).range(data.offset, data.offset + 29),
   ]);
   if (error || history.error) throw new Error('Cadeaux indisponibles.');
   const summary = z.object({ count: z.number(), coins: z.string(), revenues: z.array(z.object({ currency: z.string(), exponent: z.number(), creator_minor: z.string() })) }).parse(totals);

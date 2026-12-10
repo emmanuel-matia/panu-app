@@ -16,7 +16,7 @@ import { LiveControlPanel, LiveDetailsFields, LiveScheduleControl } from './Live
 import { LIVE_CATEGORIES, liveDuration, type LiveDetails } from '@/lib/live-control-rules';
 import { liveModerationCommand } from '@/lib/live-control.functions';
 import { getGiftCatalogue } from '@/lib/gifts.functions';
-import { isServerGiftBroadcast } from '@/lib/live-rules';
+import { giftBroadcastQuantity, isServerGiftBroadcast } from '@/lib/live-rules';
 import { LiveStage, LiveHearts, LiveLayoutControl } from './LiveStage';
 import { LiveChat } from './LiveChat';
 import { useLiveExperience } from '@/hooks/useLiveExperience';
@@ -78,9 +78,9 @@ export function LiveStudio() {
   const experience = useLiveExperience(streamId);
   const { mode: dataMode } = useDataMode();
   const [cameraOn, setCameraOn] = useState(true);
-  const [giftShow, setGiftShow] = useState<{ id: string; giftId: string; sender: string; coins: string | null } | null>(null);
+  const [giftShow, setGiftShow] = useState<{ id: string; giftId: string; sender: string; coins: string | null; quantity: number } | null>(null);
   const { arrivals, receive: receiveArrival } = useLiveArrivals();
-  const onRoom = (m: RoomMessage, from: string | undefined) => { experience.receive(m, from); receiveArrival(m, from); if(isServerGiftBroadcast(m,from)){setGiftShow({id:m.id,giftId:m.giftId,sender:String(m.sender??'Membre PANU'),coins:typeof m.coinsSpent==='string'?m.coinsSpent:null});} };
+  const onRoom = (m: RoomMessage, from: string | undefined) => { experience.receive(m, from); receiveArrival(m, from); if(isServerGiftBroadcast(m,from)){setGiftShow({id:m.id,giftId:m.giftId,sender:String(m.sender??'Membre PANU'),coins:typeof m.coinsSpent==='string'?m.coinsSpent:null,quantity:giftBroadcastQuantity(m.quantity)});} };
   const lkRoom = useLiveRoom(onRoom, { preserveTracks: true, quality });
   const catalogue = useQuery({queryKey:['panu-gifts','catalogue'],queryFn:()=>getGiftCatalogue(),enabled:Boolean(giftShow)});
   const shownGift = catalogue.data?.find(g=>g.id===giftShow?.giftId);
@@ -283,7 +283,7 @@ export function LiveStudio() {
       <canvas ref={canvas} aria-label="Aperçu de la caméra" className={live ? 'hidden' : 'absolute inset-0 h-full w-full object-cover'} style={{ transform: mirror ? 'scaleX(-1)' : undefined }} />
       <RoomAudio tiles={lkRoom.tiles} muted={false} />
       {live ? <><LiveStage experience={experience} tiles={lkRoom.tiles} hostId={user.id} host /><LiveHearts experience={experience} /></> : null}
-      {live && giftShow && shownGift ? <LiveGiftAnimation gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coins} /> : null}
+      {live && giftShow && shownGift ? <LiveGiftAnimation gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coins} quantity={giftShow.quantity} /> : null}
       <SpectatorMenu spectator={selected} onClose={()=>setSelected(null)} panel={panel} onAppoint={target=>void manageSpectator('appoint',target)} onExclude={target=>void manageSpectator('exclude',target)}/>
       <div className="live-shade-top" />
       {lookOpen ? null : <div className="live-shade-bottom" />}

@@ -5,6 +5,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Bookmark,
   Flag,
+  Gift,
   Heart,
   Loader2,
   MapPin,
@@ -53,6 +54,7 @@ import { useDataMode } from "@/hooks/useDataMode";
 import { autoplayAllowed, FEED_PAGE_SIZE, videoPreload } from "@/lib/data-saver-rules";
 import { useTrimPlayback, VideoOverlayText } from "./TrimmedVideo";
 import { VideoShareSheet } from "./VideoShareSheet";
+import { PostGiftSheet } from "@/features/gifts/PostGiftSheet";
 
 export const videoPostsKey = (authorId?: string) => ["posts", "video", authorId ?? "all"] as const;
 
@@ -142,6 +144,7 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
   const [savingEdit, setSavingEdit] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [gifting, setGifting] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [liked, setLiked] = useState(post.likedByMe);
   const [likes, setLikes] = useState(post.likesCount);
@@ -686,6 +689,19 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
             activeClass="text-gold"
             onClick={() => void toggleSave()}
           />
+          {!isOwner ? (
+            <RailButton
+              icon={Gift}
+              label="Cadeau"
+              ariaLabel="Envoyer un cadeau"
+              activeClass="text-gold"
+              onClick={() => {
+                if (!user) { toast.info("Connectez-vous pour envoyer un cadeau."); return; }
+                ref.current?.pause();
+                setGifting(true);
+              }}
+            />
+          ) : null}
           <RailButton
             icon={Share2}
             label="Partager"
@@ -753,6 +769,7 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
         ) : null}
       </div>
       {reporting ? <ReportPostDialog postId={post.id} onClose={() => setReporting(false)} /> : null}
+      {gifting ? <PostGiftSheet postId={post.id} authorName={post.authorDisplayName || post.authorUsername} onClose={() => setGifting(false)} /> : null}
       {showComments ? <CommentsSheet postId={post.id} onClose={() => setShowComments(false)} /> : null}
       {post.kind === "video" ? <VideoShareSheet post={post} open={shareOpen} onOpenChange={setShareOpen} onReport={() => setReporting(true)} onNotInterested={() => { onExclude(); toast.success("Publication masquée sur cet appareil."); }} /> : null}
     </article>

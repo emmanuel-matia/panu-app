@@ -360,7 +360,7 @@
 ## Monétisation v1 (demande du 10 déc. — retraits exclus)
 - [x] Phase 1 : audit de l'existant (rapport envoyé, en attente de validation)
 - [ ] Catalogue : nouveaux cadeaux + vraies animations — attend prix et captures de référence
-- [ ] Bouton « Envoyer un cadeau » sur les publications + quantité dans les directs — attend validation
+- [x] Bouton « Envoyer un cadeau » sur les publications, quantité (1 à 99) dans les directs, totaux créateur par origine (direct / publication / profil) — en attente de validation ; envoi réel non essayé faute de Coins achetés
 - [ ] Google Play Billing natif (app Capacitor) + vérification serveur — attend produits Play Console et compte de service Google
 - [ ] Abonnements créateurs + contenus réservés — attend tarifs, durées, conditions
-- [ ] Espace créateur : cadeaux par origine, abonnés
+- [ ] Espace créateur : abonnés et abonnements (cadeaux par origine : fait)

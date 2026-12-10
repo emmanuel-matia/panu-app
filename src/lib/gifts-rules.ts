@@ -20,6 +20,21 @@ export function remainingGiftBalance(balance: string, price: string): string | n
   const left = BigInt(balance) - BigInt(price);
   return left >= 0n ? left.toString() : null;
 }
+export const GIFT_QUANTITY_MAX = 99;
+export const GIFT_QUANTITY_CHOICES = [1, 5, 10, 20] as const;
+/** Quantité entière entre 1 et 99 ; toute autre valeur revient à 1 (le serveur revérifie). */
+export function clampGiftQuantity(value: unknown): number {
+  const n = typeof value === 'number' ? Math.trunc(value) : Number.NaN;
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(n, GIFT_QUANTITY_MAX);
+}
+/** Coût total en Coins : prix unitaire × quantité, sans arrondi ni remise. */
+export function giftTotal(price: string, quantity: number): string {
+  return (BigInt(price) * BigInt(clampGiftQuantity(quantity))).toString();
+}
+export function giftOriginLabel(kind: string): string {
+  return ({ live: 'Directs', post: 'Publications', profile: 'Profil' } as Record<string,string>)[kind] ?? kind;
+}
 export function giftMatchesFilter(gift: Gift, filter: string): boolean {
   if (filter === 'all') return true;
   if (filter === 'popular') return gift.popular;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import catalogue from '@/features/gifts/launch-catalogue.json';
-import { creatorPercentSchema, giftConfigSchema, remainingGiftBalance, revenueConfigSchema } from './gifts-rules';
+import { clampGiftQuantity, creatorPercentSchema, giftConfigSchema, giftTotal, remainingGiftBalance, revenueConfigSchema } from './gifts-rules';
 const prices = [
   ['Petit cœur',5],['Cœur rouge',10],['Rose',20],['Étoile',25],['Bisou',30],['Fleur',50],
   ['Bouquet de roses',100],['Trophée',150],['Étoiles brillantes',200],['Cœur animé',250],['Surprise',300],['Cadeau mystère',500],
@@ -19,4 +19,7 @@ describe('Partage et règles financières', () => {
   it('refuse un pourcentage hors limites ou trop précis', () => { expect(creatorPercentSchema.safeParse(101).success).toBe(false); expect(creatorPercentSchema.safeParse(50.001).success).toBe(false); });
   it('ne permet pas de solde négatif', () => { expect(remainingGiftBalance('4','5')).toBeNull(); expect(remainingGiftBalance('5','5')).toBe('0'); });
   it('refuse un prix nul ou fractionnaire', () => { const g=catalogue[0]; if(!g) throw new Error('Catalogue manquant'); expect(giftConfigSchema.safeParse({...g,animation_path:null,price_coins:'0'}).success).toBe(false); expect(giftConfigSchema.safeParse({...g,animation_path:null,price_coins:'5.5'}).success).toBe(false); });
+  it('calcule le coût total : prix du cadeau × quantité', () => { expect(giftTotal('20',5)).toBe('100'); expect(giftTotal('10000',99)).toBe('990000'); expect(giftTotal('20',1)).toBe('20'); });
+  it('limite la quantité entre 1 et 99', () => { expect(clampGiftQuantity(0)).toBe(1); expect(clampGiftQuantity(-3)).toBe(1); expect(clampGiftQuantity(250)).toBe(99); expect(clampGiftQuantity(7.9)).toBe(7); expect(clampGiftQuantity('5')).toBe(1); });
+  it('signale un solde insuffisant pour le total, pas pour le prix unitaire', () => { expect(remainingGiftBalance('60',giftTotal('20',3))).toBe('0'); expect(remainingGiftBalance('60',giftTotal('20',4))).toBeNull(); });
 });

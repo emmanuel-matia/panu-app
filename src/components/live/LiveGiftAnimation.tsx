@@ -9,9 +9,9 @@ export type LiveGiftAnimationArt = {
 };
 
 /** Arrivée d'un cadeau déjà persisté ; la rose a une scène dédiée dans le direct. */
-export function LiveGiftAnimation({ gift, senderName, coinsSpent }: { gift: LiveGiftAnimationArt; senderName: string; coinsSpent: string | null }) {
+export function LiveGiftAnimation({ gift, senderName, coinsSpent, quantity = 1 }: { gift: LiveGiftAnimationArt; senderName: string; coinsSpent: string | null; quantity?: number }) {
   const artwork = <GiftArtwork name={gift.name} imageUrl={gift.imageUrl} animationUrl={gift.animationUrl} animation={gift.animation} animate large={gift.name === 'Rose'} />;
-  const caption = <><p className="text-sm font-semibold text-gold">{senderName}</p><p className="text-xs">a envoyé {gift.name}</p>{coinsSpent ? <p className="text-xs">{BigInt(coinsSpent).toLocaleString('fr-FR')} Coins réellement débités</p> : null}</>;
+  const caption = <><p className="text-sm font-semibold text-gold">{senderName}</p><p className="text-xs">a envoyé {gift.name}{quantity > 1 ? <b className="ml-1 text-base text-gold">×{quantity}</b> : null}</p>{coinsSpent ? <p className="text-xs">{BigInt(coinsSpent).toLocaleString('fr-FR')} Coins réellement débités</p> : null}</>;
 
   if (gift.name === 'Rose') {
     return <div role="status" className="pointer-events-none absolute inset-0 z-20 overflow-hidden">

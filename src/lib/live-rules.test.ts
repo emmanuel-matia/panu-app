@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeViewer, watchIdentity, isWatchingLive, isServerGiftBroadcast, isServerArrivalBroadcast, shouldAnnounceArrival, LIVE_ARRIVAL_QUIET_MS, liveAndroidIntent, liveStatus, liveShareTitle, validLiveTracks, LIVE_COMMENT_MAX, LIVE_COMMENT_INTERVAL_SECONDS } from './live-rules';
+import { activeViewer, watchIdentity, isWatchingLive, isServerGiftBroadcast, giftBroadcastQuantity, isServerArrivalBroadcast, shouldAnnounceArrival, LIVE_ARRIVAL_QUIET_MS, liveAndroidIntent, liveStatus, liveShareTitle, validLiveTracks, LIVE_COMMENT_MAX, LIVE_COMMENT_INTERVAL_SECONDS } from './live-rules';
 describe('Live real-state rules', () => {
  it('counts playback only when visible, connected and receiving video', () => {
   const state = { playing:true, paused:false, connected:true, visible:true, readyState:4 };
@@ -54,4 +54,5 @@ describe('Live real-state rules', () => {
   expect(isServerArrivalBroadcast({...arrival,name:''},undefined)).toBe(false);
   expect(isServerArrivalBroadcast({...arrival,name:'x'.repeat(61)},undefined)).toBe(false);
  });
+  it('affiche la quantité annoncée par le serveur, sinon 1', () => { expect(giftBroadcastQuantity(5)).toBe(5); expect(giftBroadcastQuantity(99)).toBe(99); expect(giftBroadcastQuantity(100)).toBe(1); expect(giftBroadcastQuantity('5')).toBe(1); expect(giftBroadcastQuantity(undefined)).toBe(1); });
 });
