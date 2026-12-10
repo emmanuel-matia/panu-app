@@ -8,7 +8,9 @@
 - [x] Essai à deux comptes jetables (navigateur) : appel audio, appel vidéo décroché par lien de notification, fin synchronisée, appel sans réponse → Manqué ; compilation Android de vérification réussie.
 - [x] AAB versionCode 4 compilé et signé avec la clé PANU existante ; identifiant site.panu.app, cible API 36, certificat, bundletool et configuration Firebase intégrée vérifiés. Livré sous panu-android/v1.1.0-code4/PANU-release.aab ; aucun APK généré.
 - [x] Android : rappel d'autorisation après un refus avec ouverture directe du réglage, demande d'affichage plein écran (Android 14+), sonnerie de secours si l'alerte du téléphone n'arrive pas ; 20 tests de règles réussis, non essayé sur téléphone.
-- [ ] AAB versionCode 5 (1.1.0) à compiler, signer et vérifier.
+- [x] AAB versionCode 5 (1.1.0) compilé, signé avec la clé PANU existante et vérifié (site.panu.app, cible API 36, Firebase, plein écran) ; livré sous panu-android/v1.1.0-code5/PANU-release.aab. Remplace le code 4.
+- [ ] Publier le site (corrections Android du 10 décembre après-midi non publiées).
+- [ ] Play Console : déclarer l'usage plein écran (appels) et les contacts, puis envoyer l'empreinte SHA-256 de la clé de signature Google Play pour assetlinks.json.
 - [ ] Essais sur deux téléphones par le fondateur après distribution et publication : inscription confirmée, application fermée, écran verrouillé, contacts.
 - [ ] Publier le site après chaque correction des notifications (dernière publication vérifiée : 12c82bf, 10 décembre 12 h 35 UTC).
 
