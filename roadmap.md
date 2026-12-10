@@ -7,8 +7,8 @@
 - [ ] Play Console : dix produits `panu_coins_*`, profil marchand, testeurs, AAB code 6 en test interne : attend le fondateur.
 - [ ] Premier achat réel vérifié, puis ouverture du moyen Google Play (validation en base).
 - [ ] Publier le site pour que la vérification horaire des remboursements et la nouvelle page Paiements soient en ligne.
-- [ ] Étape suivante (après réponses du fondateur) : abonnements payants aux créateurs.
-- [ ] Étape suivante (après réponses du fondateur) : demandes de retrait des créateurs (aucun prestataire de versement connecté).
+- [ ] Abonnements payants aux créateurs en Coins : paliers 2/5/10/20 $ choisis par le créateur (réponse du 11 déc.) ; attend le nombre de Coins par palier et la vérification des règles Google Play.
+- [x] Demandes de retrait des créateurs : minimum 20 USD, demande dans Paiements, approbation et versement manuels par le fondateur (Espace fondateur → Monétisation). Aucun prestataire automatique connecté.
 - [ ] Notifications instantanées de Google (Pub/Sub) : facultatif, non construit ; la lecture horaire couvre déjà les remboursements.
 
 ## Interface LIVE plein écran — 10 décembre 2026

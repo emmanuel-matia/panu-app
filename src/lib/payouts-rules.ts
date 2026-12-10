@@ -1,0 +1,54 @@
+import { z } from "zod";
+import { toMinorUnits } from "./coins-rules";
+
+/** Withdrawal methods chosen by the founder; every payout is paid by hand, none is automated. */
+export const PAYOUT_METHODS = [
+  { value: "mobile_money", label: "Mobile Money", services: ["Airtel Money", "M-Pesa", "Orange Money", "Afrimoney"], accountLabel: "Numéro Mobile Money (avec indicatif du pays)" },
+  { value: "aggregator", label: "Plateforme de paiement", services: ["Moko Afrika"], accountLabel: "Numéro ou identifiant du compte" },
+  { value: "bank_transfer", label: "Banque ou transfert international", services: ["Virement bancaire local", "Virement bancaire international", "Service de transfert d’argent", "Carte ou portefeuille numérique"], accountLabel: "IBAN, numéro de compte ou identifiant" },
+] as const;
+export const OTHER_SERVICE = "__autre__";
+export const PAYOUT_STATUS_LABELS: Record<string, string> = {
+  requested: "En cours de vérification", approved: "Approuvée, versement à venir", paid: "Payée", rejected: "Refusée", cancelled: "Annulée",
+};
+const integerString = z.union([z.string().regex(/^-?\d+$/), z.number().int().safe()]).transform(String);
+const balanceSchema = z.object({ currency: z.string(), exponent: z.number().int(), earned_minor: integerString, reserved_minor: integerString, paid_minor: integerString, available_minor: integerString, minimum_minor: integerString.nullable() });
+const requestSchema = z.object({
+  id: z.string().uuid(), currency: z.string(), exponent: z.number().int(), amount_minor: integerString, method: z.string(), provider: z.string(), country: z.string(),
+  holder: z.string(), account: z.string(), status: z.string(), payment_reference: z.string().nullable(), decision_note: z.string(), created_at: z.string(), decided_at: z.string().nullable(), paid_at: z.string().nullable(),
+});
+export const payoutSummarySchema = z.object({
+  balances: z.array(balanceSchema), requests: z.array(requestSchema),
+  minimums: z.array(z.object({ currency: z.string(), exponent: z.number().int(), minimum_minor: integerString })),
+});
+export const adminPayoutsSchema = z.array(requestSchema.extend({ user_id: z.string().uuid(), username: z.string(), display_name: z.string().nullable(), earned_minor: integerString.nullable(), paid_minor: integerString.nullable() }));
+export type PayoutBalance = z.infer<typeof balanceSchema>;
+export type PayoutSummary = z.infer<typeof payoutSummarySchema>;
+export type AdminPayout = z.infer<typeof adminPayoutsSchema>[number];
+
+export const payoutRequestSchema = z.object({
+  requestId: z.string().uuid(), currency: z.string().regex(/^[A-Z]{3}$/), amountMinor: z.string().regex(/^[1-9]\d{0,12}$/),
+  method: z.enum(["mobile_money", "aggregator", "bank_transfer", "other"]),
+  provider: z.string().trim().min(2, "Indiquez le service de paiement").max(60),
+  country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "Code pays à deux lettres requis (ex. CD)"),
+  holder: z.string().trim().min(2, "Indiquez le nom du titulaire du compte").max(120),
+  account: z.string().trim().min(4, "Indiquez le numéro ou l’identifiant du compte").max(120),
+});
+export const payoutDecisionSchema = z.object({
+  id: z.string().uuid(), action: z.enum(["approve", "reject", "pay"]), reference: z.string().trim().max(160).default(""), note: z.string().trim().max(300).default(""),
+}).superRefine((v, ctx) => {
+  if (v.action === "reject" && v.note.length < 4) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["note"], message: "Indiquez le motif du refus" });
+  if (v.action === "pay" && v.reference.length < 4) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reference"], message: "Référence du versement requise (4 à 160 caractères)" });
+});
+
+export type PayoutCheck = { ok: true; amountMinor: string } | { ok: false; reason: string };
+/** Mirror of the database rule, for an immediate message; the database stays the authority. */
+export function checkPayoutAmount(amount: string, balance: Pick<PayoutBalance, "exponent" | "available_minor" | "minimum_minor">, hasOpenRequest: boolean): PayoutCheck {
+  if (balance.minimum_minor === null) return { ok: false, reason: "Les retraits ne sont pas encore ouverts dans cette devise." };
+  if (hasOpenRequest) return { ok: false, reason: "Une demande de retrait est déjà en cours." };
+  let minor: bigint;
+  try { minor = BigInt(toMinorUnits(amount.trim().replace(",", "."), balance.exponent)); } catch { return { ok: false, reason: "Montant invalide." }; }
+  if (minor < BigInt(balance.minimum_minor)) return { ok: false, reason: "Montant inférieur au minimum de retrait." };
+  if (minor > BigInt(balance.available_minor)) return { ok: false, reason: "Montant supérieur à vos revenus disponibles." };
+  return { ok: true, amountMinor: minor.toString() };
+}

@@ -1,0 +1,80 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Note } from "@/components/settings/controls";
+import { formatGiftMoney } from "@/lib/gifts-data";
+import { cancelPayout, getPayouts, requestPayout } from "@/lib/payouts.functions";
+import { checkPayoutAmount, OTHER_SERVICE, PAYOUT_METHODS, PAYOUT_STATUS_LABELS, payoutRequestSchema } from "@/lib/payouts-rules";
+import { CoinField, CoinSelect } from "./CoinControls";
+
+/** Creator side of manual withdrawals: real balances, one open request, paid by the founder by hand. */
+export function PayoutPanel() {
+  const fetch = useServerFn(getPayouts);
+  const send = useServerFn(requestPayout);
+  const cancel = useServerFn(cancelPayout);
+  const cache = useQueryClient();
+  const q = useQuery({ queryKey: ["payouts"], queryFn: () => fetch() });
+  const [open, setOpen] = useState(false);
+  const [currency, setCurrency] = useState("");
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<string>("mobile_money");
+  const [service, setService] = useState<string>("Airtel Money");
+  const [other, setOther] = useState("");
+  const [country, setCountry] = useState("CD");
+  const [holder, setHolder] = useState("");
+  const [account, setAccount] = useState("");
+  const request = useRef<string | null>(null);
+  const refresh = () => { void cache.invalidateQueries({ queryKey: ["payouts"] }); };
+  const submit = useMutation({ mutationFn: (input: Parameters<typeof send>[0]) => send(input), onSuccess: () => { request.current = null; setOpen(false); setAmount(""); refresh(); toast.success("Demande de retrait envoyée"); }, onError: (e) => toast.error(e.message) });
+  const undo = useMutation({ mutationFn: (id: string) => cancel({ data: { id } }), onSuccess: () => { refresh(); toast.success("Demande annulée"); }, onError: (e) => toast.error(e.message) });
+  if (q.isPending) return <Note>Chargement de vos retraits…</Note>;
+  if (q.isError || !q.data) return <p role="alert" className="text-sm text-destructive">Vos retraits ne peuvent pas être confirmés pour l’instant.</p>;
+  const { balances, requests, minimums } = q.data;
+  const withdrawable = balances.filter((b) => b.minimum_minor !== null);
+  const balance = withdrawable.find((b) => b.currency === currency) ?? withdrawable[0];
+  const hasOpen = balance ? requests.some((r) => r.currency === balance.currency && ["requested", "approved"].includes(r.status)) : false;
+  const canAsk = Boolean(balance && balance.minimum_minor !== null && !hasOpen && BigInt(balance.available_minor) >= BigInt(balance.minimum_minor));
+  const def = PAYOUT_METHODS.find((m) => m.value === method) ?? PAYOUT_METHODS[0];
+  const minimumText = minimums.map((m) => formatGiftMoney(m.minimum_minor, m.exponent, m.currency)).join(" · ");
+  function submitForm() {
+    if (!balance) return;
+    const check = checkPayoutAmount(amount, balance, hasOpen);
+    if (!check.ok) { toast.error(check.reason); return; }
+    request.current ??= crypto.randomUUID();
+    const input = payoutRequestSchema.safeParse({ requestId: request.current, currency: balance.currency, amountMinor: check.amountMinor, method, provider: service === OTHER_SERVICE ? other : service, country, holder, account });
+    if (!input.success) { toast.error(input.error.errors[0]?.message ?? "Demande invalide"); return; }
+    submit.mutate({ data: input.data });
+  }
+  return <div className="space-y-3 border-t border-border py-3">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><p className="min-w-0 text-sm font-medium text-foreground">Retraits</p><span className="shrink-0 rounded-full border border-gold/50 px-2 py-0.5 text-xs text-gold">Traités à la main</span></div>
+    <p className="text-xs leading-relaxed text-muted-foreground">Minimum de retrait : {minimumText || "non défini"}. Chaque demande est vérifiée puis payée manuellement par PANU ; aucun versement n’est automatique.</p>
+    {!balances.length ? <p className="text-sm text-muted-foreground">Aucun revenu à retirer pour l’instant.</p> : <ul className="divide-y divide-border">{balances.map((b) => <li key={`${b.currency}:${b.exponent}`} className="space-y-0.5 py-2 text-sm">
+      <p>Disponible : <b className="text-gold">{formatGiftMoney(BigInt(b.available_minor) < 0n ? "0" : b.available_minor, b.exponent, b.currency)}</b></p>
+      <p className="text-xs text-muted-foreground">En cours de retrait : {formatGiftMoney(b.reserved_minor, b.exponent, b.currency)} · Déjà versé : {formatGiftMoney(b.paid_minor, b.exponent, b.currency)}</p>
+      {b.minimum_minor === null ? <p className="text-xs text-muted-foreground">Les retraits ne sont pas encore ouverts dans cette devise.</p> : null}
+    </li>)}</ul>}
+    {canAsk && !open ? <Button size="sm" onClick={() => { setCurrency(balance?.currency ?? ""); setOpen(true); }}>Demander un retrait</Button> : null}
+    {balance && !canAsk && !hasOpen && balance.minimum_minor !== null ? <p className="text-xs text-muted-foreground">Le retrait s’ouvre dès que vos revenus disponibles atteignent {formatGiftMoney(balance.minimum_minor, balance.exponent, balance.currency)}.</p> : null}
+    {open && balance ? <form onSubmit={(e) => { e.preventDefault(); submitForm(); }} className="space-y-3" aria-label="Demande de retrait">
+      {withdrawable.length > 1 ? <CoinSelect label="Devise" value={balance.currency} onChange={setCurrency} options={withdrawable.map((b) => ({ value: b.currency, label: b.currency }))} /> : null}
+      <CoinField label={`Montant à retirer (${balance.currency})`}><Input required inputMode="decimal" maxLength={17} value={amount} onChange={(e) => { setAmount(e.target.value); request.current = null; }} /></CoinField>
+      <CoinSelect label="Méthode de retrait" value={method} onChange={(v) => { setMethod(v); setService(PAYOUT_METHODS.find((m) => m.value === v)?.services[0] ?? OTHER_SERVICE); }} options={PAYOUT_METHODS.map((m) => ({ value: m.value, label: m.label }))} />
+      <CoinSelect label="Service" value={service} onChange={setService} options={[...def.services.map((s) => ({ value: s, label: s })), { value: OTHER_SERVICE, label: "Autre service de mon pays" }]} />
+      {service === OTHER_SERVICE ? <CoinField label="Nom du service"><Input required maxLength={60} value={other} onChange={(e) => setOther(e.target.value)} /></CoinField> : null}
+      <CoinField label="Pays du compte (code à deux lettres, ex. CD)"><Input required maxLength={2} value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} /></CoinField>
+      <CoinField label="Nom du titulaire du compte"><Input required maxLength={120} value={holder} onChange={(e) => setHolder(e.target.value)} /></CoinField>
+      <CoinField label={def.accountLabel}><Input required maxLength={120} value={account} onChange={(e) => setAccount(e.target.value)} /></CoinField>
+      <div className="flex gap-2"><Button type="submit" size="sm" disabled={submit.isPending}>{submit.isPending ? "Envoi…" : "Envoyer la demande"}</Button><Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>Fermer</Button></div>
+    </form> : null}
+    {requests.length ? <div><h4 className="text-xs font-semibold text-muted-foreground">Mes demandes de retrait</h4><ul className="divide-y divide-border">{requests.map((r) => <li key={r.id} className="space-y-1 py-2 text-sm">
+      <div className="flex items-start justify-between gap-3"><span className="font-semibold">{formatGiftMoney(r.amount_minor, r.exponent, r.currency)}</span><span className={`text-xs ${r.status === "paid" ? "text-accent" : r.status === "rejected" ? "text-destructive" : "text-muted-foreground"}`}>{PAYOUT_STATUS_LABELS[r.status] ?? r.status}</span></div>
+      <p className="break-all text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString("fr-FR")} · {r.provider} · {r.account}</p>
+      {r.payment_reference ? <p className="break-all text-xs text-muted-foreground">Référence du versement : {r.payment_reference}</p> : null}
+      {r.decision_note ? <p className="text-xs text-muted-foreground">Note de PANU : {r.decision_note}</p> : null}
+      {r.status === "requested" ? <Button size="sm" variant="outline" disabled={undo.isPending} onClick={() => undo.mutate(r.id)}>Annuler ma demande</Button> : null}
+    </li>)}</ul></div> : null}
+  </div>;
+}

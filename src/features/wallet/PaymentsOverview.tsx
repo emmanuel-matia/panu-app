@@ -6,6 +6,7 @@ import { Card, Note } from "@/components/settings/controls";
 import { getCoins } from "@/lib/coins.functions";
 import { getGiftSummary } from "@/lib/gifts.functions";
 import { formatGiftMoney } from "@/lib/gifts-data";
+import { PayoutPanel } from "./PayoutPanel";
 import { playPurchaseStage, PLAY_STAGE_LABELS } from "@/lib/play-billing-rules";
 
 function State({ label, state, tone, children }: { label: string; state: string; tone: "on" | "wait" | "off"; children: string }) {
@@ -39,10 +40,10 @@ export function PaymentsOverview() {
     <Card title="Règlements">
       {revenue.isPending ? <Note>Chargement de vos revenus…</Note> : revenue.isError || !revenue.data ? <p role="alert" className="text-sm text-destructive">Vos revenus ne peuvent pas être confirmés pour l’instant.</p> : <>
         <p className="text-sm text-muted-foreground">Cadeaux reçus : <b className="text-foreground">{revenue.data.received.toLocaleString("fr-FR")}</b></p>
-        <State label="Revenus des cadeaux" state={revenue.data.currencies.length ? "En attente" : "Aucun revenu"} tone={revenue.data.currencies.length ? "wait" : "off"}>{revenue.data.currencies.length ? `${revenue.data.currencies.map((c) => formatGiftMoney(c.pending_minor, c.exponent, c.currency)).join(" · ")} calculés sur les paiements réellement encaissés, après frais.` : "Aucun cadeau payé avec des Coins achetés ne vous a encore été envoyé."}</State>
+        <State label="Revenus des cadeaux" state={revenue.data.currencies.length ? "Enregistrés" : "Aucun revenu"} tone={revenue.data.currencies.length ? "wait" : "off"}>{revenue.data.currencies.length ? `${revenue.data.currencies.map((c) => formatGiftMoney(c.pending_minor, c.exponent, c.currency)).join(" · ")} calculés sur les paiements réellement encaissés, après frais.` : "Aucun cadeau payé avec des Coins achetés ne vous a encore été envoyé."}</State>
       </>}
       <State label="Revenus des abonnements" state="Non ouvert" tone="off">Les abonnements payants aux créateurs ne sont pas encore proposés sur PANU.</State>
-      <State label="Retraits" state="Fermés" tone="off">Aucun service de versement n’est connecté à PANU. Vos revenus restent enregistrés en attente ; aucune demande de retrait ne peut être déposée pour l’instant.</State>
+      <PayoutPanel />
       <Button asChild variant="outline"><Link to="/cadeaux">Voir mes cadeaux reçus et envoyés</Link></Button>
     </Card>
     <Card>

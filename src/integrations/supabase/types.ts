@@ -1994,6 +1994,103 @@ export type Database = {
           },
         ]
       }
+      payout_minimums: {
+        Row: {
+          currency: string
+          exponent: number
+          minimum_minor: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          currency: string
+          exponent: number
+          minimum_minor: number
+          updated_at?: string
+        }
+        Update: {
+          currency?: string
+          exponent?: number
+          minimum_minor?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payout_requests: {
+        Row: {
+          account: string
+          amount_minor: number
+          country: string
+          created_at: string
+          currency: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string
+          exponent: number
+          holder: string
+          id: string
+          method: string
+          paid_at: string | null
+          payment_reference: string | null
+          provider: string
+          request_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account: string
+          amount_minor: number
+          country: string
+          created_at?: string
+          currency: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          exponent: number
+          holder: string
+          id?: string
+          method: string
+          paid_at?: string | null
+          payment_reference?: string | null
+          provider: string
+          request_id: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account?: string
+          amount_minor?: number
+          country?: string
+          created_at?: string
+          currency?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          exponent?: number
+          holder?: string
+          id?: string
+          method?: string
+          paid_at?: string | null
+          payment_reference?: string | null
+          provider?: string
+          request_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payout_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       phone_lookup: {
         Row: {
           discoverable: boolean
@@ -3935,6 +4032,43 @@ export type Database = {
         Args: { _recipient: string }
         Returns: string
       }
+      payout_admin_decide: {
+        Args: {
+          _action: string
+          _id: string
+          _note?: string
+          _reference?: string
+        }
+        Returns: Json
+      }
+      payout_admin_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      payout_balances: {
+        Args: { _user: string }
+        Returns: {
+          available_minor: number
+          currency: string
+          earned_minor: number
+          exponent: number
+          minimum_minor: number
+          paid_minor: number
+          reserved_minor: number
+        }[]
+      }
+      payout_cancel: { Args: { _id: string }; Returns: Json }
+      payout_request: {
+        Args: {
+          _account: string
+          _amount_minor: number
+          _country: string
+          _currency: string
+          _holder: string
+          _method: string
+          _provider: string
+          _request: string
+        }
+        Returns: Json
+      }
+      payout_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       phone_key: { Args: { _raw: string }; Returns: string }
       post_view_counts: {
         Args: { _ids: string[] }

@@ -477,6 +477,13 @@
       "when": 1796941949710,
       "tag": "0067_coin_refunds_verified",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796946230839,
+      "tag": "0068_creator_payout_requests",
+      "breakpoints": true
     }
   ]
 }
