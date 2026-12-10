@@ -84,3 +84,10 @@ describe('demande de sonnerie', () => {
     expect(pushPrompt({ ...base, state: 'default', native: false, asked: false })).toBe('push');
   });
 });
+
+import { PUSH_DEVICE_MAX_AGE_MS } from './push-rules';
+describe('téléphone inscrit mais PANU non ouvert', () => {
+  it('continue de sonner bien au-delà de 30 jours, jusqu’à la limite de Firebase', () => {
+    expect(PUSH_DEVICE_MAX_AGE_MS).toBe(270 * 24 * 60 * 60 * 1000);
+  });
+});

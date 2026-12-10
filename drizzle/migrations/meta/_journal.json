@@ -435,6 +435,13 @@
       "when": 1796900455179,
       "tag": "0061_push_call_ended_event",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796907357131,
+      "tag": "0062_push_device_inactivity_270_days",
+      "breakpoints": true
     }
   ]
 }

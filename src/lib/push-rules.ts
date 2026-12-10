@@ -89,3 +89,10 @@ export function pushPrompt(o: { state: 'granted' | 'denied' | 'default' | 'unsup
   if (o.native) return o.asked || o.state === 'denied' ? 'push' : '';
   return o.state === 'default' ? 'push' : '';
 }
+
+/**
+ * Un téléphone inscrit continue de sonner même si PANU n'a pas été ouvert depuis longtemps : la limite suit celle de
+ * Firebase (270 jours sans activité) ; une inscription réellement morte est supprimée dès que Firebase la refuse.
+ * Même durée dans `my_push_devices` et `admin_push_status` (base).
+ */
+export const PUSH_DEVICE_MAX_AGE_MS = 270 * 86400_000;

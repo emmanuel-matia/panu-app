@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { callReach, type CallReach, callPushAllowed, messagePreview, pushBody, pushTitle, safePushPath, stalePushToken } from './push-rules';
+import { callReach, type CallReach, callPushAllowed, messagePreview, pushBody, pushTitle, safePushPath, stalePushToken, PUSH_DEVICE_MAX_AGE_MS } from './push-rules';
 
 export function verifyPushWebhook(value: string | null, secret: string): boolean {
   if (!value) return false;
@@ -72,7 +72,7 @@ export async function dispatchPushEvent(eventId: string) {
       }
     }
     const ttl = String(Math.max(1, Math.min(86400, Math.floor((Date.parse(event.expires_at) - Date.now()) / 1000))));
-    const devices = await db.from('communication_push_devices').select('id,token').eq('user_id', event.user_id).eq('enabled', true).gte('updated_at', new Date(Date.now() - 30 * 86400_000).toISOString()).order('updated_at', { ascending: false }).limit(100);
+    const devices = await db.from('communication_push_devices').select('id,token').eq('user_id', event.user_id).eq('enabled', true).gte('updated_at', new Date(Date.now() - PUSH_DEVICE_MAX_AGE_MS).toISOString()).order('updated_at', { ascending: false }).limit(100);
     if (devices.error) throw new Error(devices.error.message);
     const results = await Promise.all((devices.data ?? []).map(async device => {
       const insert = await db.from('push_deliveries').insert({ event_id: event.id, device_id: device.id, user_id: event.user_id }).select('id').single();
@@ -132,7 +132,7 @@ export async function callReachFor(callId: string, userId: string): Promise<Call
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
   const call = await db.from('private_calls').select('caller_id,callee_id,status').eq('id', callId).maybeSingle();
   if (call.error || !call.data || call.data.caller_id !== userId || call.data.status !== 'ringing') return null;
-  const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+  const since = new Date(Date.now() - PUSH_DEVICE_MAX_AGE_MS).toISOString();
   const [devices, events] = await Promise.all([
     db.from('communication_push_devices').select('id', { count: 'exact', head: true }).eq('user_id', call.data.callee_id).eq('enabled', true).gte('updated_at', since),
     db.from('push_events').select('id').eq('type', 'incoming-call').eq('source_id', callId).eq('user_id', call.data.callee_id),
