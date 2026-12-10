@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Note } from "@/components/settings/controls";
 import { formatGiftMoney } from "@/lib/gifts-data";
 import { cancelPayout, getPayouts, requestPayout } from "@/lib/payouts.functions";
-import { checkPayoutAmount, OTHER_SERVICE, PAYOUT_METHODS, PAYOUT_STATUS_LABELS, payoutRequestSchema } from "@/lib/payouts-rules";
+import { checkPayoutAmount, OTHER_SERVICE, PAYOUT_METHODS, PAYOUT_STATUS_LABELS, payoutCriterionText, payoutEligible, payoutMonthlyLeft, payoutRequestSchema } from "@/lib/payouts-rules";
 import { CoinField, CoinSelect } from "./CoinControls";
 
 /** Creator side of manual withdrawals: real balances, one open request, paid by the founder by hand. */
@@ -32,11 +32,13 @@ export function PayoutPanel() {
   const undo = useMutation({ mutationFn: (id: string) => cancel({ data: { id } }), onSuccess: () => { refresh(); toast.success("Demande annulée"); }, onError: (e) => toast.error(e.message) });
   if (q.isPending) return <Note>Chargement de vos retraits…</Note>;
   if (q.isError || !q.data) return <p role="alert" className="text-sm text-destructive">Vos retraits ne peuvent pas être confirmés pour l’instant.</p>;
-  const { balances, requests, minimums } = q.data;
+  const { balances, requests, minimums, rules, eligibility } = q.data;
+  const eligible = payoutEligible(eligibility);
+  const monthLeft = payoutMonthlyLeft(q.data.month_count, rules.monthly_max);
   const withdrawable = balances.filter((b) => b.minimum_minor !== null);
   const balance = withdrawable.find((b) => b.currency === currency) ?? withdrawable[0];
   const hasOpen = balance ? requests.some((r) => r.currency === balance.currency && ["requested", "approved"].includes(r.status)) : false;
-  const canAsk = Boolean(balance && balance.minimum_minor !== null && !hasOpen && BigInt(balance.available_minor) >= BigInt(balance.minimum_minor));
+  const canAsk = Boolean(eligible && monthLeft > 0 && balance && balance.minimum_minor !== null && !hasOpen && BigInt(balance.available_minor) >= BigInt(balance.minimum_minor));
   const def = PAYOUT_METHODS.find((m) => m.value === method) ?? PAYOUT_METHODS[0];
   const minimumText = minimums.map((m) => formatGiftMoney(m.minimum_minor, m.exponent, m.currency)).join(" · ");
   function submitForm() {
@@ -50,14 +52,20 @@ export function PayoutPanel() {
   }
   return <div className="space-y-3 border-t border-border py-3">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><p className="min-w-0 text-sm font-medium text-foreground">Retraits</p><span className="shrink-0 rounded-full border border-gold/50 px-2 py-0.5 text-xs text-gold">Traités à la main</span></div>
-    <p className="text-xs leading-relaxed text-muted-foreground">Minimum de retrait : {minimumText || "non défini"}. Chaque demande est vérifiée puis payée manuellement par PANU ; aucun versement n’est automatique.</p>
+    <p className="text-xs leading-relaxed text-muted-foreground">Minimum de retrait : {minimumText || "non défini"}. Maximum : {rules.monthly_max} retraits par mois ({monthLeft} restant{monthLeft > 1 ? "s" : ""} ce mois-ci). Un gain devient retirable {rules.hold_days} jours après sa réception. Chaque demande est vérifiée puis payée manuellement par PANU ; aucun versement n’est automatique.</p>
+    <div><h4 className="text-xs font-semibold text-muted-foreground">Conditions de retrait</h4><ul aria-label="Conditions de retrait" className="divide-y divide-border">{eligibility.map((c) => { const t = payoutCriterionText(c); return <li key={c.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-2 text-sm">
+      <div className="min-w-0"><p>{t.label}</p><p className="text-xs text-muted-foreground">{t.detail}</p></div>
+      <span className={`shrink-0 text-xs ${c.state === "met" ? "text-accent" : c.state === "unmet" ? "text-destructive" : "text-muted-foreground"}`}>{c.state === "met" ? "Remplie" : c.state === "unmet" ? "Non remplie" : "Pas encore disponible"}</span>
+    </li>; })}</ul>{!eligible ? <p className="mt-2 text-xs text-muted-foreground">Le retrait s’ouvre lorsque toutes les conditions sont remplies.</p> : null}</div>
     {!balances.length ? <p className="text-sm text-muted-foreground">Aucun revenu à retirer pour l’instant.</p> : <ul className="divide-y divide-border">{balances.map((b) => <li key={`${b.currency}:${b.exponent}`} className="space-y-0.5 py-2 text-sm">
       <p>Disponible : <b className="text-gold">{formatGiftMoney(BigInt(b.available_minor) < 0n ? "0" : b.available_minor, b.exponent, b.currency)}</b></p>
+      <p className="text-xs text-muted-foreground">En attente de sécurité ({rules.hold_days} jours) : {formatGiftMoney(b.held_minor, b.exponent, b.currency)}</p>
       <p className="text-xs text-muted-foreground">En cours de retrait : {formatGiftMoney(b.reserved_minor, b.exponent, b.currency)} · Déjà versé : {formatGiftMoney(b.paid_minor, b.exponent, b.currency)}</p>
       {b.minimum_minor === null ? <p className="text-xs text-muted-foreground">Les retraits ne sont pas encore ouverts dans cette devise.</p> : null}
     </li>)}</ul>}
     {canAsk && !open ? <Button size="sm" onClick={() => { setCurrency(balance?.currency ?? ""); setOpen(true); }}>Demander un retrait</Button> : null}
-    {balance && !canAsk && !hasOpen && balance.minimum_minor !== null ? <p className="text-xs text-muted-foreground">Le retrait s’ouvre dès que vos revenus disponibles atteignent {formatGiftMoney(balance.minimum_minor, balance.exponent, balance.currency)}.</p> : null}
+    {eligible && monthLeft === 0 ? <p className="text-xs text-muted-foreground">Vous avez atteint le maximum de {rules.monthly_max} retraits pour ce mois.</p> : null}
+    {eligible && monthLeft > 0 && balance && !canAsk && !hasOpen && balance.minimum_minor !== null ? <p className="text-xs text-muted-foreground">Le retrait s’ouvre dès que vos revenus disponibles atteignent {formatGiftMoney(balance.minimum_minor, balance.exponent, balance.currency)}.</p> : null}
     {open && balance ? <form onSubmit={(e) => { e.preventDefault(); submitForm(); }} className="space-y-3" aria-label="Demande de retrait">
       {withdrawable.length > 1 ? <CoinSelect label="Devise" value={balance.currency} onChange={setCurrency} options={withdrawable.map((b) => ({ value: b.currency, label: b.currency }))} /> : null}
       <CoinField label={`Montant à retirer (${balance.currency})`}><Input required inputMode="decimal" maxLength={17} value={amount} onChange={(e) => { setAmount(e.target.value); request.current = null; }} /></CoinField>

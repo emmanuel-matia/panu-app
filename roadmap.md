@@ -389,3 +389,9 @@
 - [ ] Produits `panu_coins_*` dans Play Console + testeurs — attend le fondateur
 - [ ] Ouverture des achats (validation du moyen Google Play) après un premier achat réel vérifié — attend la validation officielle
 - [ ] Remboursements Google (notifications en temps réel) : non traités
+
+## Règles de retrait (11 décembre)
+- [x] Délai de sécurité 7 jours, 2 retraits par mois, conditions (âge, abonnés, vues, avertissements, e-mail/téléphone) vérifiées côté serveur
+- [ ] Green Verified + identité (KYC, parcours Formule / Identité / Pièce / Envoi) — attend le contenu et les prix de l'étape « Formule »
+- [ ] Territoires éligibles — attend la liste du fondateur
+- [ ] Vérification du téléphone par SMS — aucun service SMS configuré

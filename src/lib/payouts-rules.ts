@@ -12,13 +12,19 @@ export const PAYOUT_STATUS_LABELS: Record<string, string> = {
   requested: "En cours de vérification", approved: "Approuvée, versement à venir", paid: "Payée", rejected: "Refusée", cancelled: "Annulée",
 };
 const integerString = z.union([z.string().regex(/^-?\d+$/), z.number().int().safe()]).transform(String);
-const balanceSchema = z.object({ currency: z.string(), exponent: z.number().int(), earned_minor: integerString, reserved_minor: integerString, paid_minor: integerString, available_minor: integerString, minimum_minor: integerString.nullable() });
+const balanceSchema = z.object({ currency: z.string(), exponent: z.number().int(), earned_minor: integerString, held_minor: integerString, reserved_minor: integerString, paid_minor: integerString, available_minor: integerString, minimum_minor: integerString.nullable() });
 const requestSchema = z.object({
   id: z.string().uuid(), currency: z.string(), exponent: z.number().int(), amount_minor: integerString, method: z.string(), provider: z.string(), country: z.string(),
   holder: z.string(), account: z.string(), status: z.string(), payment_reference: z.string().nullable(), decision_note: z.string(), created_at: z.string(), decided_at: z.string().nullable(), paid_at: z.string().nullable(),
 });
+const criterionSchema = z.object({
+  key: z.string(), state: z.enum(["met", "unmet", "unavailable"]),
+  required: z.number().optional(), current: z.number().optional(), days: z.number().optional(), missing: z.boolean().optional(), email: z.boolean().optional(), phone: z.boolean().optional(),
+});
+export type PayoutCriterion = z.infer<typeof criterionSchema>;
 export const payoutSummarySchema = z.object({
   balances: z.array(balanceSchema), requests: z.array(requestSchema),
+  rules: z.object({ hold_days: z.number().int(), monthly_max: z.number().int() }), month_count: z.number().int(), eligibility: z.array(criterionSchema),
   minimums: z.array(z.object({ currency: z.string(), exponent: z.number().int(), minimum_minor: integerString })),
 });
 export const adminPayoutsSchema = z.array(requestSchema.extend({ user_id: z.string().uuid(), username: z.string(), display_name: z.string().nullable(), earned_minor: integerString.nullable(), paid_minor: integerString.nullable() }));
@@ -51,4 +57,27 @@ export function checkPayoutAmount(amount: string, balance: Pick<PayoutBalance, "
   if (minor < BigInt(balance.minimum_minor)) return { ok: false, reason: "Montant inférieur au minimum de retrait." };
   if (minor > BigInt(balance.available_minor)) return { ok: false, reason: "Montant supérieur à vos revenus disponibles." };
   return { ok: true, amountMinor: minor.toString() };
+}
+
+const count = (n: number | undefined) => (n ?? 0).toLocaleString("fr-FR");
+/** Wording of each founder condition, with the member's real figures; the database decides the state. */
+export function payoutCriterionText(c: PayoutCriterion): { label: string; detail: string } {
+  switch (c.key) {
+    case "age": return { label: `Avoir ${c.required ?? 18} ans ou plus`, detail: c.state === "met" ? "Âge confirmé par votre date de naissance" : c.missing ? "Indiquez votre date de naissance dans Compte" : "Âge minimum non atteint" };
+    case "green_verified": return { label: "Green Verified actif", detail: "Vérification pas encore ouverte dans PANU" };
+    case "territory": return { label: "Territoire éligible à la monétisation", detail: "Liste des territoires pas encore définie" };
+    case "followers": return { label: `Au moins ${count(c.required)} abonnés`, detail: `${count(c.current)} abonnés actuellement` };
+    case "views": return { label: `Au moins ${count(c.required)} vues sur ${c.days ?? 60} jours`, detail: `${count(c.current)} vues sur la période` };
+    case "warnings": return { label: `Aucun avertissement pendant ${c.days ?? 90} jours`, detail: c.state === "met" ? "Aucun avertissement" : `${count(c.current)} avertissement(s) sur la période` };
+    case "contact": return { label: "Téléphone et e-mail vérifiés", detail: `E-mail ${c.email ? "vérifié" : "non vérifié"} · téléphone ${c.phone ? "vérifié" : "non vérifié"}` };
+    case "kyc": return { label: "Identité (KYC) validée", detail: "Vérification d’identité pas encore ouverte dans PANU" };
+    default: return { label: c.key, detail: "Condition inconnue" };
+  }
+}
+/** A condition without its tool ('unavailable') blocks exactly like an unmet one; an empty list never opens withdrawals. */
+export function payoutEligible(criteria: readonly PayoutCriterion[]): boolean {
+  return criteria.length > 0 && criteria.every((c) => c.state === "met");
+}
+export function payoutMonthlyLeft(monthCount: number, monthlyMax: number): number {
+  return Math.max(0, monthlyMax - Math.max(0, monthCount));
 }

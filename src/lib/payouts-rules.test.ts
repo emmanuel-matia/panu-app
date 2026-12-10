@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPayoutAmount, payoutDecisionSchema, PAYOUT_METHODS } from "./payouts-rules";
+import { checkPayoutAmount, payoutDecisionSchema, payoutEligible, payoutMonthlyLeft, PAYOUT_METHODS } from "./payouts-rules";
 
 const usd = (available: string) => ({ exponent: 2, available_minor: available, minimum_minor: "2000" });
 
@@ -30,5 +30,18 @@ describe("retraits des créateurs", () => {
   it("propose les services demandés par le fondateur", () => {
     const all = PAYOUT_METHODS.flatMap((m) => [...m.services]);
     for (const s of ["Airtel Money", "M-Pesa", "Orange Money", "Afrimoney", "Moko Afrika"]) expect(all).toContain(s);
+  });
+  it("limite à 2 retraits par mois", () => {
+    expect(payoutMonthlyLeft(0, 2)).toBe(2);
+    expect(payoutMonthlyLeft(1, 2)).toBe(1);
+    expect(payoutMonthlyLeft(2, 2)).toBe(0);
+    expect(payoutMonthlyLeft(3, 2)).toBe(0);
+  });
+  it("bloque le retrait tant qu'une condition manque ou n'est pas encore disponible", () => {
+    const met = (key: string) => ({ key, state: "met" as const });
+    expect(payoutEligible([met("age"), met("followers"), met("kyc")])).toBe(true);
+    expect(payoutEligible([met("age"), { key: "followers", state: "unmet" }])).toBe(false);
+    expect(payoutEligible([met("age"), { key: "kyc", state: "unavailable" }])).toBe(false);
+    expect(payoutEligible([])).toBe(false);
   });
 });

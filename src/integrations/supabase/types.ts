@@ -2091,6 +2091,43 @@ export type Database = {
           },
         ]
       }
+      payout_rules: {
+        Row: {
+          clean_days: number
+          hold_days: number
+          id: boolean
+          min_age: number
+          min_followers: number
+          min_views: number
+          monthly_max: number
+          updated_at: string
+          views_window_days: number
+        }
+        ComputedFields: never
+        Insert: {
+          clean_days: number
+          hold_days: number
+          id?: boolean
+          min_age: number
+          min_followers: number
+          min_views: number
+          monthly_max: number
+          updated_at?: string
+          views_window_days: number
+        }
+        Update: {
+          clean_days?: number
+          hold_days?: number
+          id?: boolean
+          min_age?: number
+          min_followers?: number
+          min_views?: number
+          monthly_max?: number
+          updated_at?: string
+          views_window_days?: number
+        }
+        Relationships: []
+      }
       phone_lookup: {
         Row: {
           discoverable: boolean
@@ -4049,12 +4086,15 @@ export type Database = {
           currency: string
           earned_minor: number
           exponent: number
+          held_minor: number
           minimum_minor: number
           paid_minor: number
           reserved_minor: number
         }[]
       }
       payout_cancel: { Args: { _id: string }; Returns: Json }
+      payout_eligibility: { Args: { _user: string }; Returns: Json }
+      payout_month_count: { Args: { _user: string }; Returns: number }
       payout_request: {
         Args: {
           _account: string
