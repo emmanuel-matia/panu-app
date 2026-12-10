@@ -356,3 +356,11 @@
 - [ ] Pages PANU CALL (audio, vidéo, groupe)
 - [ ] Bascule de la diffusion LIVE (hôte + invités interactifs, spectateurs réception seule)
 - [ ] Webhook LiveKit
+
+## Monétisation v1 (demande du 10 déc. — retraits exclus)
+- [x] Phase 1 : audit de l'existant (rapport envoyé, en attente de validation)
+- [ ] Catalogue : nouveaux cadeaux + vraies animations — attend prix et captures de référence
+- [ ] Bouton « Envoyer un cadeau » sur les publications + quantité dans les directs — attend validation
+- [ ] Google Play Billing natif (app Capacitor) + vérification serveur — attend produits Play Console et compte de service Google
+- [ ] Abonnements créateurs + contenus réservés — attend tarifs, durées, conditions
+- [ ] Espace créateur : cadeaux par origine, abonnés
