@@ -1,0 +1,22 @@
+{
+  "project_info": {
+    "project_number": "1067940457721",
+    "project_id": "panu-d2c85"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1067940457721:android:896c253fe27c69d62c8628",
+        "android_client_info": {
+          "package_name": "site.panu.app"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyDCVZkvDYPqyp0Q-gdB3IzUA8OynZfXNDc"
+        }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}

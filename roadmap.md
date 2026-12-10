@@ -4,9 +4,10 @@
 - [x] Notifications enrichies : nom, photo, aperçu du message (réglage), regroupement par conversation, Décrocher/Refuser, arrêt de la sonnerie à la réponse/refus/annulation.
 - [x] Sonnerie + vibration PANU ouvert, tonalité côté appelant.
 - [x] Code natif Android : service de notification, sonnerie du téléphone, écran verrouillé, lecture du répertoire.
-- [x] Connexion Firebase vérifiée : projet, expéditeur et clé réutilisables ; seul l'ID de l'application Android Firebase manque (demandé au fondateur).
+- [x] Configuration Firebase Android générée avec l'ID Android fourni par le fondateur et les paramètres publics existants du projet panu-d2c85.
 - [x] Essai à deux comptes jetables (navigateur) : appel audio, appel vidéo décroché par lien de notification, fin synchronisée, appel sans réponse → Manqué ; compilation Android de vérification réussie.
-- [ ] Attend l'ID Android Firebase : générer google-services.json, livrer l'AAB versionCode 3, puis essais sur deux téléphones par le fondateur (application fermée, écran verrouillé, contacts).
+- [ ] Compiler, signer et vérifier l'AAB versionCode 4 avec Firebase Android intégré.
+- [ ] Essais sur deux téléphones par le fondateur après distribution et publication : inscription confirmée, application fermée, écran verrouillé, contacts.
 - [ ] Publier le site pour mettre en ligne les nouvelles notifications.
 
 ## Application Android Capacitor — 9 décembre 2026
@@ -15,7 +16,7 @@
 - [x] `PANU-release.apk` (site.panu.app, extrait de validation Google inclus) compilé et signé avec la clé d'envoi le 10 décembre pour la validation de propriété Play Console ; non lancé sur un téléphone.
 - [ ] Essai sur téléphone réel non effectué (aucun émulateur ici) : connexion Google, passkeys, caméra/micro, appels.
 - [ ] Après création de l'app dans Play Console : ajouter l'empreinte SHA-256 de la clé Google Play à assetlinks.json.
-- [ ] Notifications en arrière-plan : code natif ajouté le 10 décembre ; reste `google-services.json` pour site.panu.app.
+- [x] Configuration native Firebase ajoutée pour site.panu.app ; réception en arrière-plan non vérifiée sur téléphone.
 
 ## Panel LIVE prioritaire — 6 décembre 2026
 - [ ] Vérifier studio, panel, accès serveur et transport existants.
