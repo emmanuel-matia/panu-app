@@ -3328,6 +3328,19 @@ export type Database = {
       }
       clear_my_phone: { Args: Record<PropertyKey, never>; Returns: undefined }
       coin_admin_data: { Args: Record<PropertyKey, never>; Returns: Json }
+      coin_admin_find_user: { Args: { _username: string }; Returns: Json }
+      coin_admin_grant: {
+        Args: {
+          _channel: string
+          _fee_minor: number
+          _note?: string
+          _price: string
+          _reference: string
+          _request: string
+          _user: string
+        }
+        Returns: Json
+      }
       coin_admin_save: { Args: { _data: Json; _kind: string }; Returns: string }
       coin_catalogue: { Args: Record<PropertyKey, never>; Returns: Json }
       coin_create_order: {

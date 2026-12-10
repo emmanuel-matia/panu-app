@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCoins, setDefaultCoinMethod, startCoinPurchase, verifyCoinPurchase } from "@/lib/coins.functions";
 import { canUseChannel, formatCoinPrice, PAYMENT_CANDIDATES } from "@/lib/coins-rules";
-import { canUsePlayChannel, type PlayProduct } from "@/lib/play-billing-rules";
+import { confirmPlayPurchase, startPlayPurchase } from "@/lib/play-billing.functions";
+import { canUsePlayChannel, playPriceMatches, type PlayProduct } from "@/lib/play-billing-rules";
 import { CoinOrderList, CoinSelect, PaymentIcon } from "./CoinControls";
 
 export function CoinsPage() {
@@ -17,6 +18,8 @@ export function CoinsPage() {
   const startPurchase = useServerFn(startCoinPurchase);
   const verifyPurchase = useServerFn(verifyCoinPurchase);
   const setDefault = useServerFn(setDefaultCoinMethod);
+  const startPlay = useServerFn(startPlayPurchase);
+  const confirmPlay = useServerFn(confirmPlayPurchase);
   const cache = useQueryClient();
   const q = useQuery({ queryKey: ["panu-coins"], queryFn: () => fetchCoins(), refetchOnWindowFocus: true });
   const [country, setCountry] = useState("CD");
@@ -27,9 +30,27 @@ export function CoinsPage() {
   const [playSupported, setPlaySupported] = useState(false);
   const [playProducts, setPlayProducts] = useState<PlayProduct[]>([]);
   const request = useRef<{ key: string; id: string } | null>(null);
+  const announce = (state: string) => {
+    if (state === "succeeded") toast.success("Paiement confirmé par Google Play : vos Coins sont crédités");
+    else if (state === "processing") toast.info("Paiement en attente chez Google Play. Vos Coins seront crédités après confirmation.");
+    else if (state === "test") toast.info("Achat de test reconnu par Google Play : aucun Coin n’est crédité");
+    else toast.info("Achat annulé : aucun Coin n’a été débité ni crédité");
+  };
   useEffect(() => {
-    // TWA referrers are a UX hint only; integrations must also enforce Play policy in their distribution configuration.
-    setPlayStore(document.referrer.startsWith("android-app://"));
+    // Purchases paid in Google Play but not yet confirmed by PANU (connection cut, app closed) are checked again here.
+    let cancelled = false;
+    void import("@/lib/play-billing.browser").then(async ({ getPlayBillingService }) => {
+      const service = getPlayBillingService();
+      if (!service) return;
+      const { purchases } = await service.pending();
+      for (const p of purchases) {
+        if (cancelled || !p.token || !p.orderId || !/^[0-9a-f-]{36}$/.test(p.orderId)) continue;
+        try { const result = await confirmPlay({ data: { orderId: p.orderId, purchaseToken: p.token } }); if (result.state === "succeeded") announce(result.state); } catch { /* shown again from the history's check button */ }
+      }
+      if (!cancelled && purchases.length) void cache.invalidateQueries({ queryKey: ["panu-coins"] });
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const data = q.data;
   const currencies = [...new Set(data?.catalogue.packs.filter((p) => p.country === country).map((p) => p.currency) ?? [])];
@@ -41,19 +62,19 @@ export function CoinsPage() {
     let cancelled = false;
     setPlayProducts([]);
     void import('@/lib/play-billing.browser').then(async ({ getPlayBillingService, getPlayProducts }) => {
-      const service = await getPlayBillingService();
-      if (cancelled) return;
-      setPlaySupported(Boolean(service));
-      if (service) {
-        setPlayStore(true);
-        const products = await getPlayProducts(service, JSON.parse(playIds) as string[]);
-        if (!cancelled) setPlayProducts(products);
-      }
+      const service = getPlayBillingService();
+      if (cancelled || !service) return;
+      setPlayStore(true);
+      const result = await getPlayProducts(service, JSON.parse(playIds) as string[]);
+      if (!cancelled) { setPlaySupported(result.available); setPlayProducts(result.products); }
     }).catch(() => { if (!cancelled) setPlayProducts([]); });
     return () => { cancelled = true; };
   }, [playIds]);
+  // Offered only when the price Google will charge on this phone is exactly the PANU price of the pack.
+  const playCandidate = playProducts.find((p) => p.itemId === selected?.google_product_id);
+  const playProduct = selected && playPriceMatches(playCandidate, selected) ? playCandidate : undefined;
   const channels = data?.catalogue.channels.filter((c) => c.country === country && c.currency === chosenCurrency) ?? [];
-  const available = channels.filter((c) => canUseChannel(c, country, chosenCurrency, data?.adapters ?? [], playStore) && (c.channel !== 'google_play' || canUsePlayChannel(c, data?.adapters ?? [], playSupported, playProducts.find((p) => p.itemId === selected?.google_product_id)?.itemId ?? null)));
+  const available = channels.filter((c) => canUseChannel(c, country, chosenCurrency, data?.adapters ?? [], playStore) && (c.channel !== 'google_play' || canUsePlayChannel(c, data?.adapters ?? [], playSupported, playProduct?.itemId ?? null)));
   const countries = [...new Set(["CD", ...(data?.catalogue.packs.map((p) => p.country) ?? []), ...(data?.catalogue.channels.map((c) => c.country) ?? [])])];
   const purchase = useMutation({ mutationFn: async () => {
     if (!selected || !available.some((c) => c.id === channelId)) throw new Error("Sélectionnez un pack et un moyen de paiement disponible");
@@ -61,13 +82,32 @@ export function CoinsPage() {
     if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
     const current = request.current;
     if (!current) throw new Error("Référence d’achat indisponible");
-    return startPurchase({ data: { priceId: selected.id, channelId, requestId: current.id } });
+    if (available.find((c) => c.id === channelId)?.channel === "google_play") {
+      const { getPlayBillingService } = await import("@/lib/play-billing.browser");
+      const service = getPlayBillingService();
+      if (!service || !playProduct) throw new Error("Google Play Billing indisponible sur cet appareil");
+      const order = await startPlay({ data: { priceId: selected.id, requestId: current.id } });
+      const bought = await service.purchase({ productId: order.productId, accountId: order.accountId, orderId: order.orderId });
+      request.current = null;
+      if (bought.state === "cancelled" || !bought.token) return { url: null, play: "cancelled" };
+      // Google's screen is not a proof: the server reads the purchase from Google before any credit.
+      const confirmed = await confirmPlay({ data: { orderId: order.orderId, purchaseToken: bought.token } });
+      return { url: null, play: confirmed.state };
+    }
+    return { ...(await startPurchase({ data: { priceId: selected.id, channelId, requestId: current.id } })), play: null };
   }, onSuccess: (result) => {
     void cache.invalidateQueries({ queryKey: ["panu-coins"] });
-    if (result.url) window.location.assign(result.url);
+    if (result.play) announce(result.play);
+    else if (result.url) window.location.assign(result.url);
     else toast.info("Consultez le statut de cet achat dans votre historique");
   }, onError: (error) => toast.error(error.message) });
-  const verify = useMutation({ mutationFn: (orderId: string) => verifyPurchase({ data: { orderId } }), onSuccess: () => { void cache.invalidateQueries({ queryKey: ["panu-coins"] }); toast.info("Statut du paiement vérifié"); }, onError: (e) => toast.error(e.message) });
+  const verify = useMutation({ mutationFn: async (orderId: string) => {
+    if (data?.wallet.orders.find((o) => o.id === orderId)?.channel !== "google_play") return verifyPurchase({ data: { orderId } });
+    const { getPlayBillingService } = await import("@/lib/play-billing.browser");
+    const token = (await getPlayBillingService()?.pending())?.purchases.find((p) => p.orderId === orderId)?.token;
+    if (!token) throw new Error("Aucun paiement Google Play trouvé pour cet achat sur cet appareil");
+    return confirmPlay({ data: { orderId, purchaseToken: token } });
+  }, onSuccess: () => { void cache.invalidateQueries({ queryKey: ["panu-coins"] }); toast.info("Statut du paiement vérifié"); }, onError: (e) => toast.error(e.message) });
   const defaultMethod = useMutation({ mutationFn: (id: string) => setDefault({ data: { id } }), onSuccess: () => { void cache.invalidateQueries({ queryKey: ["panu-coins"] }); }, onError: (e) => toast.error(e.message) });
 
   return <AppShell title="PANU Coins" subtitle="Votre portefeuille" headerAction={<Button variant="ghost" size="icon" title="Actualiser le portefeuille" aria-label="Actualiser le portefeuille" onClick={() => void q.refetch()} disabled={q.isFetching}><RefreshCw className={q.isFetching ? "animate-spin" : ""} /></Button>}>
@@ -92,7 +132,7 @@ export function CoinsPage() {
                 const usable = available.some((a) => a.id === c.id);
                 return <Button key={c.id} variant="ghost" disabled={!usable} aria-pressed={channelId === c.id} onClick={() => setChannelId(c.id)} className="flex h-auto min-h-16 w-full justify-start whitespace-normal px-0 py-3 text-left disabled:opacity-70"><PaymentIcon channel={c.channel} /><span className="min-w-0 flex-1"><span className="block font-semibold">{c.name}</span><span className="text-xs text-muted-foreground">{usable ? `${c.country} · ${c.currency}` : "Non opérationnel · intégration à valider"}</span></span>{channelId === c.id ? <Check className="text-gold" /> : null}</Button>;
               }) : PAYMENT_CANDIDATES.filter((c) => country === "CD" || c.channel !== "mobile_money").map((c) => <div key={c.name} className="flex min-h-16 items-center gap-3 py-3"><PaymentIcon channel={c.channel} /><div><p className="text-sm font-semibold">{c.name}</p><p className="text-xs text-muted-foreground">Non opérationnel · intégration requise</p></div></div>)}</div>
-              {playStore ? <p className="mt-3 text-xs text-muted-foreground">{playSupported ? 'Google Play détecté. Les achats restent fermés tant que les produits et la vérification des transactions ne sont pas validés.' : 'Google Play Billing indisponible dans cette version Android. Aucun achat externe ne sera ouvert.'}</p> : <p className="mt-3 text-xs text-muted-foreground">Les achats Google Play nécessitent l’application PANU installée depuis le Play Store. Visa dépend des moyens proposés par Google pour votre pays.</p>}
+              {playStore ? <p className="mt-3 text-xs text-muted-foreground">{available.some((c) => c.channel === 'google_play') ? 'Paiement par Google Play, avec les moyens que Google propose dans votre pays (dont Visa lorsqu’elle est disponible).' : playSupported ? 'Google Play détecté. Les achats restent fermés tant que les produits et la vérification des transactions ne sont pas validés.' : 'Google Play Billing indisponible dans cette version Android. Aucun achat externe ne sera ouvert.'}</p> : <p className="mt-3 text-xs text-muted-foreground">Les achats Google Play nécessitent l’application PANU installée depuis le Play Store. Visa dépend des moyens proposés par Google pour votre pays.</p>}
             </section>
             <div className="sticky bottom-24 z-10 space-y-2 border-t border-border bg-background py-3"><Button size="lg" className="w-full" disabled={!selected || !available.some((c) => c.id === channelId) || purchase.isPending} onClick={() => purchase.mutate()}><Plus />{purchase.isPending ? "Préparation…" : selected ? `Recharger · ${formatCoinPrice(selected.amount_minor, selected.exponent, selected.currency)}` : "Recharger"}</Button><p className="text-center text-xs text-muted-foreground">{available.length ? "Crédit après confirmation du paiement uniquement." : "Les achats ne sont pas encore ouverts."}</p></div>
           </TabsContent>

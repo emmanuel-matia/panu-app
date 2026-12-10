@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { adminCoinsSchema, catalogueSchema, coinOrderSchema, walletSchema } from "./coins-data";
-import { assertMatchingProof, channelConfigSchema, configSchema, packConfigSchema, priceConfigSchema, providerProofSchema, toMinorUnits } from "./coins-rules";
+import { assertMatchingProof, channelConfigSchema, coinGrantSchema, configSchema, FOUNDER_PROVIDER, packConfigSchema, priceConfigSchema, providerProofSchema, toMinorUnits, toMinorUnitsOrZero } from "./coins-rules";
 import { providerNetProofSchema } from './gifts-data';
 
 export const getCoins = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
@@ -10,13 +10,29 @@ export const getCoins = createServerFn({ method: "GET" }).middleware([requireSup
   if (wallet.error) throw new Error(wallet.error.message);
   if (catalogue.error) throw new Error(catalogue.error.message);
   const { configuredCoinProviders } = await import("./coin-providers.server");
-  return { wallet: walletSchema.parse(wallet.data), catalogue: catalogueSchema.parse(catalogue.data), adapters: configuredCoinProviders() };
+  const parsed = catalogueSchema.parse(catalogue.data);
+  // The founder's attribution channel is an accounting record, never a payment means offered to members.
+  return { wallet: walletSchema.parse(wallet.data), catalogue: { ...parsed, channels: parsed.channels.filter((c) => c.provider !== FOUNDER_PROVIDER) }, adapters: configuredCoinProviders() };
 });
 export const getAdminCoins = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.rpc("coin_admin_data");
   if (error) throw new Error(error.message);
-  return adminCoinsSchema.parse(data);
+  const { playServerConfigured } = await import("./play-billing.server");
+  return { ...adminCoinsSchema.parse(data), playServer: playServerConfigured() };
 });
+export const findCoinGrantUser = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ username: z.string().trim().min(1).max(64) }).parse(input)).handler(async ({ context, data }) => {
+    const { data: raw, error } = await context.supabase.rpc("coin_admin_find_user", { _username: data.username });
+    if (error) throw new Error(error.message);
+    return z.object({ id: z.string().uuid(), username: z.string(), displayName: z.string().nullable(), balance: z.string() }).parse(raw);
+  });
+/** Founder-only attribution after a payment he verified himself; the database re-checks founder, step-up and the unique payment reference. */
+export const grantCoins = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => coinGrantSchema.parse(input)).handler(async ({ context, data }) => {
+    const { data: raw, error } = await context.supabase.rpc("coin_admin_grant", { _user: data.userId, _price: data.priceId, _channel: data.channel, _reference: data.reference, _fee_minor: Number(toMinorUnitsOrZero(data.fee, data.exponent)), _request: data.requestId, _note: data.note });
+    if (error) throw new Error(error.message);
+    return z.object({ order: z.string(), duplicate: z.boolean(), coins: z.string(), balance: z.string() }).parse(raw);
+  });
 export const saveCoinsConfig = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => configSchema.parse(input)).handler(async ({ context, data }) => {
     const payload = data.kind === "price" ? (() => {

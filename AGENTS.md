@@ -15,7 +15,7 @@
 - Gifts use `gift_catalogue` and founder-only audited `gift_admin_*` RPCs with existing step-up; media resolves via `gifts.server.ts` (CDN or owned private avatars paths), and `/cadeaux` reads the real catalogue — why: preserve financial authorization and avoid invented balances or unverified sends.
 - Gift sends are atomic in `gift_send` with the existing wallet lock and debit; immutable `gift_earnings` allocate verified net settlements FIFO, including bonus Coins in each lot, with cumulative minor-unit rounding and pending-only revenues. Private per-user doorbells refresh existing notifications/history — why: no double debit, invented conversion, duplicate wallet, or public financial broadcast.
 - Coin packs, market prices and channels use founder-only audited `coin_admin_*` RPCs with existing step-up; no UI action can mark a provider verified — why: preserve the existing financial privilege boundary and prevent configuration from faking availability.
-- Coin provider adapters stay in `coin-providers.server.ts`; the registry stays empty until a contracted integration is verified, and settlement is service-only after independent provider proof — why: no simulated payments or browser-triggered credit.
+- Coin payments, founder grants and Play Billing: rules in `src/features/wallet/AGENTS.md` — why: no simulated payment or browser-triggered credit.
 - Public profiles live at `/@{$username}` via `getPublicProfile` with a publishable client, so SSR/social previews work signed out.
 - Direct reads on profiles, posts and follows are owner-only; public data comes from security-definer SQL functions returning only public fields (scanner requirement).
 - Private buckets only (workspace blocks public ones): `avatars` (avatars + `cover-*`), `videos` (all post media), `ai-images`, `ai-audio`, each under `<user_id>/`. Columns store paths; other users' files are signed server-side (admin client) only for paths returned by public SQL functions.
@@ -40,7 +40,6 @@
 - `tsyringe` is aliased to `src/lib/tsyringe-entry.ts` (nitro alias in `vite.config.ts`, kept via `sideEffects`) — why: @simplewebauthn→x509→tsyringe crashed the Worker (all pages 500). Check new server deps with a worker build.
 - Sharing via `share-link.ts`; `/story/$storyId` via `get_story_share` (media for author/followers only). Feed autoplay muted, `cover_path` poster; data saving in `data-saver-rules.ts`/`useDataMode`, feed avatars 256px.
 - Android: only package `site.panu.app` (`mobile/AGENTS.md`).
-- Play Billing: `play-billing.browser.ts` (capabilities/products) + `play-billing.server.ts` (Google reads); no adapter until account/order binding, exact charge proof, durable credit and consumption are validated — why: a token or catalogue price cannot authorize Coins.
 - LIVE media: one LiveKit room per stream (`livekit.server.ts`); publish grants server-side only, spectators subscribe-only, gift animations sent by server after `gift_send` — why: no forged rights/gifts.
 - Face effects: on-device MediaPipe, landmarks never stored/sent.
 - Text posts are `posts.kind='text'` with `video_path` NULL (no generated image); titles are optional everywhere (empty string allowed, ≤100) — why: no fake media box, title never blocks publishing.

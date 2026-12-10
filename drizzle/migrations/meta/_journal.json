@@ -456,6 +456,20 @@
       "when": 1796920792204,
       "tag": "0064_gift_rarity_and_scene",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796922996381,
+      "tag": "0065_coin_admin_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796923048885,
+      "tag": "0066_coin_amount_rounding_fix",
+      "breakpoints": true
     }
   ]
 }

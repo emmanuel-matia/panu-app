@@ -369,3 +369,12 @@
 - [ ] Google Play Billing natif (app Capacitor) + vérification serveur — attend produits Play Console et compte de service Google
 - [ ] Abonnements créateurs + contenus réservés — attend tarifs, durées, conditions
 - [ ] Espace créateur : abonnés et abonnements (cadeaux par origine : fait)
+
+## Publication, Google Play Billing et attributions (10 décembre)
+- [x] AAB 1.2.0 (code 6) avec Google Play Billing, signé avec la clé existante — dans Fichiers
+- [x] Achat Google Play : écran natif, vérification serveur, crédit unique, net, consommation — écrit et testé par règles, jamais exécuté contre Google
+- [x] Attribution de Coins par le fondateur (onglet Attribuer) — chaîne vérifiée par essai annulé en base
+- [ ] Accès Google du serveur (clé de compte de service) — attend le fondateur
+- [ ] Produits `panu_coins_*` dans Play Console + testeurs — attend le fondateur
+- [ ] Ouverture des achats (validation du moyen Google Play) après un premier achat réel vérifié — attend la validation officielle
+- [ ] Remboursements Google (notifications en temps réel) : non traités

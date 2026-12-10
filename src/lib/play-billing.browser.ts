@@ -1,25 +1,31 @@
-import { PLAY_BILLING_METHOD, playProductSchema, type PlayProduct } from './play-billing-rules';
+import { microsToDecimal, playProductSchema, type PlayProduct } from './play-billing-rules';
 
-interface DigitalGoodsService {
-  getDetails(ids: string[]): Promise<unknown[]>;
+/** Bridge to the Android app's Google Play Billing screen (PanuBillingPlugin). Absent in a browser: no purchase is offered. */
+export type PlayPurchase = { state: 'purchased' | 'pending' | 'cancelled' | 'unknown'; token?: string; productId?: string; accountId?: string; orderId?: string };
+type NativeBilling = {
+  products(options: { ids: string[] }): Promise<{ available: boolean; products: { id: string; title: string; price: string; currency: string; amountMicros: string }[] }>;
+  purchase(options: { productId: string; accountId: string; orderId: string }): Promise<PlayPurchase>;
+  pending(): Promise<{ available: boolean; purchases: PlayPurchase[] }>;
+};
+
+/** Load after hydration only. Being inside the Android app is not proof that Billing works. */
+export function getPlayBillingService(): NativeBilling | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: Record<string, unknown> } }).Capacitor;
+  if (!cap?.isNativePlatform?.()) return null;
+  const plugin = cap.Plugins?.['PanuBilling'];
+  return plugin ? (plugin as NativeBilling) : null;
 }
-type PlayWindow = Window & { getDigitalGoodsService?: (provider: string) => Promise<DigitalGoodsService | null> };
 
-/** Load after hydration only. Android referrer is not proof that Billing works. */
-export async function getPlayBillingService(): Promise<DigitalGoodsService | null> {
-  if (typeof window === 'undefined' || !window.isSecureContext) return null;
-  const browser = window as PlayWindow;
-  if (!browser.getDigitalGoodsService) return null;
-  try { return await browser.getDigitalGoodsService(PLAY_BILLING_METHOD); }
-  catch { return null; }
-}
-
-export async function getPlayProducts(service: DigitalGoodsService, ids: string[]): Promise<PlayProduct[]> {
+/** Products really published in Play, with the price Google will charge on this phone. */
+export async function getPlayProducts(service: NativeBilling, ids: string[]): Promise<{ available: boolean; products: PlayProduct[] }> {
   const requested = [...new Set(ids.filter(Boolean))];
-  if (!requested.length) return [];
-  const raw = await service.getDetails(requested);
-  return raw.flatMap((item) => {
-    const parsed = playProductSchema.safeParse(item);
-    return parsed.success && requested.includes(parsed.data.itemId) ? [parsed.data] : [];
-  });
+  if (!requested.length) return { available: true, products: [] };
+  const raw = await service.products({ ids: requested });
+  return { available: raw.available, products: raw.products.flatMap((item) => {
+    try {
+      const parsed = playProductSchema.safeParse({ itemId: item.id, title: item.title || item.id, price: { currency: item.currency, value: microsToDecimal(item.amountMicros) } });
+      return parsed.success && requested.includes(parsed.data.itemId) ? [parsed.data] : [];
+    } catch { return []; }
+  }) };
 }

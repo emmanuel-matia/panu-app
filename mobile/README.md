@@ -4,7 +4,7 @@ Enveloppe Android native de PANU générée avec Capacitor. Elle charge l'applic
 `https://panu.site` (PANU est rendue côté serveur : ses pages ne peuvent pas être copiées
 dans l'APK), donc toute mise à jour publiée de PANU apparaît sans nouvelle version Play.
 
-- Identifiant : `site.panu.app` — version 1.1.0 (code 5)
+- Identifiant : `site.panu.app` — version 1.2.0 (code 6)
 - SDK : cible 36, compilation 37, minimum 26 (Android 8)
 - Permissions : Internet, état réseau, caméra, micro, réglages audio, vibration, notifications, appel plein écran, contacts
 - Signature : clé d'envoi PANU existante (`panu-cle-envoi.jks`, alias `panu-upload`), jamais stockée ici
@@ -31,5 +31,9 @@ Augmenter `versionCode` dans `android/app/build.gradle` à chaque envoi sur Goog
   et la clé publique existante du projet Firebase PANU. La réception doit être vérifiée sur deux téléphones
   après distribution de cette version et publication du site ; une compilation ne prouve pas la livraison FCM.
 
-## Non inclus
-- Google Play Billing natif.
+## Achat de PANU Coins (Google Play Billing)
+- `PanuBillingPlugin` (bibliothèque Google Play Billing 8.3.0) liste les produits publiés, ouvre l'écran de paiement de Google
+  lié au compte et à la commande PANU, et retrouve les achats non encore consommés.
+- Il ne crédite et ne consomme rien : le site transmet le jeton d'achat au serveur PANU, qui lit l'achat et la commande
+  chez Google, crédite une seule fois puis consomme. Sans accès Google côté serveur ni moyen « Google Play » vérifié,
+  aucun achat n'est proposé.

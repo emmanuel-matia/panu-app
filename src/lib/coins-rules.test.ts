@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertMatchingProof, canUseChannel, packConfigSchema, providerProofSchema, toMinorUnits } from "./coins-rules";
+import { assertMatchingProof, canUseChannel, coinGrantSchema, packConfigSchema, providerProofSchema, toMinorUnits, toMinorUnitsOrZero } from "./coins-rules";
 import launch from "../features/wallet/launch-catalogue.json";
 
 describe("PANU Coins — règles financières", () => {
@@ -32,4 +32,10 @@ describe("Catalogue de lancement approuvé", () => {
   it("utilise USD comme devise de référence", () => { expect(launch.currency).toBe("USD"); });
   it("contient exactement les dix packs approuvés", () => { expect(launch.packs).toHaveLength(10); });
   it("n’ajoute aucun bonus non défini", () => { expect(launch.packs.every((p) => p.bonus === 0)).toBe(true); });
+});
+describe("Attribution par le fondateur après paiement vérifié", () => {
+  const grant = { userId: "11111111-1111-4111-8111-111111111111", priceId: "22222222-2222-4222-8222-222222222222", requestId: "33333333-3333-4333-8333-333333333333", channel: "mobile_money", reference: "MP240001", fee: "0.05", exponent: 2, note: "" };
+  it("exige une référence de paiement", () => { expect(coinGrantSchema.safeParse(grant).success).toBe(true); expect(coinGrantSchema.safeParse({ ...grant, reference: " " }).success).toBe(false); });
+  it("n’accepte pas Google Play comme moyen attribué à la main", () => expect(coinGrantSchema.safeParse({ ...grant, channel: "google_play" }).success).toBe(false));
+  it("accepte des frais nuls et refuse des frais négatifs", () => { expect(toMinorUnitsOrZero("0", 2)).toBe("0"); expect(toMinorUnitsOrZero("0.05", 2)).toBe("5"); expect(coinGrantSchema.safeParse({ ...grant, fee: "-1" }).success).toBe(false); });
 });

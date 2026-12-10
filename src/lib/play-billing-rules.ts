@@ -41,3 +41,60 @@ export function assertRealPlayPurchase(raw: unknown, expected: { productId: stri
 export function canUsePlayChannel(channel: { enabled: boolean; verified: boolean; provider: string }, providers: string[], supported: boolean, productId: string | null) {
   return channel.enabled && channel.verified && providers.includes(channel.provider) && supported && Boolean(productId);
 }
+/** Money as Google returns it (units + nanos) converted exactly to minor units; fails closed on fractions the currency cannot hold. */
+export const playMoneySchema = z.object({ currencyCode: z.string().regex(/^[A-Z]{3}$/), units: z.union([z.string().regex(/^\d{1,13}$/), z.number().int().nonnegative()]).optional(), nanos: z.number().int().min(0).max(999_999_999).optional() });
+export function playMoneyToMinor(money: z.infer<typeof playMoneySchema>, exponent: number): bigint {
+  if (!Number.isInteger(exponent) || exponent < 0 || exponent > 3) throw new Error('Devise incompatible');
+  const scale = 10n ** BigInt(9 - exponent);
+  const nanos = BigInt(money.nanos ?? 0);
+  if (nanos % scale !== 0n) throw new Error('Montant Google Play incompatible avec la devise');
+  return BigInt(money.units ?? 0) * 10n ** BigInt(exponent) + nanos / scale;
+}
+// Only an order read independently from Google (orders.get) may enter this validator.
+export const playOrderSchema = z.object({
+  orderId: z.string().min(1).max(160), purchaseToken: z.string().min(1).max(4096),
+  state: z.string(),
+  developerRevenueInBuyerCurrency: playMoneySchema.optional(),
+  lineItems: z.array(z.object({ productId: z.string(), listingPrice: playMoneySchema, total: playMoneySchema.optional(), oneTimePurchaseDetails: z.object({ quantity: z.number().int() }).optional() })),
+});
+/** Exact charge proof: Google processed this order, for this token and product, at the price snapshotted in the PANU order. */
+export function assertPlayCharge(raw: unknown, expected: { googleOrderId: string; purchaseToken: string; productId: string; amountMinor: string; currency: string; exponent: number }) {
+  const order = playOrderSchema.parse(raw);
+  if (order.orderId !== expected.googleOrderId || order.purchaseToken !== expected.purchaseToken) throw new Error('Commande Google Play incompatible avec cet achat');
+  if (order.state !== 'PROCESSED') throw new Error('Paiement Google Play non encaissé');
+  const item = order.lineItems[0];
+  if (order.lineItems.length !== 1 || !item || item.productId !== expected.productId || (item.oneTimePurchaseDetails && item.oneTimePurchaseDetails.quantity !== 1)) throw new Error('Produit Google Play incompatible');
+  if (item.listingPrice.currencyCode !== expected.currency || playMoneyToMinor(item.listingPrice, expected.exponent) !== BigInt(expected.amountMinor)) throw new Error('Le prix facturé par Google Play ne correspond pas au prix PANU de ce pack');
+  // Net revenue is optional in Google's answer; without it the Coins stay unusable for gifts until it is known.
+  let netMinor: string | null = null;
+  const revenue = order.developerRevenueInBuyerCurrency;
+  if (revenue && revenue.currencyCode === expected.currency) {
+    try { const net = playMoneyToMinor(revenue, expected.exponent); if (net >= 0n && net <= BigInt(expected.amountMinor)) netMinor = net.toString(); } catch { netMinor = null; }
+  }
+  return { amountMinor: expected.amountMinor, currency: expected.currency, netMinor };
+}
+/** The Play price shown on this phone must equal the PANU price before a purchase is offered. */
+export function playPriceMatches(product: PlayProduct | undefined, pack: { amount_minor: string; exponent: number; currency: string }): boolean {
+  if (!product || product.price.currency !== pack.currency) return false;
+  const [whole = '0', fraction = ''] = product.price.value.split('.');
+  const kept = fraction.slice(0, pack.exponent).padEnd(pack.exponent, '0');
+  if (/[1-9]/.test(fraction.slice(pack.exponent))) return false;
+  try { return BigInt(whole) * 10n ** BigInt(pack.exponent) + BigInt(kept || '0') === BigInt(pack.amount_minor); } catch { return false; }
+}
+/** Price in micros (as the Android Billing library reports it) to a decimal string, without floats. */
+export function microsToDecimal(micros: string): string {
+  if (!/^\d{1,18}$/.test(micros)) throw new Error('Prix Google Play invalide');
+  const padded = micros.padStart(7, '0');
+  const fraction = padded.slice(-6).replace(/0+$/, '');
+  return fraction ? `${BigInt(padded.slice(0, -6))}.${fraction}` : BigInt(padded.slice(0, -6)).toString();
+}
+/** Opaque binding of a Play purchase to a PANU account: 64 hex chars, the limit Google accepts. */
+export async function playAccountBinding(userId: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`panu-play:${userId}`));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+export async function playTokenFingerprint(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return `play:${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+export const GRANT_CHANNELS = [{ value: 'mobile_money', label: 'Mobile Money' }, { value: 'card', label: 'Carte bancaire' }, { value: 'bank_transfer', label: 'Virement bancaire' }] as const;

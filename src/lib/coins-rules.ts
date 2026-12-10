@@ -74,3 +74,16 @@ export function assertMatchingProof(order: { id: string; provider: string; amoun
 export function canUseChannel(channel: { enabled: boolean; verified: boolean; country: string; currency: string; provider: string; channel: string }, country: string, currency: string, adapters: string[], playStore: boolean) {
   return channel.enabled && channel.verified && channel.country === country && channel.currency === currency && adapters.includes(channel.provider) && (!playStore || channel.channel === "google_play");
 }
+/** Provider code of orders the founder records after verifying a payment himself. */
+export const FOUNDER_PROVIDER = "panu_fondateur";
+export const coinGrantSchema = z.object({
+  userId: z.string().uuid(), priceId: z.string().uuid(), requestId: z.string().uuid(),
+  channel: z.enum(["mobile_money", "card", "bank_transfer"]),
+  reference: z.string().trim().min(4, "Référence du paiement requise").max(160),
+  fee: z.string().trim().regex(/^\d{1,13}(\.\d{1,3})?$/, "Frais invalides"), exponent: integer(3),
+  note: z.string().trim().max(300),
+});
+/** Like toMinorUnits, but zero is a valid fee. */
+export function toMinorUnitsOrZero(amount: string, exponent: number): string {
+  return /^0+(\.0+)?$/.test(amount) ? "0" : toMinorUnits(amount, exponent);
+}
