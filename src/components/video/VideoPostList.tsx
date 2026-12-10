@@ -33,7 +33,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useSettings } from "@/hooks/useSettings";
 import { uploadVideoThumbnail } from "@/lib/video-thumbnail";
 import { supabase } from "@/integrations/supabase/client";
-import { canRemix } from "@/lib/media-rules";
+import { canRemix, postShareUrl } from "@/lib/media-rules";
+import { shareLink } from "@/lib/share-link";
 import { postMatchesFeedPrefs, shouldAutoplay } from "@/lib/prefs";
 import { listPosts, type FeedMode, type VideoPost } from "@/lib/posts.functions";
 import { VIDEO_CAPTION_MAX, VIDEO_TITLE_MAX } from "@/lib/video-rules";
@@ -377,9 +378,21 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
     await queryClient.invalidateQueries({ queryKey: ["posts"] });
   }
 
-  function handleShare() {
+  async function handleShare() {
     ref.current?.pause();
-    setShareOpen(true);
+    if (post.kind === "video") {
+      setShareOpen(true);
+      return;
+    }
+    const url = postShareUrl("https://panu.site", post.id);
+    const outcome = await shareLink({ url, title: `${post.title || "Publication"} — ${post.authorDisplayName} sur PANU` });
+    if (outcome === "native" || outcome === "copied") {
+      const channel = outcome === "native" ? "natif" : "lien";
+      if (user) void supabase.rpc("record_post_share", { _post_id: post.id, _channel: channel });
+      else void publicInteraction({ data: { kind: "post", id: post.id, action: "share", channel } }).catch(() => undefined);
+    }
+    if (outcome === "copied") toast.success("Lien copié");
+    else if (outcome === "failed") window.prompt("Copiez le lien de la publication :", url);
   }
 
   function handleRemix() {
