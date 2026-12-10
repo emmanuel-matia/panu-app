@@ -1,5 +1,11 @@
 # PANU — Roadmap
 
+## Interface LIVE plein écran — 10 décembre 2026
+- [x] Préparation, Embellir (Optimiser, Beauté, Maquillage, Filtres + intensité), Effets, direct de l'hôte, écran spectateur, page LIVE sans direct.
+- [x] Essai navigateur : préparation et réglages (caméra simulée), live de test hôte + spectateur ; 9 tests d'effets réussis.
+- [ ] Validation du fondateur sur téléphone (maquillage sur un vrai visage, invités à l'écran non essayés ici).
+- [ ] Ensuite : connexion des cadeaux réels.
+
 ## Communication type WhatsApp — 10 décembre 2026
 - [x] Notifications enrichies : nom, photo, aperçu du message (réglage), regroupement par conversation, Décrocher/Refuser, arrêt de la sonnerie à la réponse/refus/annulation.
 - [x] Sonnerie + vibration PANU ouvert, tonalité côté appelant.
