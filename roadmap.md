@@ -2,7 +2,7 @@
 
 ## Application Android Capacitor — 9 décembre 2026
 - [x] Projet Capacitor `mobile/` (`site.panu.app`, cible API 36), icônes officielles, permissions, liens panu.site.
-- [x] AAB et APK Release compilés et signés avec la clé d'envoi existante ; signature et contenu vérifiés (apksigner, bundletool).
+- [x] `PANU-release.aab` (site.panu.app, versionCode 2) compilé et signé avec la clé d'envoi existante le 10 décembre ; signature et contenu vérifiés (jarsigner, bundletool). Aucun APK livré.
 - [ ] Essai sur téléphone réel non effectué (aucun émulateur ici) : connexion Google, passkeys, caméra/micro, appels.
 - [ ] Après création de l'app dans Play Console : ajouter l'empreinte SHA-256 de la clé Google Play à assetlinks.json.
 - [ ] Notifications en arrière-plan dans cette version : nécessitent Firebase natif (`google-services.json` pour site.panu.app).
