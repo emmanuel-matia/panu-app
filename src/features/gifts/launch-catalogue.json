@@ -31,7 +31,7 @@
     "description": "Cadeau virtuel PANU : Rose.",
     "image_path": "/__l5e/assets-v1/29f6f22b-12a0-40a6-af4e-e1255a004eaf/panu-gift-rose.webp",
     "animation": "float",
-    "price_coins": "20",
+    "price_coins": "1",
     "category": "accessible",
     "active": true,
     "available": true,

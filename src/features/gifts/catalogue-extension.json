@@ -673,5 +673,20 @@
   "position": 143,
   "rarity": "epique",
   "scene": "swoop"
+ },
+ {
+  "slug": "bouquet",
+  "name": "Bouquet",
+  "description": "Un bouquet de fleurs colorées noué d’un ruban doré.",
+  "image_path": "/__l5e/assets-v1/0572ecf9-632f-4010-b342-e4923e44ab5a/panu-gift-bouquet.webp",
+  "animation": "none",
+  "price_coins": "30",
+  "category": "accessible",
+  "active": true,
+  "available": true,
+  "popular": false,
+  "position": 26,
+  "rarity": "commun",
+  "scene": "burst"
  }
 ]

@@ -3,14 +3,14 @@ import catalogue from '@/features/gifts/launch-catalogue.json';
 import extension from '@/features/gifts/catalogue-extension.json';
 import { giftSceneConfig, giftShowDuration, giftCategories, clampGiftQuantity, creatorPercentSchema, giftConfigSchema, giftTotal, remainingGiftBalance, revenueConfigSchema } from './gifts-rules';
 const prices = [
-  ['Petit cœur',5],['Cœur rouge',10],['Rose',20],['Étoile',25],['Bisou',30],['Fleur',50],
+  ['Petit cœur',5],['Cœur rouge',10],['Rose',1],['Étoile',25],['Bisou',30],['Fleur',50],
   ['Bouquet de roses',100],['Trophée',150],['Étoiles brillantes',200],['Cœur animé',250],['Surprise',300],['Cadeau mystère',500],
   ['Couronne',1000],['Diamant',1500],['Fusée',2000],['Lion',3000],['Palais',5000],['Super cadeau PANU',10000],
 ] as const;
 describe('Grille de cadeaux approuvée', () => {
   for (const [name,price] of prices) it(`${name} coûte ${price} Coins`, () => { expect(catalogue.find((g) => g.name === name)?.price_coins).toBe(String(price)); });
   it('contient exactement 18 identifiants uniques', () => { expect(catalogue).toHaveLength(18); expect(new Set(catalogue.map((g) => g.slug)).size).toBe(18); });
-  it('rend la rose réelle disponible et animée sans changer son prix', () => { const rose=catalogue.find((g)=>g.slug==='rose'); expect(rose).toMatchObject({name:'Rose',price_coins:'20',active:true,available:true,animation:'float'}); });
+  it('rend la rose réelle disponible et animée au prix choisi par le fondateur', () => { const rose=catalogue.find((g)=>g.slug==='rose'); expect(rose).toMatchObject({name:'Rose',price_coins:'1',active:true,available:true,animation:'float'}); });
   it('valide chaque cadeau réel', () => { for (const g of catalogue) expect(giftConfigSchema.safeParse({...g,animation_path:null}).success).toBe(true); });
 });
 describe('Partage et règles financières', () => {
@@ -32,15 +32,15 @@ const extensionPrices = [
   ['Ballons',10],['Feux d’artifice',100],['Micro doré',250],['DJ Party',999],['Disco Royal',2999],['Méga concert',9999],
   ['Arc-en-ciel',500],['Château de glace',2999],['Phoenix éternel',7777],['Dragon céleste',12999],['Planète d’or',19999],['Portail cosmique',49999],
   ['Phoenix PANU',69999],['Dragon PANU',79999],['Empire PANU',99999],['Univers éternel',149999],
-  ['Glace',10],['Papillon',20],['Gâteau',50],['Ourson',100],['Bague',199],['Chiot',299],['Pluie d’or',500],['Galaxie',1000],['Supercar',1999],['Yacht',2999],['Jet privé',4888],
+  ['Glace',10],['Papillon',20],['Gâteau',50],['Ourson',100],['Bague',199],['Chiot',299],['Pluie d’or',500],['Galaxie',1000],['Supercar',1999],['Yacht',2999],['Jet privé',4888],['Bouquet',30],
 ] as const;
 describe('Catalogue étendu (prix du document du fondateur)', () => {
   for (const [name,price] of extensionPrices) it(`${name} coûte ${price} Coins`, () => { expect(extension.find((g) => g.name === name)?.price_coins).toBe(String(price)); });
   it('n’a aucun doublon de nom ou d’identifiant avec les 18 cadeaux d’origine', () => {
     const all=[...catalogue,...extension];
-    expect(extension).toHaveLength(45);
-    expect(new Set(all.map((g)=>g.slug)).size).toBe(63);
-    expect(new Set(all.map((g)=>g.name.toLocaleLowerCase('fr'))).size).toBe(63);
+    expect(extension).toHaveLength(46);
+    expect(new Set(all.map((g)=>g.slug)).size).toBe(64);
+    expect(new Set(all.map((g)=>g.name.toLocaleLowerCase('fr'))).size).toBe(64);
   });
   it('valide chaque cadeau et lui donne une vraie scène animée', () => { for (const g of extension) { expect(giftConfigSchema.safeParse({...g,animation_path:null}).success).toBe(true); expect(g.scene).not.toBe('none'); } });
   it('range les nouveaux cadeaux dans huit catégories', () => { expect(giftCategories(extension).sort()).toEqual(['accessible','animaux','fantastique','fete','populaire','prestige','vehicules','vip']); });

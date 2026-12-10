@@ -81,7 +81,7 @@ const GIFT_TINTS: Record<string, GiftTint> = {
   ballons: 'violet', 'feux-d-artifice': 'rainbow', 'dj-party': 'rose', 'disco-royal': 'rainbow', 'mega-concert': 'blue',
   'arc-en-ciel': 'rainbow', 'chateau-de-glace': 'ice', 'phoenix-eternel': 'fire', 'dragon-celeste': 'blue', 'portail-cosmique': 'blue',
   'univers-eternel': 'fire',
-  glace: 'rainbow', papillon: 'blue', gateau: 'rose', ourson: 'rose', bague: 'violet', galaxie: 'violet', supercar: 'blue', yacht: 'ice',
+  bouquet: 'rose', glace: 'rainbow', papillon: 'blue', gateau: 'rose', ourson: 'rose', bague: 'violet', galaxie: 'violet', supercar: 'blue', yacht: 'ice',
 };
 export const GIFT_DEFAULT_SHOW_MS = 4500;
 export function giftSceneConfig(gift: { slug?: string; scene?: string; rarity?: string }) {

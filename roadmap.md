@@ -359,9 +359,9 @@
 
 ## Monétisation v1 (demande du 10 déc. — retraits exclus)
 - [x] Phase 1 : audit de l'existant (rapport envoyé, en attente de validation)
-- [x] Catalogue : 45 cadeaux ajoutés (63 au total), illustrations originales, rareté, scènes animées, aperçu avant envoi — animation en direct non essayée avec un envoi réel
+- [x] Catalogue : 46 cadeaux ajoutés (64 au total), illustrations originales, rareté, scènes animées, aperçu avant envoi — animation en direct non essayée avec un envoi réel
 - [ ] Catalogue : 3 derniers cadeaux de la section 1 (noms coupés), début des animaux (panda, lapin, chat) et cadeaux africains — attend les captures
-- [ ] Prix en double à trancher : Rose 20/1, Bouquet 100/30, Trophée 150/399, Couronne 1 000/699, Diamant 1 500/999, Palais 5 000/5 999 — attend la réponse (prix actuels gardés)
+- [ ] Prix en double à trancher : Rose et Bouquet tranchés (Rose 1, Bouquet 30 ajouté) ; restent Trophée 150/399, Couronne 1 000/699, Diamant 1 500/999, Palais 5 000/5 999 — attend la réponse (prix actuels gardés)
 - [x] Packs : 5 nouveaux packs créés inactifs sans prix (500, 1 000, 2 500, 5 000, 10 000) ; références Google Play panu_coins_<quantité> posées sur les 10 prix actuels
 - [ ] Packs : prix en argent des 5 nouveaux packs — attend le fondateur
 - [ ] Retraits : structure inactive, modes TEST / PRODUCTION, contrôle d'âge — à faire avec l'étape Google Play
