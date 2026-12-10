@@ -6,7 +6,7 @@
 - [x] Code natif Android : service de notification, sonnerie du téléphone, écran verrouillé, lecture du répertoire.
 - [x] Configuration Firebase Android générée avec l'ID Android fourni par le fondateur et les paramètres publics existants du projet panu-d2c85.
 - [x] Essai à deux comptes jetables (navigateur) : appel audio, appel vidéo décroché par lien de notification, fin synchronisée, appel sans réponse → Manqué ; compilation Android de vérification réussie.
-- [ ] Compiler, signer et vérifier l'AAB versionCode 4 avec Firebase Android intégré.
+- [x] AAB versionCode 4 compilé et signé avec la clé PANU existante ; identifiant site.panu.app, cible API 36, certificat, bundletool et configuration Firebase intégrée vérifiés. Livré sous panu-android/v1.1.0-code4/PANU-release.aab ; aucun APK généré.
 - [ ] Essais sur deux téléphones par le fondateur après distribution et publication : inscription confirmée, application fermée, écran verrouillé, contacts.
 - [ ] Publier le site pour mettre en ligne les nouvelles notifications.
 
