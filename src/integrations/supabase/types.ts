@@ -1859,6 +1859,95 @@ export type Database = {
           },
         ]
       }
+      moderation_flags: {
+        Row: {
+          author_id: string
+          categories: string[]
+          created_at: string
+          excerpt: string | null
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          note: string | null
+          post_id: string | null
+          severity: string
+          status: string
+          target_id: string
+          target_kind: string
+          top_score: number
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          categories?: string[]
+          created_at?: string
+          excerpt?: string | null
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          note?: string | null
+          post_id?: string | null
+          severity: string
+          status?: string
+          target_id: string
+          target_kind: string
+          top_score?: number
+        }
+        Update: {
+          author_id?: string
+          categories?: string[]
+          created_at?: string
+          excerpt?: string | null
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          note?: string | null
+          post_id?: string | null
+          severity?: string
+          status?: string
+          target_id?: string
+          target_kind?: string
+          top_score?: number
+        }
+        Relationships: []
+      }
+      moderation_queue: {
+        Row: {
+          attempts: number
+          author_id: string
+          created_at: string
+          id: string
+          last_error: string | null
+          processed_at: string | null
+          status: string
+          target_id: string
+          target_kind: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          author_id: string
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          processed_at?: string | null
+          status?: string
+          target_id: string
+          target_kind: string
+        }
+        Update: {
+          attempts?: number
+          author_id?: string
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          processed_at?: string | null
+          status?: string
+          target_id?: string
+          target_kind?: string
+        }
+        Relationships: []
+      }
       monetization_countries: {
         Row: {
           active: boolean
@@ -3571,6 +3660,25 @@ export type Database = {
           username: string
         }[]
       }
+      admin_list_moderation_flags: {
+        Args: { _status?: string }
+        Returns: {
+          author_username: string
+          categories: string[]
+          created_at: string
+          excerpt: string
+          handled_at: string
+          handled_by_username: string
+          id: string
+          note: string
+          post_id: string
+          severity: string
+          status: string
+          target_id: string
+          target_kind: string
+          top_score: number
+        }[]
+      }
       admin_list_reports: {
         Args: { _status?: string }
         Returns: {
@@ -3637,6 +3745,10 @@ export type Database = {
       admin_remove_post: {
         Args: { _post_id: string; _reason?: string }
         Returns: Json
+      }
+      admin_resolve_moderation_flag: {
+        Args: { _id: string; _note?: string; _status: string }
+        Returns: undefined
       }
       admin_resolve_report: {
         Args: { _id: string; _note?: string; _status: string }

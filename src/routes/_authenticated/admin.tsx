@@ -11,6 +11,7 @@ import {
   ReportsPanel,
   UsersPanel,
 } from "@/components/admin/AdminPanels";
+import { ModerationPanel } from "@/components/admin/ModerationPanel";
 import { TemplatesPanel } from "@/components/admin/TemplatesPanel";
 import { SharePanel } from "@/components/admin/SharePanel";
 import { CoinsAdmin } from "@/features/wallet/CoinsAdmin";
@@ -106,7 +107,7 @@ function AdminPage() {
         </nav>
         {current === "apercu" ? <><OverviewPanel role={role.data} /><PushAdminPanel founder={role.data === "founder"} /></> : null}
         {current === "utilisateurs" ? <UsersPanel role={role.data} /> : null}
-        {current === "signalements" ? <ReportsPanel /> : null}
+        {current === "signalements" ? <><ModerationPanel /><ReportsPanel /></> : null}
         {current === "administrateurs" ? <AdminsPanel /> : null}
         {current === "abonnements" ? <PlansPanel /> : null}
         {current === "partage" ? <SharePanel /> : null}

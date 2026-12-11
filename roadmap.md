@@ -2,7 +2,8 @@
 
 ## Sécurité PANU — 11 décembre 2026
 - [x] Audit initial : 76 tables toutes protégées (accès par ligne actif, aucun droit visiteur), 5 espaces de fichiers privés, contrôle rapide sans alerte. Analyse approfondie lancée (résultat attendu).
-- [ ] Lire l'analyse approfondie et corriger ce qu'elle signale.
+- [x] Analyse approfondie lue : 5 avertissements, aucun critique.
+- [ ] Avertissements à traiter après accord : attribution de Coins au propre compte du fondateur, coût 0 d'un modèle vidéo par un administrateur, codes de parrainage devinables, date de naissance modifiable avant un retrait, nom affiché diffusé à l'arrivée dans un direct.
 - [ ] Mettre à jour les 5 bibliothèques signalées vulnérables (source-map-js, js-yaml, @grpc/grpc-js, zod).
 - [ ] Journal des événements de sécurité + niveaux de risque 1 à 4 + Centre de sécurité (fondateur), contestation et réexamen.
 - [ ] Sessions et appareils connectés : liste, révocation, alerte de connexion inhabituelle.
@@ -10,7 +11,8 @@
 - [ ] Limitation de débit « maison » en base (accord du 11 déc.) : connexions, achats, cadeaux, retraits, signalements seulement.
 - [ ] Play Integrity (Android) : non intégré ; demande une liaison Play Console ↔ Google Cloud puis un nouvel AAB.
 - [ ] R8 / obfuscation Android : désactivé aujourd'hui (`minifyEnabled false`) ; à activer et compiler dans un prochain AAB.
-- [ ] Modération IA des contenus publics (jamais les messages privés) + file de révision humaine.
+- [x] Modération IA (11 déc.) : publications, commentaires, stories, profils, messages de direct analysés chaque heure avec la clé OpenAI (serveur) ; alertes relues dans Espace fondateur → Signalements. 114 contenus existants analysés, aucune alerte.
+- [ ] Modération IA, suites : masquage automatique des cas graves, suppression d'un commentaire depuis l'alerte, analyse plus fréquente que l'heure (décision du fondateur), arnaques / liens malveillants / faux comptes (non couverts par le service), mention dans la politique de confidentialité (texte du fondateur).
 - [ ] En-têtes de sécurité du site (CSP, anti-cadre) : absents.
 - [ ] Essai de restauration d'une sauvegarde : à faire par le fondateur dans une base séparée.
 - [ ] Essais d'accès interdit/autorisé par rôle, rapport d'audit final.

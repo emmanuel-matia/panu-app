@@ -46,6 +46,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   post_removed: "Publication supprimée",
   report_resolved: "Signalement traité",
   report_dismissed: "Signalement rejeté",
+  moderation_confirmed: "Alerte de modération confirmée",
+  moderation_dismissed: "Alerte de modération rejetée",
   template_saved: "Modèle IA enregistré",
   share_settings_updated: "Paramètres de partage modifiés",
   template_published: "Modèle IA publié",

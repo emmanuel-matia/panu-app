@@ -41,9 +41,9 @@
 - Sharing via `share-link.ts`; `/story/$storyId` via `get_story_share` (media for author/followers only). Feed autoplay muted, `cover_path` poster; data saving in `data-saver-rules.ts`/`useDataMode`, feed avatars 256px.
 - Android: only package `site.panu.app` (`mobile/AGENTS.md`).
 - LIVE media: one LiveKit room per stream (`livekit.server.ts`); publish grants server-side only, spectators subscribe-only, gift animations sent by server after `gift_send` — why: no forged rights/gifts.
-- Face effects: on-device MediaPipe, landmarks never stored/sent.
 - Text posts are `posts.kind='text'` with `video_path` NULL (no generated image); titles are optional everywhere (empty string allowed, ≤100) — why: no fake media box, title never blocks publishing.
 - Calls/voice/presence: `private_calls`+LiveKit, voice in `direct_messages`, `list_direct_presence`, `communication:<id>` doorbell — why: reuse conversations.
 - Universal access (offline worker, PANU Lite, offline queue, arrow keys): rules in `src/components/layout/AGENTS.md` — why: a second worker on scope `/` would silently replace push.
 - Panu Verified + territory: rules in `src/features/verification/AGENTS.md` — why: badge, identity files and detected country must be server-decided.
 - Espace Créateur: rules in `src/features/creator/AGENTS.md` — why: tiers are shown, never auto-activated.
+- AI moderation rules: `src/components/admin/AGENTS.md`.
