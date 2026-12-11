@@ -66,7 +66,7 @@ export function AccountSection() {
     setBusy("birth");
     const { error } = await supabase.from("profiles").update({ birth_date: birth || null }).eq("id", user.id);
     setBusy(null);
-    if (error) toast.error("Date de naissance invalide.");
+    if (error) toast.error(error.message.includes("verrouillée") ? "Date de naissance verrouillée : une demande de certification ou de retrait existe déjà." : "Date de naissance invalide.");
     else {
       toast.success("Date de naissance enregistrée");
       await refreshProfile();

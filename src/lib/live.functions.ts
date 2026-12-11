@@ -55,7 +55,7 @@ export const joinLive=createServerFn({method:'POST'}).inputValidator((i:unknown)
   if(m&&['accepted','connected'].includes(m.status)) grant={publish:true,data:true,mic:!m.muted_by_host,camera:!m.camera_off_by_host};}
  const lk=await import('./livekit.server');
  // Arrival alert for everyone in the room: members only, sent by the server so nobody can forge one.
- if(userId){const {shouldAnnounceArrival,LIVE_ARRIVAL_NAME_MAX}=await import('./live-rules');if(shouldAnnounceArrival(visit.previousSeenAt,Date.now())) await lk.roomBroadcast(lk.liveRoomName(data.streamId),{t:'arrival',key:userId,name:name.trim().slice(0,LIVE_ARRIVAL_NAME_MAX)||'Membre PANU'});}
+ if(userId){const {shouldAnnounceArrival,safeArrivalName}=await import('./live-rules');if(shouldAnnounceArrival(visit.previousSeenAt,Date.now())) await lk.roomBroadcast(lk.liveRoomName(data.streamId),{t:'arrival',key:userId,name:safeArrivalName(name)});}
  // Spectators receive only; publishing is granted solely to accepted panel guests.
  const lkToken=await lk.mintToken({room:lk.liveRoomName(data.streamId),identity:userId??`v-${(await watchHash(token)).slice(0,20)}`,name,grant});
  return {watchToken:token,url:lk.liveKitUrl(),token:lkToken};

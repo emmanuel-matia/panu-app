@@ -4,3 +4,4 @@
 - Arrival alerts are broadcast by the server from `joinLive` (`t:'arrival'`, signed-in members only, quiet window in `live-rules.ts`) and shown through `useLiveArrivals` on host and spectator screens — why: one source for everyone, and a client cannot forge an arrival.
 
 - Face effects: on-device MediaPipe, landmarks never stored/sent.
+- The arrival name is passed through `safeArrivalName` (no links, addresses, phone numbers or hidden characters) — why: a member-chosen name is broadcast to the whole room.

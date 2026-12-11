@@ -44,6 +44,17 @@ export function validLiveTracks(tracks: { mid: string; kind: string }[]): boolea
 /** Une même personne qui recharge la page n'est pas annoncée de nouveau avant ce délai. */
 export const LIVE_ARRIVAL_QUIET_MS = 120_000;
 export const LIVE_ARRIVAL_NAME_MAX = 60;
+/**
+ * Nom diffusé à tout le direct à l'arrivée d'un membre : le nom est choisi par le membre, donc on en retire
+ * les liens, adresses et caractères invisibles ; s'il ne reste rien de lisible, l'annonce reste anonyme.
+ */
+export function safeArrivalName(raw: string | null | undefined): string {
+ const fallback = 'Membre PANU';
+ const clean = (raw ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+ if (!clean) return fallback;
+ if (/(https?:\/\/|www\.|@[\w-]+\.|\b[\w-]+\.(com|net|org|site|app|io|me|ly|xyz|info|cd|fr|co|ru|cn|tk|top|link|shop)\b|\+?\d[\d\s().-]{7,}\d)/i.test(clean)) return fallback;
+ return clean.slice(0, LIVE_ARRIVAL_NAME_MAX).trim() || fallback;
+}
 /** Annonce d'arrivée : première venue dans ce direct, ou retour après une vraie absence. */
 export function shouldAnnounceArrival(previousSeenAt: string | null, nowMs: number) {
  if (!previousSeenAt) return true;

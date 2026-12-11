@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeViewer, watchIdentity, isWatchingLive, isServerGiftBroadcast, giftBroadcastQuantity, isServerArrivalBroadcast, shouldAnnounceArrival, LIVE_ARRIVAL_QUIET_MS, liveAndroidIntent, liveStatus, liveShareTitle, validLiveTracks, LIVE_COMMENT_MAX, LIVE_COMMENT_INTERVAL_SECONDS } from './live-rules';
+import { activeViewer, watchIdentity, isWatchingLive, isServerGiftBroadcast, giftBroadcastQuantity, isServerArrivalBroadcast, shouldAnnounceArrival, LIVE_ARRIVAL_QUIET_MS, liveAndroidIntent, liveStatus, liveShareTitle, validLiveTracks, LIVE_COMMENT_MAX, LIVE_COMMENT_INTERVAL_SECONDS, safeArrivalName } from './live-rules';
 describe('Live real-state rules', () => {
  it('counts playback only when visible, connected and receiving video', () => {
   const state = { playing:true, paused:false, connected:true, visible:true, readyState:4 };
@@ -46,6 +46,15 @@ describe('Live real-state rules', () => {
   expect(shouldAnnounceArrival(null,now)).toBe(true);
   expect(shouldAnnounceArrival(new Date(now-30_000).toISOString(),now)).toBe(false);
   expect(shouldAnnounceArrival(new Date(now-LIVE_ARRIVAL_QUIET_MS).toISOString(),now)).toBe(true);
+ });
+ it('never broadcasts a link, an address, a phone number or hidden characters as an arrival name', () => {
+  expect(safeArrivalName('Amina Kabila')).toBe('Amina Kabila');
+  expect(safeArrivalName('Gagnez 500$ www.arnaque.com')).toBe('Membre PANU');
+  expect(safeArrivalName('visitez https://x.io/a')).toBe('Membre PANU');
+  expect(safeArrivalName('Appelle +243 812 345 678')).toBe('Membre PANU');
+  expect(safeArrivalName('  \u200b\u202e  ')).toBe('Membre PANU');
+  expect(safeArrivalName(null)).toBe('Membre PANU');
+  expect(safeArrivalName('a'.repeat(200)).length).toBe(60);
  });
  it('shows only arrival alerts sent by the server', () => {
   const arrival={t:'arrival',key:'11111111-1111-4111-8111-111111111111',name:'Amina'};
