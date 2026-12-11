@@ -10,6 +10,7 @@ import { isQuiet, parseCreatorStats, type CreatorStats } from "@/lib/creator-sta
 import { periodRange, type Period } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 import { GiftRevenueSummary } from '@/features/gifts/GiftRevenueSummary';
+import { RevenueDashboard } from '@/features/wallet/RevenueDashboard';
 
 export const Route = createFileRoute("/_authenticated/tableau-de-bord")({
   head: () => ({
@@ -210,6 +211,7 @@ function DashboardPage() {
 
           </>
         ) : null}
+        <RevenueDashboard />
         <GiftRevenueSummary />
       </div>
     </AppShell>

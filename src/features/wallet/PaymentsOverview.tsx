@@ -44,6 +44,7 @@ export function PaymentsOverview() {
       </>}
       <State label="Revenus des abonnements" state="Non ouvert" tone="off">Les abonnements payants aux créateurs ne sont pas encore proposés sur PANU.</State>
       <PayoutPanel />
+      <Button asChild><Link to="/tableau-de-bord">Ouvrir mon tableau de bord Revenus</Link></Button>
       <Button asChild variant="outline"><Link to="/cadeaux">Voir mes cadeaux reçus et envoyés</Link></Button>
     </Card>
     <Card>

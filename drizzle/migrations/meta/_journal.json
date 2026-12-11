@@ -498,6 +498,13 @@
       "when": 1796947843637,
       "tag": "0070_panu_verified_and_territories",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796948477960,
+      "tag": "0071_revenue_dashboard",
+      "breakpoints": true
     }
   ]
 }

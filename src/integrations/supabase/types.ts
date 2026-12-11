@@ -4340,6 +4340,10 @@ export type Database = {
         Args: { _token: string }
         Returns: undefined
       }
+      revenue_dashboard: {
+        Args: { _days?: number; _tz?: string }
+        Returns: Json
+      }
       search_profiles: {
         Args: { _q: string }
         Returns: {

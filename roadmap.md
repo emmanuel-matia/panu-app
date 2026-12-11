@@ -401,7 +401,13 @@
 - [x] Pays détecté enregistré par le serveur, liste mondiale à l'inscription, 30 pays de monétisation gérés par le fondateur
 - [x] Retraits : conditions Panu Verified / territoire / identité réellement contrôlées, moyens selon le pays
 - [ ] Paiement des formules Panu Verified — attend un moyen de paiement réel
-- [ ] Tableau de bord Revenus : gains par jour, sources, partage — étape suivante, après validation
+- [x] Tableau de bord Revenus : gains réels par jour, sources, solde en sécurité (7 j) et disponible (affichage avec de vrais gains à contrôler dès le premier achat réel)
 - [ ] Boutique Coins : Mobile Money, PayPal, carte, virement — attend le choix d'un prestataire et l'accord du fondateur
 - [ ] Badge Panu Verified dans le fil, les listes et les directs — étape suivante
 - [ ] Vérification en conditions réelles de la détection du pays (impossible dans l'environnement d'essai)
+
+## Accessibilité universelle, de la 5G au bas débit (demande du 11 déc. 2026)
+- [ ] Détection continue de la connexion (5G/4G/3G/2G, Wi-Fi, économie de données, latence) et des capacités de l'appareil
+- [ ] Mode haute performance en haut débit ; « Mode PANU Lite » automatique en 2G/3G ou économie de données
+- [ ] Hors-ligne : cache intelligent et file d'attente, jamais d'écran blanc lors d'une micro-coupure
+- [ ] Téléphones anciens et à touches (KaiOS, Opera Mini) : interface légère, navigation complète aux touches directionnelles
