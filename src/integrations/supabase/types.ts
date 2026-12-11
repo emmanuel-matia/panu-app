@@ -787,6 +787,43 @@ export type Database = {
           },
         ]
       }
+      creator_rules: {
+        Row: {
+          active_days: number
+          id: boolean
+          min_age: number
+          post_views: number
+          tier1_followers: number
+          tier2_followers: number
+          updated_at: string
+          verified_tiers: string[]
+          video_views: number
+        }
+        ComputedFields: never
+        Insert: {
+          active_days: number
+          id?: boolean
+          min_age: number
+          post_views: number
+          tier1_followers: number
+          tier2_followers: number
+          updated_at?: string
+          verified_tiers: string[]
+          video_views: number
+        }
+        Update: {
+          active_days?: number
+          id?: boolean
+          min_age?: number
+          post_views?: number
+          tier1_followers?: number
+          tier2_followers?: number
+          updated_at?: string
+          verified_tiers?: string[]
+          video_views?: number
+        }
+        Relationships: []
+      }
       credit_transactions: {
         Row: {
           amount: number
@@ -3742,6 +3779,7 @@ export type Database = {
         Args: { _connected: boolean; _id: string; _user: string }
         Returns: undefined
       }
+      creator_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       creator_stats: { Args: { _from: string; _to: string }; Returns: Json }
       disable_push_device: { Args: { _id: string }; Returns: undefined }
       expire_single_private_call: { Args: { _id: string }; Returns: undefined }

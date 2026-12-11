@@ -505,6 +505,13 @@
       "when": 1796948477960,
       "tag": "0071_revenue_dashboard",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796977468527,
+      "tag": "0072_creator_overview",
+      "breakpoints": true
     }
   ]
 }

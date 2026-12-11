@@ -109,6 +109,7 @@ function DashboardPage() {
       }
     >
       <div className="space-y-4 px-4 py-4">
+        <Link to="/espace-createur" className="block rounded-2xl border border-border bg-surface p-3 text-sm font-medium text-accent underline">Espace Créateur : paliers et conditions d’éligibilité</Link>
         <div role="tablist" aria-label="Période" className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
           {PERIODS.map((p) => (
             <button

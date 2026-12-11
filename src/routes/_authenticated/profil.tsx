@@ -136,6 +136,13 @@ function ProfilPage() {
               Tableau de bord
             </Link>
             <Link
+              to="/espace-createur"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-surface text-sm font-semibold text-surface-foreground"
+            >
+              <Sparkles className="size-4" strokeWidth={1.75} />
+              Espace Créateur
+            </Link>
+            <Link
               to="/creer"
               className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-surface text-sm font-semibold text-surface-foreground"
             >

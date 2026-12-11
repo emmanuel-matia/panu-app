@@ -46,3 +46,4 @@
 - Calls/voice/presence: `private_calls`+LiveKit, voice in `direct_messages`, `list_direct_presence`, `communication:<id>` doorbell — why: reuse conversations.
 - Universal access (offline worker, PANU Lite, offline queue, arrow keys): rules in `src/components/layout/AGENTS.md` — why: a second worker on scope `/` would silently replace push.
 - Panu Verified + territory: rules in `src/features/verification/AGENTS.md` — why: badge, identity files and detected country must be server-decided.
+- Espace Créateur: rules in `src/features/creator/AGENTS.md` — why: tiers are shown, never auto-activated.
