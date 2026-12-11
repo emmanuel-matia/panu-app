@@ -1,0 +1,9 @@
+-- Account deletion cascades auth.users -> profiles; these references had no ON DELETE action and blocked it.
+ALTER TABLE public.private_calls DROP CONSTRAINT private_calls_caller_id_fkey, ADD CONSTRAINT private_calls_caller_id_fkey FOREIGN KEY (caller_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+ALTER TABLE public.private_calls DROP CONSTRAINT private_calls_callee_id_fkey, ADD CONSTRAINT private_calls_callee_id_fkey FOREIGN KEY (callee_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+ALTER TABLE public.live_comments DROP CONSTRAINT live_comments_author_id_fkey, ADD CONSTRAINT live_comments_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+ALTER TABLE public.live_exclusions DROP CONSTRAINT live_exclusions_excluded_by_fkey, ADD CONSTRAINT live_exclusions_excluded_by_fkey FOREIGN KEY (excluded_by) REFERENCES public.profiles(id) ON DELETE CASCADE;
+ALTER TABLE public.live_moderators DROP CONSTRAINT live_moderators_appointed_by_fkey, ADD CONSTRAINT live_moderators_appointed_by_fkey FOREIGN KEY (appointed_by) REFERENCES public.profiles(id) ON DELETE CASCADE;
+ALTER TABLE public.live_reports DROP CONSTRAINT live_reports_reporter_id_fkey, ADD CONSTRAINT live_reports_reporter_id_fkey FOREIGN KEY (reporter_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+ALTER TABLE public.live_rtc_sessions DROP CONSTRAINT live_rtc_sessions_user_id_fkey, ADD CONSTRAINT live_rtc_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+-- payout_requests.user_id deliberately keeps blocking: financial records are never deleted by a cascade.

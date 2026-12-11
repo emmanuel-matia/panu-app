@@ -1,0 +1,2 @@
+-- A host's account deletion cascades to live_streams; reports on those streams had no ON DELETE action and blocked it.
+ALTER TABLE public.live_reports DROP CONSTRAINT live_reports_stream_id_fkey, ADD CONSTRAINT live_reports_stream_id_fkey FOREIGN KEY (stream_id) REFERENCES public.live_streams(id) ON DELETE CASCADE;

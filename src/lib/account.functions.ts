@@ -16,6 +16,20 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     const userId = context.userId;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // Les demandes de retrait sont des écritures financières conservées : elles empêchent la suppression.
+    // On le vérifie avant de toucher aux fichiers, pour ne jamais laisser un compte à moitié supprimé.
+    const { count: payouts, error: payoutError } = await supabaseAdmin
+      .from("payout_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId);
+    if (payoutError) {
+      console.error(payoutError);
+      throw new Error("Impossible de supprimer le compte pour le moment. Réessayez plus tard.");
+    }
+    if ((payouts ?? 0) > 0) {
+      throw new Error("Ce compte a des demandes de retrait enregistrées : il ne peut pas être supprimé automatiquement. Contactez l’équipe PANU.");
+    }
+
     for (const bucket of BUCKETS) {
       // Les fichiers sont rangés sous `<user_id>/` : on les liste puis on les supprime par lots.
       for (let page = 0; page < 20; page++) {
