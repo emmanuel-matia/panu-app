@@ -19,6 +19,22 @@ describe("moteur IA multifournisseurs", () => {
     expect(planProviders({ order: DEFAULT_AI_ROUTING.video, enabled: DEFAULT_AI_ENABLED, available: ["fal", "pixverse"] })).toEqual([]);
   });
 
+  it("crée une vidéo sans Fal.ai ni PixVerse quand un autre fournisseur vidéo a une clé", () => {
+    expect(DEFAULT_AI_ROUTING.video.slice(0, 2)).toEqual(["gemini", "openrouter"]);
+    expect(
+      planProviders({ order: DEFAULT_AI_ROUTING.video, enabled: DEFAULT_AI_ENABLED, available: ["gemini", "openrouter", "fal", "pixverse"] }),
+    ).toEqual(["gemini", "openrouter"]);
+    // Gemini sans quota : il passe derrière, l'autre fournisseur est essayé d'abord.
+    expect(
+      planProviders({
+        order: DEFAULT_AI_ROUTING.video,
+        enabled: DEFAULT_AI_ENABLED,
+        available: ["gemini", "openrouter"],
+        cooling: ["gemini"],
+      }),
+    ).toEqual(["openrouter", "gemini"]);
+  });
+
   it("donne la priorité à Gemini puis OpenAI pour le texte et l'analyse", () => {
     expect(DEFAULT_AI_ROUTING.text.slice(0, 2)).toEqual(["gemini", "openai"]);
     expect(DEFAULT_AI_ROUTING.vision).toEqual(["gemini", "openai"]);
@@ -43,7 +59,7 @@ describe("moteur IA multifournisseurs", () => {
   });
 
   it("respecte l'ordre choisi par le fondateur et réactive Fal.ai sur demande", () => {
-    expect(fullOrder("video", ["pixverse"])).toEqual(["pixverse", "fal"]);
+    expect(fullOrder("video", ["pixverse"])).toEqual(["pixverse", "gemini", "openrouter", "fal"]);
     expect(fullOrder("text", ["openai", "pixverse", "openai"])).toEqual(["openai", "gemini", "openrouter", "cloudflare"]);
     expect(moveProvider(["gemini", "openai", "cloudflare"], "cloudflare", -1)).toEqual(["gemini", "cloudflare", "openai"]);
     expect(moveProvider(["gemini", "openai"], "gemini", -1)).toEqual(["gemini", "openai"]);

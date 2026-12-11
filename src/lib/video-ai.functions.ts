@@ -6,15 +6,18 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { FAL_KEY_NAMES, optionalKey, providerError, requireProviderKey } from "./ai-providers.server";
 import { runRouted } from "./ai-router.server";
 import { refundCredits, withCredits } from "./credits.server";
-import { AI_DURATIONS, AI_PROMPT_MAX, AI_PROMPT_MIN } from "./video-rules";
+import { pollGeminiVideo, pollOpenrouterVideo, startGeminiVideo, startOpenrouterVideo, type VideoPoll } from "./ai-video-adapters.server";
+import { AI_DURATIONS, AI_PROMPT_MAX, AI_PROMPT_MIN, PIXVERSE_JOB_PREFIX, videoJobProvider } from "./video-rules";
 import { toBrowserUrl } from "./supabase-public.server";
 import { assertOwnPhotoPath, deleteInputPhoto, loadRunnableTemplate, readInputPhoto, recordTemplateUse } from "./templates.server";
 import { AI_CREDIT_COSTS } from "./credits";
 
 /**
- * Génération vidéo : Fal.ai (Kling) et PixVerse sont des fournisseurs facultatifs, appelés seulement si le fondateur
- * les a activés ; le moteur central décide de l'ordre. Le suivi d'une vidéo déjà lancée reste possible même désactivés.
- * Le fournisseur est mémorisé dans l'identifiant de tâche : `px_<id>` pour PixVerse, identifiant Fal sinon.
+ * Génération vidéo : le moteur central essaie les fournisseurs vidéo actifs dans l'ordre choisi par le fondateur
+ * (Google Gemini puis OpenRouter ; Fal.ai et PixVerse seulement s'ils sont réactivés). Le suivi d'une vidéo déjà lancée
+ * reste possible même si son fournisseur est désactivé ensuite.
+ * Le fournisseur est mémorisé dans l'identifiant de tâche : `gm_<id>` Gemini, `or_<id>` OpenRouter, `px_<id>` PixVerse,
+ * identifiant Fal sinon.
  */
 const FAL_QUEUE_URL = "https://queue.fal.run";
 const VIDEO_MODEL = "fal-ai/kling-video/v2.5-turbo/pro/text-to-video";
@@ -23,7 +26,7 @@ const VIDEO_IMAGE_MODEL = "fal-ai/kling-video/v2.5-turbo/pro/image-to-video";
 const VIDEO_APP = "fal-ai/kling-video";
 const PIXVERSE_URL = "https://app-api.pixverse.ai/openapi/v2";
 const PIXVERSE_MODEL = "v5";
-const PIXVERSE_PREFIX = "px_";
+const PIXVERSE_PREFIX = PIXVERSE_JOB_PREFIX;
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const PIXVERSE_ID = /^px_\d{1,30}$/;
 
@@ -128,8 +131,10 @@ async function startPixverseFromPhoto(
   return `${PIXVERSE_PREFIX}${resp.video_id}`;
 }
 
+const VIDEO_PROVIDER_LABELS = { gemini: "Google Gemini", openrouter: "OpenRouter", pixverse: "PixVerse", fal: "Fal.ai" } as const;
+
 function providerOf(jobId: string) {
-  return jobId.startsWith(PIXVERSE_PREFIX) ? "PixVerse" : "Fal.ai";
+  return VIDEO_PROVIDER_LABELS[videoJobProvider(jobId)];
 }
 
 /** Lance une génération vidéo par IA pour l'utilisateur connecté. */
@@ -147,7 +152,13 @@ export const startAiVideo = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ jobId: string; provider: string }> => {
     const fal = optionalKey(...FAL_KEY_NAMES);
     const px = optionalKey("PIXVERSE_API_KEY");
+    const openrouter = optionalKey("OPENROUTER_API_KEY");
+    const gemini = optionalKey("GEMINI_API_KEY");
     const attempts = [
+      ...(gemini ? [{ id: "gemini" as const, run: () => startGeminiVideo(gemini, data.prompt, data.duration, data.aspectRatio) }] : []),
+      ...(openrouter
+        ? [{ id: "openrouter" as const, run: () => startOpenrouterVideo(openrouter, data.prompt, data.duration, data.aspectRatio) }]
+        : []),
       ...(fal ? [{ id: "fal" as const, provider: "Fal.ai", run: () => startFal(fal, data.prompt, data.duration, data.aspectRatio) }] : []),
       ...(px ? [{ id: "pixverse" as const, provider: "PixVerse", run: () => startPixverse(px, data.prompt, data.duration, data.aspectRatio) }] : []),
     ];
@@ -221,6 +232,8 @@ export const startTemplateVideo = createServerFn({ method: "POST" })
     const aspect = data.aspectRatio ?? t.settings.aspect ?? "9:16";
     const fal = optionalKey(...FAL_KEY_NAMES);
     const px = optionalKey("PIXVERSE_API_KEY");
+    const openrouter = optionalKey("OPENROUTER_API_KEY");
+    const gemini = optionalKey("GEMINI_API_KEY");
     const photoPath = t.inputKind === "photo" ? (data.photoPath as string) : undefined;
     try {
       return await withCredits(
@@ -234,6 +247,18 @@ export const startTemplateVideo = createServerFn({ method: "POST" })
             signedPhoto = s.signedUrl;
           }
           const attempts = [
+            ...(gemini
+              ? [
+                  {
+                    id: "gemini" as const,
+                    run: async () =>
+                      startGeminiVideo(gemini, t.prompt, duration, aspect, photoPath ? await readInputPhoto(context, photoPath) : undefined),
+                  },
+                ]
+              : []),
+            ...(openrouter
+              ? [{ id: "openrouter" as const, run: () => startOpenrouterVideo(openrouter, t.prompt, duration, aspect, signedPhoto) }]
+              : []),
             ...(fal ? [{ id: "fal" as const, provider: "Fal.ai", run: () => startFal(fal, t.prompt, duration, aspect, signedPhoto) }] : []),
             ...(px
               ? [
@@ -268,10 +293,7 @@ export const startTemplateVideo = createServerFn({ method: "POST" })
     }
   });
 
-type Poll =
-  | { state: "queued" | "in_progress"; queuePosition: number | null }
-  | { state: "done"; url: string }
-  | { state: "failed"; message: string };
+type Poll = VideoPoll;
 
 async function pollFal(requestId: string): Promise<Poll> {
   const key = requireProviderKey(FAL_KEY_NAMES, "La génération vidéo (Fal.ai)");
@@ -354,24 +376,36 @@ export const checkAiVideo = createServerFn({ method: "POST" })
       return { status: "failed", error: row.error ?? "La génération a échoué." };
     }
     // L'identifiant n'est jamais injecté tel quel dans une URL sans vérification.
-    const isPixverse = row.gateway_job_id.startsWith(PIXVERSE_PREFIX);
-    if (isPixverse ? !PIXVERSE_ID.test(row.gateway_job_id) : !REQUEST_ID.test(row.gateway_job_id)) {
+    const source = videoJobProvider(row.gateway_job_id);
+    if (source === "pixverse" ? !PIXVERSE_ID.test(row.gateway_job_id) : source === "fal" && !REQUEST_ID.test(row.gateway_job_id)) {
       return fail(`Génération introuvable chez ${provider}.`);
     }
 
-    const poll = isPixverse ? await pollPixverse(row.gateway_job_id) : await pollFal(row.gateway_job_id);
+    const poll =
+      source === "gemini"
+        ? await pollGeminiVideo(requireProviderKey("GEMINI_API_KEY", "La génération vidéo (Google Gemini)"), row.gateway_job_id)
+        : source === "openrouter"
+        ? await pollOpenrouterVideo(requireProviderKey("OPENROUTER_API_KEY", "La génération vidéo (OpenRouter)"), row.gateway_job_id)
+        : source === "pixverse"
+          ? await pollPixverse(row.gateway_job_id)
+          : await pollFal(row.gateway_job_id);
     if (poll.state === "failed") return fail(poll.message);
     if (poll.state !== "done") {
       if (poll.state !== row.status) {
         await supabaseAdmin.from("video_jobs").update({ status: poll.state }).eq("id", row.id);
       }
-      return { status: poll.state, progress: null, provider, queuePosition: poll.queuePosition };
+      return { status: poll.state, progress: poll.progress ?? null, provider, queuePosition: poll.queuePosition };
     }
 
     // On copie tout de suite la vidéo chez nous : le lien du fournisseur peut expirer.
-    const contentRes = await fetch(poll.url);
-    if (!contentRes.ok) throw new Error("Vidéo générée mais téléchargement impossible. Réessayez.");
-    const bytes = await contentRes.arrayBuffer();
+    let bytes: ArrayBuffer;
+    if ("bytes" in poll) {
+      bytes = poll.bytes;
+    } else {
+      const contentRes = await fetch(poll.url, poll.headers ? { headers: poll.headers } : undefined);
+      if (!contentRes.ok) throw new Error("Vidéo générée mais téléchargement impossible. Réessayez.");
+      bytes = await contentRes.arrayBuffer();
+    }
 
     const path = `${userId}/ai-${row.id}.mp4`;
     const upload = await supabase.storage.from("videos").upload(path, bytes, { contentType: "video/mp4", upsert: false });

@@ -41,9 +41,9 @@ export const AI_PROVIDER_KEYS: Record<AiProviderId, string[]> = {
 
 /** Ce que chaque adaptateur sait faire dans PANU (un adaptateur = un fournisseur). */
 export const AI_PROVIDER_CAPABILITIES: Record<AiProviderId, AiCapability[]> = {
-  gemini: ["text", "vision", "image", "photo_edit", "voice", "music"],
+  gemini: ["text", "vision", "image", "photo_edit", "voice", "music", "video"],
   openai: ["text", "vision", "image", "voice"],
-  openrouter: ["text"],
+  openrouter: ["text", "video"],
   cloudflare: ["text", "image"],
   stability: ["image", "photo_edit"],
   elevenlabs: ["voice", "music"],
@@ -59,7 +59,7 @@ export const DEFAULT_AI_ROUTING: Record<AiCapability, AiProviderId[]> = {
   photo_edit: ["gemini", "stability", "fal"],
   voice: ["gemini", "openai", "elevenlabs"],
   music: ["elevenlabs", "gemini"],
-  video: ["fal", "pixverse"],
+  video: ["gemini", "openrouter", "fal", "pixverse"],
 };
 
 /** Fal.ai et PixVerse sont isolés : désactivés tant que le fondateur ne les réactive pas. */

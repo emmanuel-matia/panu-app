@@ -69,7 +69,7 @@ async function checkGemini(key: string): Promise<AiCheck> {
     { contents: [{ role: "user", parts: [{ text: PROBE }] }] },
   );
   return probe.status === 200
-    ? { ok: true, summary: `Clé valide, texte testé avec succès. ${names.length} modèles listés ; image, musique et vidéo dépendent du quota du compte Google.`, details: { models } }
+    ? { ok: true, summary: `Clé valide, texte testé avec succès. ${names.length} modèles listés ; image, musique et vidéo exigent la facturation activée sur le compte Google (le dernier appel réel de chaque usage indique leur état).`, details: { models } }
     : { ok: false, summary: `Clé valide mais le texte échoue (${probe.status}). ${errorText(probe.json)}`, details: { models } };
 }
 
@@ -100,14 +100,24 @@ async function checkOpenrouter(key: string): Promise<AiCheck> {
   const info = await get("https://openrouter.ai/api/v1/key", { Authorization: `Bearer ${key}` });
   if (info.status !== 200) return { ok: false, summary: `Clé refusée (${info.status}). ${errorText(info.json)}`, details: {} };
   const d = (info.json as { data?: { limit?: number | null; limit_remaining?: number | null; usage?: number } }).data ?? {};
-  const balance = d.limit == null ? "Aucun plafond défini sur la clé" : `Plafond ${d.limit} USD, reste ${d.limit_remaining ?? "?"} USD`;
+  const credits = await get("https://openrouter.ai/api/v1/credits", { Authorization: `Bearer ${key}` });
+  const c = (credits.json as { data?: { total_credits?: number; total_usage?: number } } | null)?.data;
+  const remaining = c ? Math.max(0, (c.total_credits ?? 0) - (c.total_usage ?? 0)) : null;
+  const limit = d.limit == null ? "Aucun plafond défini sur la clé" : `Plafond de la clé ${d.limit} USD`;
+  const balance = remaining === null ? limit : `Crédit restant ${remaining.toFixed(2)} USD · ${limit}`;
+  const video =
+    remaining === null
+      ? " Le crédit du compte n'a pas pu être lu : la vidéo en dépend."
+      : remaining > 0
+        ? " Crédit disponible : la vidéo peut être créée."
+        : " Vidéo impossible : le compte n'a aucun crédit acheté (la vidéo est payante chez OpenRouter).";
   const probe = await post("https://openrouter.ai/api/v1/chat/completions", { Authorization: `Bearer ${key}` }, {
     model: "openrouter/free",
     messages: [{ role: "user", content: PROBE }],
     max_tokens: 20,
   });
   return probe.status === 200
-    ? { ok: true, summary: "Clé valide, texte (modèles gratuits) testé avec succès.", details: { balance } }
+    ? { ok: true, summary: `Clé valide, texte (modèles gratuits) testé avec succès.${video}`, details: { balance, models: { Vidéo: ["google/gemini-omni-1.2-flash"] } } }
     : { ok: false, summary: `Clé valide mais le texte échoue (${probe.status}). ${errorText(probe.json)}`, details: { balance } };
 }
 

@@ -470,7 +470,8 @@
 - [x] Moteur central : priorités par type de demande, secours automatique, journal des appels — essayé avec de vraies créations (texte, image, voix)
 - [x] Assistant IA avec conversations conservées, photo ou PDF joint — texte et continuité essayés ; pièce jointe non essayée à l'écran
 - [x] Onglet fondateur « Fournisseurs IA » : clés, tests réels, erreurs, consommation, priorités
-- [ ] Vidéo : aucun fournisseur utilisable (Fal.ai et PixVerse sans solde, modèles vidéo Gemini à quota zéro) — attend la facturation Google ou une recharge
+- [x] Vidéo : Google Gemini (1er) et OpenRouter (secours) raccordés au moteur, Fal.ai et PixVerse hors circuit — refus des deux comptes vérifiés avec les vraies clés
+- [ ] Vidéo : premier essai réel réussi — attend l'activation de la facturation Google par le fondateur (ou une recharge OpenRouter), et 10 crédits IA sur le compte d'essai (4 aujourd'hui)
 - [ ] Musique : ElevenLabs en défaut de paiement, Gemini Lyria à quota zéro — attend le fondateur
 - [ ] OpenAI : compte sans crédit ; adaptateurs texte, analyse, image et voix prêts mais jamais réussis — attend une recharge
 - [ ] Hugging Face, Hedra, D-ID, Sync : clés enregistrées, non reliées (à décider)

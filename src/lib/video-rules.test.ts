@@ -5,6 +5,7 @@ import {
   validateAiPrompt,
   validateVideoFile,
   validateVideoPostFields,
+  videoJobProvider,
   videoStoragePath,
 } from "./video-rules";
 
@@ -62,5 +63,15 @@ describe("validateAiPrompt", () => {
   });
   it("accepte une description de 10 caractères", () => {
     expect(validateAiPrompt("a".repeat(10))).toBeNull();
+  });
+});
+
+describe("videoJobProvider", () => {
+  it("retrouve le fournisseur qui a lancé une vidéo d'après son identifiant", () => {
+    expect(videoJobProvider("gm_v1_abc")).toBe("gemini");
+    expect(videoJobProvider("or_gen-vid-1789480874-Ab3dEf9hIjKlMnOpQrSt")).toBe("openrouter");
+    expect(videoJobProvider("px_123456")).toBe("pixverse");
+    // Les anciennes vidéos Fal.ai n'ont pas de préfixe : leur suivi doit rester possible.
+    expect(videoJobProvider("0b6e2c1a-1111-2222-3333-444455556666")).toBe("fal");
   });
 });

@@ -20,8 +20,22 @@ export const VIDEO_OVERLAY_MAX = 80;
 export const MIN_CLIP_SECONDS = 1;
 export const AI_PROMPT_MIN = 10;
 export const AI_PROMPT_MAX = 1000;
-/** Durées acceptées par le modèle vidéo Fal.ai (Kling). */
+/** Durées proposées pour une vidéo IA (acceptées par tous les fournisseurs vidéo branchés). */
 export const AI_DURATIONS = [5, 10] as const;
+
+/** Préfixes mémorisés dans l'identifiant de tâche pour savoir quel fournisseur suit la vidéo. */
+export const PIXVERSE_JOB_PREFIX = "px_";
+export const OPENROUTER_JOB_PREFIX = "or_";
+export const GEMINI_JOB_PREFIX = "gm_";
+export type VideoJobProvider = "gemini" | "openrouter" | "pixverse" | "fal";
+
+/** Fournisseur qui a lancé une vidéo, d'après son identifiant (sans préfixe : Fal.ai, format historique). */
+export function videoJobProvider(externalId: string): VideoJobProvider {
+  if (externalId.startsWith(GEMINI_JOB_PREFIX)) return "gemini";
+  if (externalId.startsWith(OPENROUTER_JOB_PREFIX)) return "openrouter";
+  if (externalId.startsWith(PIXVERSE_JOB_PREFIX)) return "pixverse";
+  return "fal";
+}
 
 /** Type MIME effectif : certains téléphones n'en fournissent pas, on se fie alors à l'extension. */
 export function resolveVideoMime(file: { type: string; name?: string }): string | null {
