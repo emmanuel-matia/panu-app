@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { PushDeviceSettings } from "@/features/communication/PushControls";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -5,6 +6,9 @@ import { toast } from "sonner";
 
 import { ActionButton } from "@/components/common/ActionButton";
 import { useAuth } from "@/hooks/useAuth";
+import { useDataMode, useNetworkQuality } from "@/hooks/useDataMode";
+import { offlineWorkerAllowed } from "@/lib/app-worker";
+import { liteReasonText, networkLabel } from "@/lib/data-saver-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { POST_CATEGORIES } from "@/lib/categories";
 import {
@@ -181,6 +185,53 @@ export function LanguagePrefs() {
   );
 }
 
+/** État réellement détecté sur ce téléphone, et limites connues de compatibilité. */
+function AccessStatus() {
+  const { lite } = useDataMode();
+  const { quality, connection } = useNetworkQuality();
+  const [offlineReady, setOfflineReady] = useState<boolean | null>(null);
+  useEffect(() => {
+    setOfflineReady(offlineWorkerAllowed());
+  }, []);
+  return (
+    <>
+      <Card title="Sur ce téléphone, maintenant">
+        <dl className="space-y-3 text-sm">
+          <div>
+            <dt className="text-xs text-muted-foreground">Connexion détectée</dt>
+            <dd className="font-medium text-foreground">{networkLabel(quality, connection)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Mode PANU Lite</dt>
+            <dd className="font-medium text-foreground">{lite ? `Activé : ${liteReasonText(lite)}` : "Désactivé"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Utilisation hors ligne</dt>
+            <dd className="font-medium text-foreground">
+              {offlineReady === null ? "…" : offlineReady ? "Disponible : les pages déjà ouvertes restent consultables sans Internet." : "Disponible uniquement sur panu.site et dans l'application, pas dans cet aperçu."}
+            </dd>
+          </div>
+        </dl>
+      </Card>
+      <Note>
+        Le Mode PANU Lite s'active de lui-même en 2G/3G, quand l'économiseur de données du téléphone est activé ou sur un
+        téléphone avec peu de mémoire : aucune vidéo ne se lance seule, les animations sont coupées et les photos sont
+        envoyées en 1080 px. En Wi-Fi rapide, le niveau « équilibré » passe en qualité élevée. Un navigateur ne permet pas
+        de distinguer la 5G de la 4G.
+      </Note>
+      <Note>
+        Hors ligne, vous pouvez relire les pages déjà ouvertes ; vos J'aime, enregistrements et commentaires sont gardés
+        puis envoyés au retour d'Internet. Publier, les messages, les directs, les achats et le Studio IA demandent une connexion.
+      </Note>
+      <Note>
+        Toute l'application se parcourt au clavier : flèches pour passer d'un élément à l'autre, Entrée pour valider.
+        Limites connues : PANU ne fonctionne pas sur les téléphones à touches KaiOS ni avec Opera Mini en mode d'économie
+        extrême, dont les navigateurs sont trop anciens ; il faut Chrome 111, Safari 16.4, Firefox 128 ou plus récent.
+      </Note>
+    </>
+  );
+}
+
 export function DataSaverPrefs() {
   const { prefs, save } = useSave();
   return (
@@ -210,10 +261,7 @@ export function DataSaverPrefs() {
           onChange={(v) => save({ prefs: { heavy_wifi_only: v } })}
         />
       </Card>
-      <Note>
-        Quand votre téléphone signale une connexion 2G/3G ou que l'économiseur de données Android est activé, PANU passe
-        automatiquement en économie maximale.
-      </Note>
+      <AccessStatus />
     </>
   );
 }

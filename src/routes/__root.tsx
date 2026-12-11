@@ -9,7 +9,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { AuthProvider } from "../hooks/useAuth";
@@ -22,22 +22,24 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { GiftNotificationBridge } from '../features/gifts/GiftNotificationBridge';
 import { LiveInviteBridge } from '../features/live/LiveInviteBridge';
 import { CallBridge } from '../features/communication/CallBridge';
+import { UniversalAccess } from "../components/layout/UniversalAccess";
+import { COMPAT_CHECK_SCRIPT } from "../lib/browser-compat";
 
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">Page introuvable</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+          Cette page n'existe pas ou a été déplacée.
         </p>
         <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Go home
+            Retour à l'accueil
           </Link>
         </div>
       </div>
@@ -48,7 +50,25 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const [offline, setOffline] = useState(false);
   useEffect(() => {
+    setOffline(!navigator.onLine);
+    // Dès que la connexion revient, la page est rechargée d'elle-même.
+    const retry = () => {
+      setOffline(false);
+      void router.invalidate();
+      reset();
+    };
+    const lost = () => setOffline(true);
+    window.addEventListener("online", retry);
+    window.addEventListener("offline", lost);
+    return () => {
+      window.removeEventListener("online", retry);
+      window.removeEventListener("offline", lost);
+    };
+  }, [router, reset]);
+  useEffect(() => {
+    if (!navigator.onLine) return;
     reportLovableError(error instanceof Error ? error : new Error(String(error)), { boundary: "tanstack_root_error_component" });
   }, [error]);
 
@@ -56,10 +76,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          {offline ? "Vous êtes hors ligne" : "Cette page ne s'est pas chargée"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          {offline
+            ? "Cette page n'a pas encore été ouverte sur ce téléphone avec Internet. Elle s'affichera dès que la connexion reviendra."
+            : "Un problème est survenu. Réessayez, ou revenez à l'accueil."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -69,13 +91,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            Réessayer
           </button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Go home
+            Accueil
           </a>
         </div>
       </div>
@@ -132,6 +154,17 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <noscript>
+          <p style={{ margin: 0, padding: "12px 16px", background: "#1e1b4b", color: "#fff", font: "14px/1.5 sans-serif" }}>
+            PANU a besoin de JavaScript pour fonctionner. Activez-le dans votre navigateur, ou désactivez le mode d'économie
+            extrême (Opera Mini) pour ce site.
+          </p>
+        </noscript>
+        <p id="panu-compat" hidden suppressHydrationWarning style={{ margin: 0, padding: "12px 16px", background: "#1e1b4b", color: "#fff", font: "14px/1.5 sans-serif" }}>
+          Ce navigateur est trop ancien pour afficher PANU correctement : des écrans ou des boutons peuvent ne pas
+          fonctionner. Utilisez une version récente de Chrome, Firefox, Safari ou Samsung Internet.
+        </p>
+        <script dangerouslySetInnerHTML={{ __html: COMPAT_CHECK_SCRIPT }} />
         {children}
         <Scripts />
       </body>
@@ -152,6 +185,7 @@ function RootComponent() {
         <CallBridge />
         <PrefsEffects />
         <ConsentBanner />
+        <UniversalAccess />
         <NetworkBanner />
         <Toaster position="top-center" />
       </AuthProvider>

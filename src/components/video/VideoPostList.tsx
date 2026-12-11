@@ -52,6 +52,7 @@ import { recordPostConsultation } from '@/lib/post-views.functions';
 import { PostViews } from './PostViews';
 import { useDataMode } from "@/hooks/useDataMode";
 import { autoplayAllowed, FEED_PAGE_SIZE, videoPreload } from "@/lib/data-saver-rules";
+import { queueAction } from "@/lib/offline-queue";
 import { useTrimPlayback, VideoOverlayText } from "./TrimmedVideo";
 import { VideoShareSheet } from "./VideoShareSheet";
 import { PostGiftSheet } from "@/features/gifts/PostGiftSheet";
@@ -335,6 +336,7 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
     const next = !liked;
     setLiked(next);
     setLikes((n) => n + (next ? 1 : -1));
+    if (!navigator.onLine) return queueAction(user.id, { kind: "like", postId: post.id, on: next, at: Date.now() });
     const { error: likeError } = next
       ? await supabase.from("post_likes").insert({ post_id: post.id, user_id: user.id })
       : await supabase.from("post_likes").delete().eq("post_id", post.id).eq("user_id", user.id);
@@ -350,6 +352,7 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
     const next = !saved;
     setSaved(next);
     setSaves((n) => n + (next ? 1 : -1));
+    if (!navigator.onLine) return queueAction(user.id, { kind: "save", postId: post.id, on: next, at: Date.now() });
     const { error: saveError } = next
       ? await supabase.from("post_saves").insert({ post_id: post.id, user_id: user.id })
       : await supabase.from("post_saves").delete().eq("post_id", post.id).eq("user_id", user.id);

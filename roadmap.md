@@ -407,7 +407,10 @@
 - [ ] Vérification en conditions réelles de la détection du pays (impossible dans l'environnement d'essai)
 
 ## Accessibilité universelle, de la 5G au bas débit (demande du 11 déc. 2026)
-- [ ] Détection continue de la connexion (5G/4G/3G/2G, Wi-Fi, économie de données, latence) et des capacités de l'appareil
-- [ ] Mode haute performance en haut débit ; « Mode PANU Lite » automatique en 2G/3G ou économie de données
-- [ ] Hors-ligne : cache intelligent et file d'attente, jamais d'écran blanc lors d'une micro-coupure
-- [ ] Téléphones anciens et à touches (KaiOS, Opera Mini) : interface légère, navigation complète aux touches directionnelles
+- [x] Détection continue : type de réseau, économiseur de données, latence (annoncée ou mesurée), appareil modeste ; la 5G n'est pas distinguable de la 4G dans un navigateur
+- [x] Mode PANU Lite automatique en 2G/3G, économiseur ou appareil modeste ; qualité élevée en Wi-Fi rapide — vérifié à l'écran avec une 2G simulée
+- [x] Hors-ligne : pages déjà ouvertes consultables, J'aime / enregistrements / commentaires gardés puis envoyés — service généré essayé sur une copie locale, file d'attente essayée à l'écran
+- [x] Navigation aux flèches + Entrée, sélection visible, liens « Aller au contenu / au menu » — essayée sur l'accueil et le menu
+- [ ] Publier, puis essayer sur panu.site : ouverture sans Internet et sonnerie des appels (le service de notifications partage désormais l'inscription du service hors ligne)
+- [ ] Téléphones à touches KaiOS et Opera Mini extrême : incompatibles (navigateurs trop anciens) ; une version ultra-légère séparée serait un projet distinct, non commencé
+- [ ] Publication, messages, Studio IA hors ligne : non mis en file d'attente (connexion requise)

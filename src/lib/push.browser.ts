@@ -1,5 +1,6 @@
 import { messagingSenderId } from './push-rules';
 import { nativeShell } from './native-shell';
+import { appWorkerUrl } from './app-worker';
 
 const appId = (import.meta.env['VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_APP_ID'] as string | undefined) ?? '';
 const vapidKey = (import.meta.env['VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_VAPID_KEY'] as string | undefined) ?? '';
@@ -54,8 +55,7 @@ async function registerBrowser(requestPermission: boolean): Promise<PushResult> 
   if (!(await isSupported())) return { status: 'unsupported' };
   const permission = Notification.permission === 'granted' ? 'granted' : requestPermission ? await Notification.requestPermission() : Notification.permission;
   if (permission !== 'granted') return { status: 'denied' };
-  const query = new URLSearchParams({ apiKey: config.apiKey, projectId: config.projectId, appId, messagingSenderId: config.messagingSenderId });
-  const registration = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${query}`);
+  const registration = await navigator.serviceWorker.register(appWorkerUrl());
   await navigator.serviceWorker.ready;
   const token = await getToken(await messaging(), { vapidKey, serviceWorkerRegistration: registration });
   return token ? { status: 'registered', token } : { status: 'denied' };

@@ -35,8 +35,12 @@ export function AppShell({
           : "pb-[calc(5.5rem+env(safe-area-inset-bottom))]",
       )}
     >
+      <div className="skip-links">
+        <a href="#contenu">Aller au contenu</a>
+        <a href="#menu-principal">Aller au menu</a>
+      </div>
       {header ?? <PageHeader title={title} subtitle={subtitle} action={headerAction} />}
-      <main className="mx-auto w-full max-w-2xl">{children}</main>
+      <main id="contenu" tabIndex={-1} className="mx-auto w-full max-w-2xl outline-hidden">{children}</main>
       {bottomBar ? (
         <div className="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 px-3 pb-2">
           <div className="mx-auto w-full max-w-2xl">{bottomBar}</div>

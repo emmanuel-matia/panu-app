@@ -235,6 +235,38 @@
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
 
+/* Mode PANU Lite (connexion lente, économiseur de données, appareil modeste) : aucune animation ni flou coûteux.
+   Les indicateurs de chargement continuent de tourner pour que l'attente reste visible. */
+:root[data-lite="on"] *:not(.animate-spin),
+:root[data-lite="on"] *::before,
+:root[data-lite="on"] *::after {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* Navigation au clavier et aux touches directionnelles : l'élément sélectionné est toujours visible. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.skip-links a {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 70;
+  border-radius: 0 0 var(--radius-md) 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.skip-links a:focus {
+  left: 0;
+}
+
 /* Home-only mixed feed: existing cards and their interaction handlers are reused. */
 .social-feed .post-frame {
   display: grid;

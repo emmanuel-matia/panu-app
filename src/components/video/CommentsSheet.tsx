@@ -9,6 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { listComments, type PostComment } from "@/lib/posts.functions";
 import { publicInteraction,moderatePublicComment } from "@/lib/public-interactions.functions";
 import { COMMENT_MAX, validateComment } from "@/lib/media-rules";
+import { queueAction } from "@/lib/offline-queue";
+import { toast } from "sonner";
 
 import { timeAgo } from "./time";
 
@@ -38,6 +40,15 @@ export function CommentsSheet({ postId, onClose }: { postId: string; onClose: ()
     const problem = validateComment(body);
     if (problem) {
       setError(problem);
+      return;
+    }
+    if (user && !navigator.onLine) {
+      // Hors ligne : le commentaire est gardé sur le téléphone et envoyé au retour d'Internet.
+      queueAction(user.id, { kind: "comment", id: `${Date.now()}-${body.length}`, postId, body: body.trim(), ...(replyTo ? { parentId: replyTo.id } : {}), at: Date.now() });
+      setBody("");
+      setReplyTo(null);
+      setError(null);
+      toast("Commentaire gardé en attente", { description: "Il sera envoyé dès le retour d'Internet." });
       return;
     }
     setSending(true);

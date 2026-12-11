@@ -7,7 +7,7 @@ const icons = [Home, Compass, Clapperboard, Plus, Radio, User];
 
 export function BottomNav() {
   return (
-    <nav aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur-md">
+    <nav id="menu-principal" tabIndex={-1} aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur-md">
       <div className="mx-auto grid w-full max-w-2xl grid-cols-6 items-end px-1 pb-[env(safe-area-inset-bottom)]">
         {HOME_DESTINATIONS.map((item, index) => {
           const Icon = icons[index];
