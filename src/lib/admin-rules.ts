@@ -24,11 +24,11 @@ export function parseStaffRole(value: unknown): StaffRole | null {
 }
 
 /** Ce que chaque rôle peut ouvrir dans l'espace d'administration. */
-export type AdminTab = "apercu" | "utilisateurs" | "signalements" | "administrateurs" | "abonnements" | "journal" | "monetisation" | "modeles" | "partage";
+export type AdminTab = "apercu" | "utilisateurs" | "signalements" | "administrateurs" | "abonnements" | "journal" | "monetisation" | "modeles" | "partage" | "certifications";
 
 const TABS_BY_ROLE: Record<StaffRole, AdminTab[]> = {
   admin: ["apercu", "utilisateurs", "signalements", "modeles", "partage"],
-  founder: ["apercu", "utilisateurs", "signalements", "modeles", "partage", "administrateurs", "abonnements", "journal", "monetisation"],
+  founder: ["apercu", "utilisateurs", "signalements", "modeles", "partage", "administrateurs", "abonnements", "journal", "monetisation", "certifications"],
 };
 
 export function tabsForRole(role: StaffRole): AdminTab[] {

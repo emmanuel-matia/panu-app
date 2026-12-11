@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { VerifiedPage } from "@/features/verification/VerifiedPage";
 
 import {
   AccountSection,
@@ -85,6 +86,7 @@ export const SECTION_COMPONENTS: Record<string, ComponentType> = {
   blocage: BlockedList,
   "statut-en-ligne": OnlineStatus,
   paiements: PaymentsSection,
+  "panu-verified": VerifiedPage,
   historique: HistorySection,
   "autorisations-appareil": DevicePermissions,
   applications: AppsSection,

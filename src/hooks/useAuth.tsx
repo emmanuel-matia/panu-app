@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { clearPendingReferral, readPendingReferral } from "@/lib/invite";
 import { clearPendingConsent, parsePendingConsent, readPendingConsent } from "@/lib/legal-consent";
 import { recordConsent } from "@/lib/consent-record";
+import { syncTerritory } from "@/lib/territory-sync";
 import { ensureProfile, type Profile } from "@/lib/profiles";
 
 type AuthContextValue = {
@@ -50,6 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error(consentError);
           }
         }
+        // Pays, fuseau et réseau détectés : enregistrés par le serveur une fois par session du navigateur.
+        void syncTerritory(current.user.id, current.user.user_metadata?.["country_code"]).then((done) => { if (done) void queryClient.invalidateQueries({ queryKey: ["verification"] }); });
         // Parrainage : le code reçu par lien est enregistré une seule fois (la base refuse doublons et faux parrainages).
         const pendingCode = readPendingReferral();
         if (pendingCode) {

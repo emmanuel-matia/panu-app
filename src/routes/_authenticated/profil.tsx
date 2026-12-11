@@ -92,6 +92,7 @@ function ProfilPage() {
               followersCount={stats.data?.followersCount ?? 0}
               followingCount={stats.data?.followingCount ?? 0}
               isFounder={stats.data?.isFounder ?? false}
+              isVerified={stats.data?.isVerified ?? false}
               isProfessional={profile.is_professional}
               isLocked={profile.is_locked}
               countsLinkable

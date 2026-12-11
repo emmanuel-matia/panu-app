@@ -1822,6 +1822,28 @@ export type Database = {
           },
         ]
       }
+      monetization_countries: {
+        Row: {
+          active: boolean
+          country_code: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          country_code: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          country_code?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           actor_id: string | null
@@ -2567,19 +2589,26 @@ export type Database = {
           birth_date: string | null
           city: string | null
           country: string | null
+          country_code: string | null
+          country_name: string | null
           cover_url: string | null
           created_at: string
           deactivated_at: string | null
+          detected_network: string | null
+          dial_code: string | null
           display_name: string
           follow_policy: string
           id: string
           is_locked: boolean
           is_professional: boolean
+          last_ip_region: string | null
           last_seen_at: string | null
           location: string | null
           searchable: boolean
           show_online: boolean
           social_links: NonNullable<Json>
+          territory_detected_at: string | null
+          timezone: string | null
           username: string
           website: string | null
         }
@@ -2590,19 +2619,26 @@ export type Database = {
           birth_date?: string | null
           city?: string | null
           country?: string | null
+          country_code?: string | null
+          country_name?: string | null
           cover_url?: string | null
           created_at?: string
           deactivated_at?: string | null
+          detected_network?: string | null
+          dial_code?: string | null
           display_name: string
           follow_policy?: string
           id: string
           is_locked?: boolean
           is_professional?: boolean
+          last_ip_region?: string | null
           last_seen_at?: string | null
           location?: string | null
           searchable?: boolean
           show_online?: boolean
           social_links?: NonNullable<Json>
+          territory_detected_at?: string | null
+          timezone?: string | null
           username: string
           website?: string | null
         }
@@ -2612,19 +2648,26 @@ export type Database = {
           birth_date?: string | null
           city?: string | null
           country?: string | null
+          country_code?: string | null
+          country_name?: string | null
           cover_url?: string | null
           created_at?: string
           deactivated_at?: string | null
+          detected_network?: string | null
+          dial_code?: string | null
           display_name?: string
           follow_policy?: string
           id?: string
           is_locked?: boolean
           is_professional?: boolean
+          last_ip_region?: string | null
           last_seen_at?: string | null
           location?: string | null
           searchable?: boolean
           show_online?: boolean
           social_links?: NonNullable<Json>
+          territory_detected_at?: string | null
+          timezone?: string | null
           username?: string
           website?: string | null
         }
@@ -3236,6 +3279,110 @@ export type Database = {
           },
         ]
       }
+      verification_requests: {
+        Row: {
+          category: string
+          consented_at: string
+          country_code: string | null
+          created_at: string
+          currency: string
+          decision_note: string
+          exponent: number
+          full_name: string
+          id: string
+          id_document_url: string
+          payment_reference: string | null
+          price_minor: number
+          reviewed_at: string | null
+          reviewed_by: string | null
+          selfie_url: string
+          status: string
+          tier: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          consented_at?: string
+          country_code?: string | null
+          created_at?: string
+          currency: string
+          decision_note?: string
+          exponent: number
+          full_name: string
+          id?: string
+          id_document_url: string
+          payment_reference?: string | null
+          price_minor: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          selfie_url: string
+          status?: string
+          tier: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          consented_at?: string
+          country_code?: string | null
+          created_at?: string
+          currency?: string
+          decision_note?: string
+          exponent?: number
+          full_name?: string
+          id?: string
+          id_document_url?: string
+          payment_reference?: string | null
+          price_minor?: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          selfie_url?: string
+          status?: string
+          tier?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verification_requests_tier_fkey"
+            columns: ["tier"]
+            isOneToOne: false
+            referencedRelation: "verification_tiers"
+            referencedColumns: ["tier"]
+          },
+          {
+            foreignKeyName: "verification_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      verification_tiers: {
+        Row: {
+          currency: string
+          exponent: number
+          position: number
+          price_minor: number
+          tier: string
+        }
+        ComputedFields: never
+        Insert: {
+          currency: string
+          exponent: number
+          position: number
+          price_minor: number
+          tier: string
+        }
+        Update: {
+          currency?: string
+          exponent?: number
+          position?: number
+          price_minor?: number
+          tier?: string
+        }
+        Relationships: []
+      }
       video_jobs: {
         Row: {
           created_at: string
@@ -3735,6 +3882,7 @@ export type Database = {
       }
       is_published_video: { Args: { _path: string }; Returns: boolean }
       is_staff: { Args: { _uid: string }; Returns: boolean }
+      is_verified: { Args: { _user: string }; Returns: boolean }
       list_active_stories: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4053,6 +4201,14 @@ export type Database = {
           username: string
         }[]
       }
+      monetization_countries_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      monetization_country_set: {
+        Args: { _active: boolean; _code: string }
+        Returns: Json
+      }
       my_push_devices: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4244,6 +4400,33 @@ export type Database = {
         Returns: number
       }
       username_taken: { Args: { _username: string }; Returns: boolean }
+      verification_admin_decide: {
+        Args: {
+          _action: string
+          _id: string
+          _note?: string
+          _payment_reference?: string
+        }
+        Returns: Json
+      }
+      verification_admin_list: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      verification_cancel: { Args: Record<PropertyKey, never>; Returns: Json }
+      verification_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      verification_submit: {
+        Args: {
+          _category: string
+          _consent: boolean
+          _document: string
+          _full_name: string
+          _selfie: string
+          _tier: string
+        }
+        Returns: Json
+      }
+      verified_badges: { Args: { _ids: string[] }; Returns: string[] }
       viewer_relation: {
         Args: { _profile_id: string }
         Returns: {

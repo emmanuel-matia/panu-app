@@ -116,6 +116,7 @@ function PublicProfilePage() {
           followersCount={profile.followersCount}
           followingCount={profile.followingCount}
           isFounder={profile.isFounder}
+          isVerified={profile.isVerified}
           isProfessional={profile.isProfessional}
           isLocked={profile.isLocked}
           online={profile.online}

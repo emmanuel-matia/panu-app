@@ -1,13 +1,19 @@
 import { z } from "zod";
 import { toMinorUnits } from "./coins-rules";
+import { isAfricanCountry } from "./countries";
 
 /** Withdrawal methods chosen by the founder; every payout is paid by hand, none is automated. */
 export const PAYOUT_METHODS = [
   { value: "mobile_money", label: "Mobile Money", services: ["Airtel Money", "M-Pesa", "Orange Money", "Afrimoney"], accountLabel: "Numéro Mobile Money (avec indicatif du pays)" },
   { value: "aggregator", label: "Plateforme de paiement", services: ["Moko Afrika"], accountLabel: "Numéro ou identifiant du compte" },
-  { value: "bank_transfer", label: "Banque ou transfert international", services: ["Virement bancaire local", "Virement bancaire international", "Service de transfert d’argent", "Carte ou portefeuille numérique"], accountLabel: "IBAN, numéro de compte ou identifiant" },
+  { value: "bank_transfer", label: "Banque ou transfert international", services: ["Virement bancaire local", "Virement bancaire international", "Carte Visa / Mastercard", "Service de transfert d’argent", "Portefeuille numérique"], accountLabel: "IBAN, numéro de compte ou identifiant" },
 ] as const;
 export const OTHER_SERVICE = "__autre__";
+export const PAYOUT_TERRITORY_SOON = "La monétisation arrive bientôt dans votre pays";
+/** Local Mobile Money first in Africa; elsewhere only card, bank and transfer are offered. "Other service" stays available everywhere. */
+export function payoutMethodsFor(countryCode: string | null | undefined) {
+  return isAfricanCountry(countryCode) ? PAYOUT_METHODS : PAYOUT_METHODS.filter((m) => m.value === "bank_transfer");
+}
 export const PAYOUT_STATUS_LABELS: Record<string, string> = {
   requested: "En cours de vérification", approved: "Approuvée, versement à venir", paid: "Payée", rejected: "Refusée", cancelled: "Annulée",
 };
@@ -19,7 +25,7 @@ const requestSchema = z.object({
 });
 const criterionSchema = z.object({
   key: z.string(), state: z.enum(["met", "unmet", "unavailable"]),
-  required: z.number().optional(), current: z.number().optional(), days: z.number().optional(), missing: z.boolean().optional(), email: z.boolean().optional(), phone: z.boolean().optional(),
+  required: z.number().optional(), current: z.number().optional(), days: z.number().optional(), missing: z.boolean().optional(), country: z.string().nullable().optional(), email: z.boolean().optional(), phone: z.boolean().optional(),
 });
 export type PayoutCriterion = z.infer<typeof criterionSchema>;
 export const payoutSummarySchema = z.object({
@@ -64,13 +70,13 @@ const count = (n: number | undefined) => (n ?? 0).toLocaleString("fr-FR");
 export function payoutCriterionText(c: PayoutCriterion): { label: string; detail: string } {
   switch (c.key) {
     case "age": return { label: `Avoir ${c.required ?? 18} ans ou plus`, detail: c.state === "met" ? "Âge confirmé par votre date de naissance" : c.missing ? "Indiquez votre date de naissance dans Compte" : "Âge minimum non atteint" };
-    case "green_verified": return { label: "Green Verified actif", detail: "Vérification pas encore ouverte dans PANU" };
-    case "territory": return { label: "Territoire éligible à la monétisation", detail: "Liste des territoires pas encore définie" };
+    case "verified": return { label: "Panu Verified actif", detail: c.state === "met" ? "Compte certifié" : "Demandez votre certification dans Paramètres → Panu Verified" };
+    case "territory": return { label: "Territoire éligible à la monétisation", detail: c.state === "met" ? `${c.country ?? "Pays"} : monétisation ouverte` : c.missing ? "Pays pas encore détecté sur votre compte" : PAYOUT_TERRITORY_SOON };
     case "followers": return { label: `Au moins ${count(c.required)} abonnés`, detail: `${count(c.current)} abonnés actuellement` };
     case "views": return { label: `Au moins ${count(c.required)} vues sur ${c.days ?? 60} jours`, detail: `${count(c.current)} vues sur la période` };
     case "warnings": return { label: `Aucun avertissement pendant ${c.days ?? 90} jours`, detail: c.state === "met" ? "Aucun avertissement" : `${count(c.current)} avertissement(s) sur la période` };
     case "contact": return { label: "Téléphone et e-mail vérifiés", detail: `E-mail ${c.email ? "vérifié" : "non vérifié"} · téléphone ${c.phone ? "vérifié" : "non vérifié"}` };
-    case "kyc": return { label: "Identité (KYC) validée", detail: "Vérification d’identité pas encore ouverte dans PANU" };
+    case "kyc": return { label: "Identité (KYC) validée", detail: c.state === "met" ? "Identité validée par l’équipe PANU" : "Validée avec votre demande Panu Verified" };
     default: return { label: c.key, detail: "Condition inconnue" };
   }
 }

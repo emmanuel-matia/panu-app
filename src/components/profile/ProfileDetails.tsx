@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { BadgeCheck, Briefcase, CalendarDays, Globe, Lock, MapPin } from "lucide-react";
 
+import { VerifiedBadge } from "@/features/verification/VerifiedBadge";
 import { socialLabel } from "@/lib/social";
 
 export function formatJoined(iso: string): string {
@@ -18,6 +19,7 @@ export function ProfileDetails({
   followersCount,
   followingCount,
   isFounder,
+  isVerified,
   isProfessional,
   isLocked,
   online,
@@ -32,6 +34,7 @@ export function ProfileDetails({
   followersCount: number;
   followingCount: number;
   isFounder?: boolean;
+  isVerified?: boolean;
   isProfessional?: boolean;
   isLocked?: boolean;
   online?: boolean | undefined;
@@ -40,13 +43,14 @@ export function ProfileDetails({
   const links = Object.entries(socialLinks);
   return (
     <div className="mt-3 space-y-2">
-      {isFounder || isProfessional || isLocked || online ? (
+      {isFounder || isVerified || isProfessional || isLocked || online ? (
         <div className="flex flex-wrap gap-2">
           {isFounder ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-1 text-[0.6875rem] font-bold text-gold-foreground">
               <BadgeCheck className="size-3.5" /> Fondateur de PANU
             </span>
           ) : null}
+          {isVerified ? <VerifiedBadge /> : null}
           {isProfessional ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[0.6875rem] font-medium text-muted-foreground">
               <Briefcase className="size-3.5" /> Profil professionnel

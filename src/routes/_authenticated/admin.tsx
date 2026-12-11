@@ -15,6 +15,7 @@ import { TemplatesPanel } from "@/components/admin/TemplatesPanel";
 import { SharePanel } from "@/components/admin/SharePanel";
 import { CoinsAdmin } from "@/features/wallet/CoinsAdmin";
 import { PayoutsAdmin } from "@/features/wallet/PayoutsAdmin";
+import { VerificationsAdmin } from "@/features/verification/VerificationsAdmin";
 import { GiftsAdmin } from "@/features/gifts/GiftsAdmin";
 import { EmptyState } from "@/components/common/EmptyState";
 import { AppShell } from "@/components/layout/AppShell";
@@ -32,11 +33,12 @@ const TAB_LABEL: Record<AdminTab, string> = {
   monetisation: "Monétisation",
   modeles: "Modèles IA",
   partage: "Partage",
+  certifications: "Certifications Panu Verified",
 };
 
 const searchSchema = z.object({
   onglet: z
-    .enum(["apercu", "utilisateurs", "signalements", "modeles", "partage", "administrateurs", "abonnements", "journal", "monetisation"])
+    .enum(["apercu", "utilisateurs", "signalements", "modeles", "partage", "administrateurs", "abonnements", "journal", "monetisation", "certifications"])
     .optional(),
 });
 
@@ -110,6 +112,7 @@ function AdminPage() {
         {current === "partage" ? <SharePanel /> : null}
         {current === "journal" ? <AuditPanel /> : null}
         {current === "monetisation" ? <><CoinsAdmin /><PayoutsAdmin /><GiftsAdmin /></> : null}
+        {current === "certifications" ? <VerificationsAdmin /> : null}
         {current === "modeles" ? <TemplatesPanel /> : null}
       </div>
     </AppShell>

@@ -5,6 +5,9 @@ import { ActionButton } from "@/components/common/ActionButton";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { COUNTRIES, countryLabel } from "@/lib/countries";
+import { savePendingCountry } from "@/lib/territory-sync";
+import { detectCountry } from "@/lib/verification.functions";
 import { capturePendingReferral, readPendingReferral } from "@/lib/invite";
 import { CONSENT_VERSION, makePendingConsent, savePendingConsent } from "@/lib/legal-consent";
 import { cleanReferralCode } from "@/lib/prefs";
@@ -36,6 +39,14 @@ function InscriptionPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [referral, setReferral] = useState("");
+  const [country, setCountry] = useState("");
+  const [countryTouched, setCountryTouched] = useState(false);
+  // Pays pré-rempli par la détection du réseau ; la personne peut le corriger.
+  useEffect(() => {
+    let active = true;
+    detectCountry().then((r) => { if (active && r.countryCode) setCountry((current) => current || r.countryCode || ""); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -92,13 +103,14 @@ function InscriptionPage() {
     // Preuve du consentement : enregistrée en base dès la première connexion (même sur un autre appareil).
     const consent = makePendingConsent("inscription");
     savePendingConsent(consent);
+    if (country) savePendingCountry(country);
 
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/connexion`,
-        data: { username: normalized, display_name: normalized, legal_consent: consent },
+        data: { username: normalized, display_name: normalized, legal_consent: consent, ...(country ? { country_code: country } : {}) },
       },
     });
 
@@ -198,6 +210,23 @@ function InscriptionPage() {
             onChange={(event) => setPassword(event.target.value)}
             className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground focus:border-ring focus:outline-none"
           />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="signup-country" className="text-xs font-medium text-muted-foreground">
+            Pays{country && !countryTouched ? " (détecté automatiquement)" : ""}
+          </label>
+          <select
+            id="signup-country"
+            value={country}
+            onChange={(event) => { setCountry(event.target.value); setCountryTouched(true); }}
+            className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground focus:border-ring focus:outline-none"
+          >
+            <option value="">Sélectionner votre pays</option>
+            {COUNTRIES.map((c) => (
+              <option key={c.code} value={c.code}>{countryLabel(c)}</option>
+            ))}
+          </select>
         </div>
 
         <div className="space-y-1.5">

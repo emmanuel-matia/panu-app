@@ -44,3 +44,4 @@
 - Face effects: on-device MediaPipe, landmarks never stored/sent.
 - Text posts are `posts.kind='text'` with `video_path` NULL (no generated image); titles are optional everywhere (empty string allowed, ≤100) — why: no fake media box, title never blocks publishing.
 - Calls/voice/presence: `private_calls`+LiveKit, voice in `direct_messages`, `list_direct_presence`, `communication:<id>` doorbell — why: reuse conversations.
+- Panu Verified + territory: rules in `src/features/verification/AGENTS.md` — why: badge, identity files and detected country must be server-decided.

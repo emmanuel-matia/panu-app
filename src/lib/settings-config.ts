@@ -36,6 +36,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 
   { id: "securite", group: "compte", title: "Sécurité et connexion biométrique", description: "Empreinte, passkeys, confirmation des actions sensibles", keywords: "sécurité empreinte digitale biométrie passkey webauthn selfie visage double authentification 2fa connexion appareil" },
 
+  { id: "panu-verified", group: "compte", title: "Panu Verified", description: "Badge bleu, certification de votre identité", keywords: "panu verified certification badge bleu vérifié identité pièce selfie kyc formule" },
+
   { id: "abonnements", group: "abonnements", title: "Abonnements PANU", description: "Offre actuelle, crédits, historique", keywords: "free premium pro offre crédits renouvellement résiliation historique" },
 
   { id: "assistance-confidentialite", group: "outils", title: "Assistance confidentialité", description: "Vos données, autorisations et demandes", keywords: "données personnelles autorisations visibilité demandes confidentialité" },

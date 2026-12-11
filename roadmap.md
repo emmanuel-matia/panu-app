@@ -395,3 +395,13 @@
 - [ ] Green Verified + identité (KYC, parcours Formule / Identité / Pièce / Envoi) — attend le contenu et les prix de l'étape « Formule »
 - [ ] Territoires éligibles — attend la liste du fondateur
 - [ ] Vérification du téléphone par SMS — aucun service SMS configuré
+
+## Panu Verified, pays et monétisation internationale (11 déc. 2026)
+- [x] Certification Panu Verified : 4 formules, parcours en 4 étapes, examen par le fondateur, badge sur les profils
+- [x] Pays détecté enregistré par le serveur, liste mondiale à l'inscription, 30 pays de monétisation gérés par le fondateur
+- [x] Retraits : conditions Panu Verified / territoire / identité réellement contrôlées, moyens selon le pays
+- [ ] Paiement des formules Panu Verified — attend un moyen de paiement réel
+- [ ] Tableau de bord Revenus : gains par jour, sources, partage — étape suivante, après validation
+- [ ] Boutique Coins : Mobile Money, PayPal, carte, virement — attend le choix d'un prestataire et l'accord du fondateur
+- [ ] Badge Panu Verified dans le fil, les listes et les directs — étape suivante
+- [ ] Vérification en conditions réelles de la détection du pays (impossible dans l'environnement d'essai)

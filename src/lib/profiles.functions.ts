@@ -24,6 +24,7 @@ export type PublicProfile = {
   isProfessional: boolean;
   isLocked: boolean;
   isFounder: boolean;
+  isVerified: boolean;
   followPolicy: "everyone" | "nobody";
   online: boolean;
 };
@@ -82,6 +83,9 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       { path: row.cover_url, ownerId: row.id },
     ]);
 
+    // Badge Panu Verified : la base ne renvoie que les identifiants certifiés.
+    const { data: badges } = await client.rpc("verified_badges", { _ids: [row.id] });
+
     return {
       id: row.id,
       username: row.username,
@@ -100,6 +104,7 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       isProfessional: Boolean(row.is_professional),
       isLocked: Boolean(row.is_locked),
       isFounder: Boolean(row.is_founder),
+      isVerified: Array.isArray(badges) && badges.includes(row.id),
       followPolicy: row.follow_policy === "nobody" ? "nobody" : "everyone",
       online: Boolean(row.online),
     };
