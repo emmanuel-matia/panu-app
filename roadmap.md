@@ -7,7 +7,7 @@
 - [ ] Journal des événements de sécurité + niveaux de risque 1 à 4 + Centre de sécurité (fondateur), contestation et réexamen.
 - [ ] Sessions et appareils connectés : liste, révocation, alerte de connexion inhabituelle.
 - [x] Turnstile : refusé par le fondateur (11 déc.) ; aucun contrôle anti-robot ajouté.
-- [ ] Limitation de débit : attend l'accord du fondateur (pas de mécanisme standard côté serveur).
+- [ ] Limitation de débit « maison » en base (accord du 11 déc.) : connexions, achats, cadeaux, retraits, signalements seulement.
 - [ ] Play Integrity (Android) : non intégré ; demande une liaison Play Console ↔ Google Cloud puis un nouvel AAB.
 - [ ] R8 / obfuscation Android : désactivé aujourd'hui (`minifyEnabled false`) ; à activer et compiler dans un prochain AAB.
 - [ ] Modération IA des contenus publics (jamais les messages privés) + file de révision humaine.
