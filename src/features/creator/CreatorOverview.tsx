@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { BadgeCheck, BarChart3, Check, Circle, Coins, Gift, LayoutList, Wallet } from "lucide-react";
+import { BadgeCheck, BarChart3, Check, Circle, Coins, Gift, LayoutList, Settings2, Wallet } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { getCreatorOverview } from "@/lib/creator.functions";
 import { BOOST_RULE, CREATOR_STAGE_TEXT, CREATOR_TIER_TEXT, creatorConditionText, creatorStage, progressToward, type CreatorOverview as Overview } from "@/lib/creator-rules";
@@ -33,6 +33,7 @@ const LINKS = [
   { to: "/tableau-de-bord", label: "Statistiques et revenus", icon: BarChart3 },
   { to: "/cadeaux", label: "Cadeaux", icon: Gift },
   { to: "/coins", label: "PANU Coins", icon: Coins },
+  { to: "/espace-createur/parametres", label: "Paramètres créateur", icon: Settings2 },
 ] as const;
 
 /** Vue d'ensemble: real tier progress and account conditions. Reaching a tier is shown as reached, never as activated. */

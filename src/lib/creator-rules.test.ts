@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentState, creatorConditionsMet, creatorConditionText, creatorStage, progressToward } from "./creator-rules";
+import { contentState, maskAccount, creatorConditionsMet, creatorConditionText, creatorStage, progressToward } from "./creator-rules";
 
 const met = (key: string) => ({ key, state: "met" as const });
 const all = ["age", "territory", "active_days", "verified"].map(met);
@@ -48,5 +48,13 @@ describe("Mes contenus : états", () => {
   it("exclut un contenu boosté même au-delà de 5 000 vues", () => {
     expect(contentState({ views: 5001, boosted: true }, 3000, true)).toBe("boosted");
     expect(contentState({ views: 10, boosted: true }, 1000, true)).toBe("boosted");
+  });
+});
+
+describe("Paramètres créateur", () => {
+  it("ne montre que les 4 derniers caractères d’un compte de réception", () => {
+    expect(maskAccount("+243812345678")).toBe("•••• 5678");
+    expect(maskAccount("FR7630006000011234567890189")).toBe("•••• 0189");
+    expect(maskAccount("1234")).toBe("••••");
   });
 });

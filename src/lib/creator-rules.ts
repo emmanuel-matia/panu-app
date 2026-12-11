@@ -100,3 +100,10 @@ export function contentTitle(c: Pick<CreatorContentItem, "title" | "kind">, grou
   if (group === "story") return c.kind === "video" ? "Story vidéo" : "Story photo";
   return group === "video" ? "Vidéo sans titre" : "Publication sans titre";
 }
+
+/** Shows only the last 4 characters of a payout account; short identifiers are fully hidden. */
+export function maskAccount(account: string): string {
+  const a = account.trim();
+  if (a.length <= 4) return "••••";
+  return `•••• ${a.slice(-4)}`;
+}
