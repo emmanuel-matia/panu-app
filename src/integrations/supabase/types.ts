@@ -2276,6 +2276,45 @@ export type Database = {
         }
         Relationships: []
       }
+      phone_contacts: {
+        Row: {
+          created_at: string
+          invited_at: string | null
+          name: string
+          other_numbers: string[]
+          phone: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          invited_at?: string | null
+          name?: string
+          other_numbers?: string[]
+          phone: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          invited_at?: string | null
+          name?: string
+          other_numbers?: string[]
+          phone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "phone_contacts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       phone_lookup: {
         Row: {
           discoverable: boolean
@@ -4176,6 +4215,19 @@ export type Database = {
           type: string
         }[]
       }
+      list_phone_contacts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string
+          display_name: string
+          invited_at: string
+          member_id: string
+          name: string
+          other_numbers: string[]
+          phone: string
+          username: string
+        }[]
+      }
       list_posts: {
         Args: { _author_id?: string; _mode?: string; _post_id?: string }
         Returns: {
@@ -4332,6 +4384,10 @@ export type Database = {
       }
       mark_notifications_read: {
         Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      mark_phone_contact_invited: {
+        Args: { _phone: string }
         Returns: undefined
       }
       match_contacts: {
@@ -4497,6 +4553,10 @@ export type Database = {
       revenue_dashboard: {
         Args: { _days?: number; _tz?: string }
         Returns: Json
+      }
+      save_phone_contacts: {
+        Args: { _contacts: Json; _replace: boolean }
+        Returns: number
       }
       search_profiles: {
         Args: { _q: string }
