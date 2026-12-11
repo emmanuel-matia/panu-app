@@ -2,11 +2,12 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { liveDb } from './live.server';
+import { LIVE_REPLAY_MAX_BYTES } from './live-replay-rules';
 
 const replayInput = z.object({
  streamId: z.string().uuid(),
- path: z.string().max(300).regex(/^[a-f0-9-]{36}\/video-\d+\.(webm|mp4|ogv)$/),
- mime: z.enum(['video/webm', 'video/mp4', 'video/ogg']),
+ path: z.string().max(300).regex(/^[a-f0-9-]{36}\/video-\d+\.(webm|mp4)$/),
+ mime: z.enum(['video/webm', 'video/mp4']),
  duration: z.number().finite().min(0).max(86400),
  title: z.string().trim().min(1).max(100),
  publish: z.boolean().default(false),
@@ -26,7 +27,7 @@ export const finalizeLiveReplay = createServerFn({ method: 'POST' })
   const { data: objects, error: storageError } = await db.storage.from('videos').list(folder, { search: filename, limit: 2 });
   const object = objects?.find((item) => item.name === filename);
   const size = Number(object?.metadata?.['size'] ?? 0);
-  if (storageError || !object || size <= 0 || size > 50 * 1024 * 1024) throw new Error('Le fichier vidéo réel est introuvable ou dépasse 50 Mo.');
+  if (storageError || !object || size <= 0 || size > LIVE_REPLAY_MAX_BYTES) throw new Error('Le fichier vidéo de la rediffusion est introuvable ou dépasse 200 Mo.');
   const { data: postId, error } = await context.supabase.rpc('live_finalize_replay', {
    _stream: data.streamId, _path: data.path, _mime: data.mime, _duration: data.duration, _title: data.title, _publish: data.publish,
   });

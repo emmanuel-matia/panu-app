@@ -51,3 +51,25 @@ export function matchesContactQuery(query: string, ...fields: string[]) {
  const q = fold(query.trim());
  return !q || fields.some(f => fold(f).includes(q)) || (/\d/.test(q) && fields.some(f => f.replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§')));
 }
+
+/** Contacts kept in the member's PANU account (table `phone_contacts`), so the list survives a restart or a new sign-in. */
+export const SAVED_CONTACTS_MAX = 5000;
+export type SavedContactInput = { phone: string; name: string; others: string[] };
+/** One saved contact per first valid number; up to five other numbers are kept to recognise the same person. */
+export function toSavedContacts(contacts: { name: string; numbers: string[] }[], country: CountryCode = 'CD'): SavedContactInput[] {
+ const out = new Map<string, SavedContactInput>();
+ for (const c of contacts) {
+  const [phone, ...others] = normalizeAllPhones(c.numbers, country) as string[];
+  if (phone && !out.has(phone)) out.set(phone, { phone, name: c.name.trim().slice(0, 120), others: others.slice(0, 5) });
+ }
+ return [...out.values()].slice(0, SAVED_CONTACTS_MAX);
+}
+export type SavedContactRow = { phone: string; other_numbers: string[]; name: string; invited_at: string | null; member: Omit<PhoneBookMatch, 'number'> | null };
+/** Saved rows back into the shapes `buildPhoneBook` reads, plus the date each number was invited. */
+export function fromSavedContacts(rows: SavedContactRow[]) {
+ return {
+  contacts: rows.map(r => ({ name: r.name, numbers: [r.phone, ...r.other_numbers] })),
+  matches: rows.flatMap(r => r.member ? [{ ...r.member, number: r.phone }] : []),
+  invited: new Map(rows.flatMap(r => r.invited_at ? [[r.phone, r.invited_at] as const] : [])),
+ };
+}

@@ -1,5 +1,11 @@
 # PANU — Roadmap
 
+## Contacts enregistrés et rediffusion des directs — 11 décembre 2026 (après-midi)
+- [x] Contacts importés enregistrés dans le compte (visibles par leur propriétaire seul), affichés sans réimport, invitation mémorisée, bouton pour tout effacer. Essai avec un répertoire simulé réussi.
+- [x] Direct enregistré automatiquement, publié en « Rediffusion LIVE » à la fin, supprimable par le créateur. Essai d'un direct de 7 secondes avec caméra simulée réussi.
+- [ ] Rediffusion : limite d'environ 28 minutes (200 Mo), perdue si l'application est fermée avant la fin de l'envoi ; un enregistrement côté serveur (payant) attend l'accord du fondateur.
+- [ ] Essais sur un vrai téléphone (répertoire réel, direct long, invités à l'écran) et mention des contacts enregistrés dans la politique de confidentialité (texte du fondateur).
+
 ## Appels audio / vidéo — 11 décembre 2026 (midi)
 - [x] Appel vidéo : caméra et micro demandés dès le lancement (appelant) ou l'acceptation, aperçu plein écran pendant la sonnerie, vignette une fois le correspondant à l'image ; micro, caméra, bascule avant/arrière, haut-parleur, raccrocher actifs dès la sonnerie. Essai à deux comptes avec caméra simulée réussi.
 - [x] Appel audio : photo, nom, état, commandes ; la caméra peut être allumée en cours d'appel audio.

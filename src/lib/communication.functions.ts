@@ -56,3 +56,15 @@ export const listPresence=createServerFn({method:'GET'}).middleware([requireSupa
  const r=await context.supabase.rpc('list_direct_presence');if(r.error)throw new Error(r.error.message);
  return (r.data??[]).map(p=>({id:p.other_id,online:Boolean(p.online),lastSeen:p.last_seen_at}));
 });
+const e164=z.string().regex(/^\+[1-9]\d{7,14}$/);
+export const listPhoneContacts=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
+ const r=await context.supabase.rpc('list_phone_contacts');if(r.error)throw new Error('Contacts enregistrés indisponibles.');
+ const rows=r.data??[];const urls=await signStoragePaths('avatars',rows.filter(c=>c.member_id).map(c=>({path:c.avatar_url,ownerId:c.member_id})),300,256);
+ return rows.map(c=>({phone:c.phone,other_numbers:c.other_numbers??[],name:c.name,invited_at:c.invited_at,member:c.member_id?{id:c.member_id,username:c.username,display_name:c.display_name,avatar:c.avatar_url?urls.get(c.avatar_url)??null:null}:null}));
+});
+export const savePhoneContacts=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({contacts:z.array(z.object({phone:e164,name:z.string().max(120),others:z.array(e164).max(5)})).max(5000),replace:z.boolean()}).parse(v)).handler(async({data,context})=>{
+ const r=await context.supabase.rpc('save_phone_contacts',{_contacts:data.contacts,_replace:data.replace});if(r.error)throw new Error('Contacts non enregistrés.');return r.data??0;
+});
+export const markContactInvited=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({phone:e164}).parse(v)).handler(async({data,context})=>{
+ const r=await context.supabase.rpc('mark_phone_contact_invited',{_phone:data.phone});if(r.error)throw new Error('Invitation non enregistrée.');return true;
+});

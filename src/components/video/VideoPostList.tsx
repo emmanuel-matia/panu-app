@@ -23,6 +23,7 @@ import {
   Video,
   Volume2,
   VolumeX,
+  Radio,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -48,6 +49,7 @@ import { excludeFeedPost, readFeedExclusions } from "@/lib/feed-exclusions";
 import { toast } from "sonner";
 import { publicInteraction } from "@/lib/public-interactions.functions";
 import { isReplay,newViewVisit } from "@/lib/view-rules";
+import { isLiveReplay, LIVE_REPLAY_BADGE } from "@/lib/live-replay-rules";
 import { recordPostConsultation } from '@/lib/post-views.functions';
 import { PostViews } from './PostViews';
 import { useDataMode } from "@/hooks/useDataMode";
@@ -628,6 +630,7 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
 
         {/* Titre + légende + son */}
         <div className="post-caption absolute inset-x-0 bottom-0 space-y-1.5 pr-20 pb-6 pl-4">
+          {isLiveReplay(post.category) ? <span className="inline-flex items-center gap-1 rounded-full bg-live-red px-2.5 py-0.5 text-xs font-semibold text-on-media"><Radio className="size-3.5" aria-hidden />{LIVE_REPLAY_BADGE}</span> : null}
           {post.title ? <h3 className="text-base font-bold break-words text-foreground drop-shadow-md">{post.title}</h3> : null}
           {post.caption ? (
             <p

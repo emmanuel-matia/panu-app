@@ -34,6 +34,9 @@ import { shareLink } from '@/lib/share-link';
 import { createRenderer, needsSegmentation, needsFace, coverCrop, DEFAULT_LOOK, canvasFilter, type FacePoint, type LiveLook } from '@/lib/live-effects';
 import { loadFaceTracker } from '@/lib/face-tracker';
 import { BeautyPanel, EffectsPanel } from './LiveLookPanels';
+import { LiveReplayPanel } from './LiveReplayPanel';
+import { BrowserLiveRecorder, type LiveRecordingResult } from '@/lib/live-recording';
+import { replayMaxMinutes } from '@/lib/live-replay-rules';
 const panuLogo = '/favicon.png';
 
 const OUT_W = 720, OUT_H = 1280;
@@ -75,6 +78,9 @@ export function LiveStudio() {
   const [mode, setMode] = useState<'camera' | 'prerecorded'>('camera'); const [fileUrl, setFileUrl] = useState<string | null>(null); const [rights, setRights] = useState(false);
   const [hearts, setHearts] = useState<{ id: number; x: number; e: string }[]>([]);
 
+  const rec = useRef<BrowserLiveRecorder | null>(null);
+  const [keepReplay, setKeepReplay] = useState(true);
+  const [replay, setReplay] = useState<{ streamId: string; title: string; recording: LiveRecordingResult; url: string } | null>(null);
   const [likes, setLikes] = useState(0); const [bgNote, setBgNote] = useState('');
   const experience = useLiveExperience(streamId);
   const { mode: dataMode } = useDataMode();
@@ -88,6 +94,8 @@ export function LiveStudio() {
   const panel=useLivePanel(streamId,user?.id,true,lkRoom);
   const guests = lkRoom.tiles.filter(t => !t.isLocal);
   const [selected,setSelected]=useState<{id:string;displayName:string;username:string}|null>(null);
+  // Guests on stage are drawn and mixed into the replay; the key changes whenever one of their tracks changes.
+  useEffect(()=>{const r=rec.current;if(!r)return;const m=new Map<string,MediaStream>();for(const t of guests){const tracks=[t.video?.mediaStreamTrack,t.audio?.mediaStreamTrack].filter((x):x is MediaStreamTrack=>Boolean(x));if(tracks.length)m.set(`${t.identity}:${tracks.map(x=>x.id).join(':')}`,new MediaStream(tracks));}r.setRemote(m);},[lkRoom.tiles]); // eslint-disable-line react-hooks/exhaustive-deps
   look.current = lk;
   useWakeLock(Boolean(streamId) && ['live','paused','reconnecting','connecting'].includes(state));
   const audience = useQuery({queryKey:['live-host-audience',streamId],enabled:Boolean(streamId),queryFn:()=>streamId ? hostAudience({data:{streamId}}) : Promise.resolve(null),refetchInterval:2000});
@@ -117,7 +125,7 @@ export function LiveStudio() {
     return () => cancelAnimationFrame(raf);
   }, [mode, quality]);
   useEffect(() => { if (mode === 'camera') void camera('user'); return () => { disposed.current = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { void lkRoom.disconnect(); camStream.current?.getTracks().forEach(t => t.stop()); if (id.current) void endLive({ data: { streamId: id.current } }).catch(() => undefined); void audioGraph.current?.ctx.close().catch(() => undefined); }, []);
+  useEffect(() => () => { void lkRoom.disconnect(); camStream.current?.getTracks().forEach(t => t.stop()); rec.current?.cancel(); rec.current = null; if (id.current) void endLive({ data: { streamId: id.current } }).catch(() => undefined); void audioGraph.current?.ctx.close().catch(() => undefined); }, []);
   useEffect(() => { if (!cover) { setCoverUrl(null); return; } const u = URL.createObjectURL(cover); setCoverUrl(u); return () => URL.revokeObjectURL(u); }, [cover]);
 
   function outputStream() {
@@ -127,6 +135,7 @@ export function LiveStudio() {
   async function attachAudio(track: MediaStreamTrack | undefined) {
     const o = outputStream(); o.getAudioTracks().forEach(t => o.removeTrack(t));
     if (track) { track.enabled = mic && !paused.current; o.addTrack(track); }
+    rec.current?.setHostAudio(track);
     if (track && lkRoom.state === 'connected') {await lkRoom.replace(track, 'mic');await lkRoom.setMuted('mic',!mic);}
   }
   async function camera(next: Facing = facing) {
@@ -211,6 +220,8 @@ export function LiveStudio() {
       await lkRoom.publish(videoTrack, 'camera');
       const at = m.getAudioTracks()[0]; if (at) await lkRoom.publish(at, 'mic');
       if(!mic)await lkRoom.setMuted('mic',true);if(!cameraOn)await lkRoom.setMuted('camera',true);
+      // The replay is recorded on this device from the broadcast canvas, from the first second of the live.
+      if (keepReplay && !rec.current && canvas.current) { try { const r2 = new BrowserLiveRecorder(); r2.start(canvas.current, m.getAudioTracks()[0], () => toast.info('La rediffusion a atteint sa taille maximale : la suite du direct n’est plus enregistrée.')); rec.current = r2; } catch { toast.info('Ce navigateur ne peut pas enregistrer la rediffusion : le direct continue sans elle.'); } }
       setState(paused.current ? 'paused' : 'live');
     } catch (e) { setError(e instanceof Error ? e.message : 'Diffusion impossible.'); setState(id.current ? 'reconnecting' : 'idle'); }
     finally { busy.current = false; }
@@ -250,12 +261,16 @@ export function LiveStudio() {
 
   async function pause() {
     if (!streamId) return; const n = !paused.current;
-    try { await liveHeartbeat({ data: { streamId, status: n ? 'paused' : 'live' } }); paused.current = n; outputStream().getTracks().forEach(t => t.enabled = !n && (t.kind === 'audio' ? mic : cameraOn));await lkRoom.setMuted('mic',n||!mic);await lkRoom.setMuted('camera',n||!cameraOn); if (mode==='prerecorded'&&source.current) { if (n) source.current.pause(); else await source.current.play(); } setState(n ? 'paused' : 'live'); setSheet(''); }
+    try { await liveHeartbeat({ data: { streamId, status: n ? 'paused' : 'live' } }); paused.current = n; if (n) rec.current?.pause(); else rec.current?.resume(); outputStream().getTracks().forEach(t => t.enabled = !n && (t.kind === 'audio' ? mic : cameraOn));await lkRoom.setMuted('mic',n||!mic);await lkRoom.setMuted('camera',n||!cameraOn); if (mode==='prerecorded'&&source.current) { if (n) source.current.pause(); else await source.current.play(); } setState(n ? 'paused' : 'live'); setSheet(''); }
     catch (e) { setError(e instanceof Error ? e.message : 'Statut non enregistré.'); }
   }
   async function stop() {
     if (!streamId || !window.confirm('Terminer ce direct pour tous les spectateurs ?')) return;
-    try { await finish({ data: { streamId } }); id.current = null; setStreamId(null); await lkRoom.disconnect(); camStream.current?.getTracks().forEach(t => t.stop()); camStream.current = null;out.current?.getTracks().forEach(t=>t.stop());out.current=null;coverPath.current=undefined;paused.current=false;setCameraOn(true); source.current?.pause(); setState('ended');setSheet(''); }
+    try { await finish({ data: { streamId } }); id.current = null;
+      // Close the recording before the camera stops, then hand it to the replay screen.
+      const r = rec.current; rec.current = null;
+      if (r) { try { const recording = await r.stop(); if (recording) setReplay({ streamId, title, recording, url: URL.createObjectURL(recording.blob) }); } catch { toast.error('La rediffusion n’a pas pu être enregistrée sur cet appareil.'); } }
+      setStreamId(null); await lkRoom.disconnect(); camStream.current?.getTracks().forEach(t => t.stop()); camStream.current = null;out.current?.getTracks().forEach(t=>t.stop());out.current=null;coverPath.current=undefined;paused.current=false;setCameraOn(true); source.current?.pause(); setState('ended');setSheet(''); }
     catch (e) { setError(e instanceof Error ? e.message : 'Arrêt impossible.'); }
   }
   // Le partage ouvre la feuille native : la page reste montée, la connexion n'est jamais fermée.
@@ -283,6 +298,7 @@ export function LiveStudio() {
       <video ref={source} src={fileUrl ?? undefined} loop playsInline className="hidden" />
       <canvas ref={canvas} aria-label="Aperçu de la caméra" className={live ? 'hidden' : 'absolute inset-0 h-full w-full object-cover'} style={{ transform: mirror ? 'scaleX(-1)' : undefined }} />
       <RoomAudio tiles={lkRoom.tiles} muted={false} />
+      {replay ? <LiveReplayPanel key={replay.streamId} streamId={replay.streamId} userId={user.id} title={replay.title} recording={replay.recording} url={replay.url} onNew={() => { URL.revokeObjectURL(replay.url); setReplay(null); if (mode === 'camera') void camera(facing); }} /> : null}
       {live ? <><LiveStage experience={experience} tiles={lkRoom.tiles} hostId={user.id} host /><LiveHearts experience={experience} /></> : null}
       {live && giftShow && shownGift ? <LiveGiftAnimation key={giftShow.id} gift={shownGift} senderName={giftShow.sender} coinsSpent={giftShow.coins} quantity={giftShow.quantity} /> : null}
       <SpectatorMenu spectator={selected} onClose={()=>setSelected(null)} panel={panel} onAppoint={target=>void manageSpectator('appoint',target)} onExclude={target=>void manageSpectator('exclude',target)}/>
@@ -394,6 +410,7 @@ export function LiveStudio() {
               <button onClick={() => void stop()} className={row + ' text-destructive'}><Square />Terminer le live</button></> : null}
             {sheet === 'settings' ? <><h2 className="font-semibold">Réglages du direct</h2>
               <LiveDetailsFields details={details} onChange={changeDetails}/>
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={keepReplay} disabled={live} onChange={e => setKeepReplay(e.target.checked)} /><span>Enregistrer le direct et le publier en rediffusion à la fin<span className="block text-xs text-muted-foreground">Environ {replayMaxMinutes()} minutes au maximum ; au-delà, seul le début est gardé. Vous pourrez supprimer la rediffusion.</span></span></label>
               <label className="block text-sm">Qualité<select aria-label="Qualité de diffusion" value={quality} onChange={e=>setQuality(e.target.value==='high'?'high':'balanced')} className="mt-1 w-full rounded-md border border-input bg-background p-2"><option value="balanced">Économique · 15 images/s</option><option value="high">Haute · 30 images/s</option></select></label>
               <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>void toggleCamera()}>{cameraOn?<VideoOff/>:<Video/>}{cameraOn?'Désactiver la caméra':'Activer la caméra'}</Button><Button variant="outline" onClick={()=>void toggleFullscreen()}>{fullscreen?<Minimize/>:<Maximize/>}{fullscreen?'Quitter le plein écran':'Plein écran'}</Button>{torchOk?null:<span className="self-center text-xs text-muted-foreground">Flash indisponible sur cette caméra.</span>}</div>
               <div className="flex gap-2">

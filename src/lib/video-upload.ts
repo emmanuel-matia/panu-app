@@ -9,6 +9,7 @@ export async function uploadVideoWithProgress(
   file: Blob,
   contentType: string,
   onProgress: (percent: number) => void,
+  maxLabel = "50 Mo",
 ): Promise<void> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -39,7 +40,7 @@ export async function uploadVideoWithProgress(
       try {
         const body = JSON.parse(xhr.responseText) as { message?: string; statusCode?: string };
         if (body.statusCode === "413" || /size/i.test(body.message ?? "")) {
-          message = "Vidéo trop lourde pour le stockage : 50 Mo maximum.";
+          message = `Vidéo trop lourde pour le stockage : ${maxLabel} maximum.`;
         }
       } catch {
         // réponse non JSON : on garde le message générique

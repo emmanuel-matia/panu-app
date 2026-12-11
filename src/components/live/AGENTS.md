@@ -5,3 +5,4 @@
 
 - Face effects: on-device MediaPipe, landmarks never stored/sent.
 - The arrival name is passed through `safeArrivalName` (no links, addresses, phone numbers or hidden characters) — why: a member-chosen name is broadcast to the whole room.
+- LIVE replay: `BrowserLiveRecorder` records the broadcast canvas on the host's device with all audio through one mix node created before recording starts; `LiveReplayPanel` uploads and publishes it via `finalizeLiveReplay` as a post with category `LIVE_REPLAY_CATEGORY` (badge and limits in `live-replay-rules.ts`, bucket limit must match) — why: no server-side recorder exists, and MediaRecorder ignores tracks added after start.

@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { normalizePhones,parseVcf,callDuration,activeCall,voiceValid,buildPhoneBook,matchesContactQuery } from './communication-rules';
+import { normalizePhones,parseVcf,callDuration,activeCall,voiceValid,buildPhoneBook,matchesContactQuery,toSavedContacts,fromSavedContacts } from './communication-rules';
 describe('Communication réelle',()=>{
  it('normalise la RDC en +243 et déduplique',()=>expect(normalizePhones(['0812345678','+243812345678'])).toEqual(['+243812345678']));
  it('ignore les numéros invalides',()=>expect(normalizePhones(['abc','123'])).toEqual([]));
@@ -27,5 +27,15 @@ describe('Statut de présence',()=>{
   expect(matchesContactQuery('8111','Bob','+243811111111')).toBe(true);
   expect(matchesContactQuery('xyz','Bob','+243811111111')).toBe(false);
   expect(matchesContactQuery('  ','Bob')).toBe(true);
+ });
+});
+describe('Contacts enregistrés dans le compte',()=>{
+ it('garde un contact par numéro principal, avec ses autres numéros',()=>expect(toSavedContacts([{name:' Zoé ',numbers:['0812345678','0991234567']},{name:'Doublon',numbers:['+243812345678']},{name:'Sans numéro',numbers:['abc']}])).toEqual([{phone:'+243812345678',name:'Zoé',others:['+243991234567']}]));
+ it('retrouve les contacts PANU et les invitations déjà envoyées',()=>{
+  const saved=fromSavedContacts([{phone:'+243812345678',other_numbers:[],name:'Zoé',invited_at:null,member:{id:'u1',username:'zoe',display_name:'Zoé K',avatar:null}},{phone:'+243991234567',other_numbers:[],name:'Abel',invited_at:'2026-12-11T10:00:00Z',member:null}]);
+  const book=buildPhoneBook(saved.contacts,saved.matches);
+  expect(book.onPanu.map(p=>p.id)).toEqual(['u1']);
+  expect(book.toInvite).toEqual([{name:'Abel',number:'+243991234567'}]);
+  expect(saved.invited.get('+243991234567')).toBe('2026-12-11T10:00:00Z');
  });
 });
