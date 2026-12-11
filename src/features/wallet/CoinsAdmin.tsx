@@ -10,7 +10,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useStepUp } from "@/components/security/StepUp";
 import { getAdminCoins, saveCoinsConfig } from "@/lib/coins.functions";
-import { checkPlayRefunds } from "@/lib/play-billing.functions";
+import { checkPlayAccess, checkPlayRefunds } from "@/lib/play-billing.functions";
+import { PLAY_ACCESS_LABELS } from "@/lib/play-billing-rules";
 import { configSchema, decimalAmount, formatCoinPrice } from "@/lib/coins-rules";
 import type { AdminCoinsData } from "@/lib/coins-data";
 import { isStepUpRequiredError } from "@/lib/passkey-rules";
@@ -42,6 +43,8 @@ export function CoinsAdmin() {
     if (!r.configured) toast.info("Google Play n’est pas encore relié : aucun remboursement ne peut être lu");
     else toast.success(r.refunded ? `${r.refunded} achat(s) remboursé(s) par Google : Coins retirés` : `Aucun nouveau remboursement (${r.seen} lu(s) chez Google sur 30 jours)`);
   }, onError: (e) => toast.error(e.message) });
+  const runAccess = useServerFn(checkPlayAccess);
+  const access = useMutation({ mutationFn: () => runAccess(), onError: (e) => toast.error(e.message) });
   const update = <K extends keyof Form>(key: K, value: Form[K]) => setForm((old) => ({ ...old, [key]: value }));
   function submit() {
     if (!editing) return;
@@ -61,7 +64,11 @@ export function CoinsAdmin() {
     {stepUp.dialog}
     <div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-lg font-semibold tracking-normal"><Coins className="text-gold" />PANU Coins</h2><Button asChild variant="outline" size="sm"><Link to="/coins">Portefeuille</Link></Button></div>
     <p className="text-xs leading-relaxed text-muted-foreground">Les moyens ne deviennent opérationnels qu’après connexion et validation indépendante du prestataire. Vous seul pouvez attribuer des Coins, après avoir vérifié vous-même un paiement reçu.</p>
-    <p className="text-xs leading-relaxed text-muted-foreground">Google Play : {data.playServer ? "accès du serveur configuré" : "accès du serveur non configuré"} · {data.channels.some((c) => c.channel === "google_play" && c.verified_at) ? "achats ouverts" : "achats verrouillés jusqu’à la validation"}.</p>
+    <div className="space-y-2 text-xs leading-relaxed text-muted-foreground">
+      <p>Google Play : {data.playKey === "ok" ? "clé du serveur enregistrée" : data.playKey === "invalid" ? "secret enregistré, mais ce n’est pas le fichier JSON de clé" : "clé du serveur absente"} · {data.channels.some((c) => c.channel === "google_play" && c.verified_at) ? "achats ouverts" : "achats verrouillés jusqu’à la validation"}.</p>
+      <Button variant="outline" size="sm" disabled={access.isPending} onClick={() => access.mutate()}><ShieldCheck />{access.isPending ? "Vérification…" : "Vérifier l’accès Google Play"}</Button>
+      {access.data ? <p role="status" className={access.data.state === "ok" ? "text-foreground" : "text-destructive"}>{PLAY_ACCESS_LABELS[access.data.state]}</p> : null}
+    </div>
     <Tabs defaultValue="packs" className="space-y-4"><TabsList className="grid w-full grid-cols-5"><TabsTrigger value="grant">Attribuer</TabsTrigger><TabsTrigger value="packs">Packs</TabsTrigger><TabsTrigger value="prices">Prix</TabsTrigger><TabsTrigger value="channels">Moyens</TabsTrigger><TabsTrigger value="orders">Achats</TabsTrigger></TabsList>
       <TabsContent value="grant"><CoinGrantForm data={data} /></TabsContent>
       <TabsContent value="packs" className="space-y-3"><Button variant="outline" size="sm" onClick={() => { setForm(emptyForm); setEditing("pack"); }}><Plus />Ajouter un pack</Button>{!data.packs.length ? <p className="py-6 text-sm text-muted-foreground">Aucun pack configuré.</p> : <ul className="divide-y divide-border">{data.packs.map((p) => <li key={p.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold">{p.name}</p><p className="text-xs text-muted-foreground">{p.coins} Coins · bonus {p.bonus} · {p.active ? "Actif" : "Désactivé"}{p.popular ? " · Populaire" : ""}</p></div><Button variant="ghost" size="icon" title="Modifier le pack" aria-label={`Modifier ${p.name}`} onClick={() => openPack(p)}><Pencil /></Button></li>)}</ul>}</TabsContent>

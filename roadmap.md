@@ -3,7 +3,9 @@
 ## Activation des paiements — 10 décembre 2026 (soir)
 - [x] Remboursements et contestations Google Play : lecture horaire chez Google, retrait unique des Coins, revenus créateur annulés ; essai à blanc en base réussi puis annulé, 451 tests OK. Jamais exécuté contre Google (accès non configuré).
 - [x] Page Paiements : état réel de chaque rubrique (Coins, publicités, règlements), vérifiée à l'écran.
-- [ ] Clé du compte de service Google (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`) : attend le fondateur.
+- [ ] Clé du compte de service Google (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`) : le secret `panu_play_billing` enregistré le 11 déc. n'est pas le fichier JSON de clé (contrôlé sans afficher sa valeur) ; attend le fichier JSON complet du fondateur, puis le bouton « Vérifier l’accès Google Play ».
+- [x] Contrôle de la clé : états absente / illisible / refusée par Google / sans autorisation Play Console / application inconnue, bouton fondateur dans Espace fondateur → PANU Coins.
+- [ ] Paiement des formules Panu Verified par Google Play : non construit (aucun produit ou abonnement Play Console n'existe pour elles).
 - [ ] Play Console : dix produits `panu_coins_*`, profil marchand, testeurs, AAB code 6 en test interne : attend le fondateur.
 - [ ] Premier achat réel vérifié, puis ouverture du moyen Google Play (validation en base).
 - [ ] Publier le site pour que la vérification horaire des remboursements et la nouvelle page Paiements soient en ligne.

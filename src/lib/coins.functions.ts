@@ -17,8 +17,9 @@ export const getCoins = createServerFn({ method: "GET" }).middleware([requireSup
 export const getAdminCoins = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.rpc("coin_admin_data");
   if (error) throw new Error(error.message);
-  const { playServerConfigured } = await import("./play-billing.server");
-  return { ...adminCoinsSchema.parse(data), playServer: playServerConfigured() };
+  const { playKeyState } = await import("./play-billing.server");
+  const playKey = playKeyState();
+  return { ...adminCoinsSchema.parse(data), playServer: playKey === "ok", playKey };
 });
 export const findCoinGrantUser = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ username: z.string().trim().min(1).max(64) }).parse(input)).handler(async ({ context, data }) => {

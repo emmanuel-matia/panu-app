@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertPlayCharge, assertRealPlayPurchase, canUsePlayChannel, microsToDecimal, PANU_ANDROID_PACKAGE, playAccountBinding, playMoneyToMinor, playPriceMatches, playPurchaseStage, playRefundEntries } from './play-billing-rules';
+import { parsePlayServiceAccount, playAccessFromStatus, assertPlayCharge, assertRealPlayPurchase, canUsePlayChannel, microsToDecimal, PANU_ANDROID_PACKAGE, playAccountBinding, playMoneyToMinor, playPriceMatches, playPurchaseStage, playRefundEntries } from './play-billing-rules';
 
 // Fixtures are local tests only; no API, financial row, or wallet is created.
 const expected = { productId: 'panu_coins_70', accountBinding: 'account-binding', orderBinding: 'order-binding' };
@@ -64,4 +64,17 @@ describe('État des achats Google Play annoncé aux membres', () => {
   it('n’annonce jamais des achats ouverts sans accès serveur', () => { expect(playPurchaseStage(false, false)).toBe('not_connected'); expect(playPurchaseStage(false, true)).toBe('not_connected'); });
   it('reste en validation tant qu’aucun achat réel n’a validé le moyen', () => expect(playPurchaseStage(true, false)).toBe('awaiting_validation'));
   it('ouvre seulement avec accès serveur et moyen validé', () => expect(playPurchaseStage(true, true)).toBe('open'));
+});
+
+describe('Clé du compte de service Google Play', () => {
+  const file = JSON.stringify({ type: 'service_account', client_email: 'unit-test@example-project.iam.gserviceaccount.com', private_key: '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n' });
+  it('signale une clé absente', () => { expect(parsePlayServiceAccount(undefined).state).toBe('missing'); expect(parsePlayServiceAccount('   ').state).toBe('missing'); });
+  it('refuse ce qui n’est pas le fichier JSON de clé', () => {
+    for (const bad of ['panu-play-billing', 'unit-test@example-project.iam.gserviceaccount.com', '{"client_email":"a@b.iam.gserviceaccount.com"}', '{"client_email":"someone@gmail.com","private_key":"-----BEGIN PRIVATE KEY-----"}', '{']) expect(parsePlayServiceAccount(bad).state).toBe('invalid');
+  });
+  it('accepte le fichier JSON, tel quel ou en base64', () => { expect(parsePlayServiceAccount(file).state).toBe('ok'); expect(parsePlayServiceAccount(btoa(file)).state).toBe('ok'); });
+  it('distingue autorisation manquante, application inconnue et panne', () => {
+    expect(playAccessFromStatus(200)).toBe('ok'); expect(playAccessFromStatus(403)).toBe('no_play_permission'); expect(playAccessFromStatus(401)).toBe('no_play_permission');
+    expect(playAccessFromStatus(404)).toBe('app_not_found'); expect(playAccessFromStatus(503)).toBe('unreachable');
+  });
 });

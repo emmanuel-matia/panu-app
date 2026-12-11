@@ -126,3 +126,38 @@ export const PLAY_STAGE_LABELS: Record<PlayStage, { state: string; detail: strin
   awaiting_validation: { state: 'En validation', detail: 'PANU est relié à Google Play. Les achats s’ouvriront après la validation d’un premier achat réel.' },
   open: { state: 'Ouvert', detail: 'Achat des packs dans l’application Android installée depuis Google Play. Les Coins sont crédités après vérification du paiement auprès de Google.' },
 };
+
+/** Server secret holding the full JSON key file of the Google service account; the second name is accepted as a fallback. */
+export const PLAY_KEY_ENV = ['GOOGLE_PLAY_SERVICE_ACCOUNT_JSON', 'panu_play_billing'] as const;
+const playAccountSchema = z.object({ client_email: z.string().email().endsWith('.gserviceaccount.com'), private_key: z.string().includes('PRIVATE KEY') });
+export type PlayServiceAccount = z.infer<typeof playAccountSchema>;
+export type PlayKeyState = 'missing' | 'invalid' | 'ok';
+/** Reads the key file content (JSON, or the same JSON in base64). Never returns or logs the raw value on failure. */
+export function parsePlayServiceAccount(raw: string | null | undefined): { state: 'missing' | 'invalid' } | { state: 'ok'; account: PlayServiceAccount } {
+  const value = raw?.trim();
+  if (!value) return { state: 'missing' };
+  for (const decode of [(v: string) => v, (v: string) => atob(v)]) {
+    try {
+      const parsed = playAccountSchema.safeParse(JSON.parse(decode(value)));
+      if (parsed.success) return { state: 'ok', account: parsed.data };
+    } catch { /* not this encoding */ }
+  }
+  return { state: 'invalid' };
+}
+/** Result of the founder's live check of the server's Google Play access. */
+export type PlayAccessState = PlayKeyState | 'key_rejected' | 'no_play_permission' | 'app_not_found' | 'unreachable';
+export function playAccessFromStatus(status: number): PlayAccessState {
+  if (status >= 200 && status < 300) return 'ok';
+  if (status === 401 || status === 403) return 'no_play_permission';
+  if (status === 404) return 'app_not_found';
+  return 'unreachable';
+}
+export const PLAY_ACCESS_LABELS: Record<PlayAccessState, string> = {
+  missing: 'Clé du compte de service absente : enregistrez le fichier JSON complet dans le secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON.',
+  invalid: 'Le secret enregistré n’est pas le fichier JSON de clé du compte de service (adresse du compte et clé privée introuvables).',
+  key_rejected: 'Google a refusé cette clé : elle est révoquée, incomplète ou ne correspond plus au compte de service.',
+  no_play_permission: 'Clé valide, mais le compte de service n’a pas encore accès à PANU dans Play Console (Utilisateurs et autorisations).',
+  app_not_found: 'Clé valide, mais Google Play ne connaît pas encore l’application site.panu.app.',
+  unreachable: 'Google Play n’a pas répondu. Réessayez dans quelques minutes.',
+  ok: 'Le serveur PANU lit bien les commandes Google Play de site.panu.app.',
+};
