@@ -3,6 +3,7 @@ import { Fingerprint } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { PhoneButton } from "@/components/auth/PhoneButton";
 import { ActionButton } from "@/components/common/ActionButton";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { useAuth } from "@/hooks/useAuth";
@@ -97,6 +98,7 @@ function ConnexionPage() {
       }
     >
       <GoogleButton />
+      <PhoneButton className="mt-3" />
       {passkeyReady ? (
         <button
           type="button"

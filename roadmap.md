@@ -1,5 +1,11 @@
 # PANU — Roadmap
 
+## Connexion par numéro et contacts — 11 décembre 2026
+- [x] Communication → Contacts : liste du répertoire façon WhatsApp (compteur, recherche, contacts PANU avec appel audio / vidéo par Internet, autres à inviter). Jamais de lien d'appel téléphonique.
+- [x] Connexion par numéro avec code SMS : bouton sur Bienvenue et Connexion, écran pays + numéro + code. Essai réel : le service répond « aucun fournisseur SMS », message clair affiché.
+- [ ] Fournisseur SMS (Twilio, Twilio Verify, Vonage, MessageBird ou TextLocal) à créer et à saisir par le fondateur dans Plus → Utilisateurs → Réglages → Téléphone ; ensuite essai avec un vrai numéro.
+- [ ] Liste des contacts : à essayer dans l'application Android avec un vrai répertoire (testée ici avec un répertoire simulé) ; publier le site.
+
 ## Sécurité PANU — 11 décembre 2026
 - [x] Audit initial : 76 tables toutes protégées (accès par ligne actif, aucun droit visiteur), 5 espaces de fichiers privés, contrôle rapide sans alerte. Analyse approfondie lancée (résultat attendu).
 - [x] Analyse approfondie lue : 5 avertissements, aucun critique.

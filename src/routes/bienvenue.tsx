@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import mosaique from "@/assets/bienvenue-mosaique.jpg";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { PhoneButton } from "@/components/auth/PhoneButton";
 import { LegalFooter } from "@/components/layout/LegalFooter";
 import { useAuth } from "@/hooks/useAuth";
 import { WELCOME_CREDITS } from "@/lib/credits";
@@ -84,6 +85,7 @@ function BienvenuePage() {
 
           <div className="space-y-3">
             <GoogleButton recordsConsent />
+            <PhoneButton />
             <Link
               to="/inscription"
               className="flex h-12 w-full items-center justify-center rounded-full bg-brand text-sm font-semibold text-primary-foreground shadow-glow"

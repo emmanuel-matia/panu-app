@@ -21,3 +21,33 @@ export function presenceLabel(online: boolean, lastSeen: string | null, now: num
  const h = Math.floor(m / 60);
  return h < 24 ? `Vu il y a ${h} h` : `Vu il y a ${Math.floor(h / 24)} j`;
 }
+
+export type PhoneBookMatch = { number: string; id: string; username: string; display_name: string; avatar: string | null };
+export type PhoneBookMember = { id: string; name: string; username: string; avatar: string | null };
+export type PhoneBookInvite = { name: string; number: string };
+/**
+ * Répertoire du téléphone trié comme une liste de contacts : d'abord ceux qui ont un compte PANU joignable
+ * (une seule ligne par compte, sous le nom du répertoire), puis ceux à inviter (une seule ligne par numéro).
+ */
+export function buildPhoneBook(contacts: { name: string; numbers: string[] }[], matches: PhoneBookMatch[], country: CountryCode = 'CD') {
+ const byNumber = new Map(matches.map(m => [m.number as string, m]));
+ const members = new Map<string, PhoneBookMember>(), invites = new Map<string, PhoneBookInvite>();
+ for (const c of contacts) {
+  const numbers = normalizeAllPhones(c.numbers, country) as string[];
+  const first = numbers[0];
+  if (!first) continue;
+  const name = c.name.trim() || first;
+  const hit = numbers.map(n => byNumber.get(n)).find(Boolean);
+  if (hit) { if (!members.has(hit.id)) members.set(hit.id, { id: hit.id, name: c.name.trim() || hit.display_name, username: hit.username, avatar: hit.avatar }); }
+  else if (!invites.has(first)) invites.set(first, { name, number: first });
+ }
+ const sort = <T extends { name: string }>(rows: T[]) => rows.sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
+ const onPanu = sort([...members.values()]), toInvite = sort([...invites.values()]);
+ return { onPanu, toInvite, total: onPanu.length + toInvite.length };
+}
+/** Recherche sans accents ni majuscules, sur le nom, l'identifiant ou le numéro. */
+export function matchesContactQuery(query: string, ...fields: string[]) {
+ const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+ const q = fold(query.trim());
+ return !q || fields.some(f => fold(f).includes(q)) || (/\d/.test(q) && fields.some(f => f.replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§')));
+}

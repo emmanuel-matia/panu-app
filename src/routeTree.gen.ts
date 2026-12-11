@@ -17,6 +17,7 @@ import { Route as ConditionsRouteImport } from './routes/conditions'
 import { Route as ConditionsAbonnementRouteImport } from './routes/conditions-abonnement'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as ConnexionRouteImport } from './routes/connexion'
+import { Route as ConnexionTelephoneRouteImport } from './routes/connexion-telephone'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as DecouvrirRouteImport } from './routes/decouvrir'
 import { Route as DocumentsLegauxRouteImport } from './routes/documents-legaux'
@@ -111,6 +112,11 @@ const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
 const ConnexionRoute = ConnexionRouteImport.update({
   id: '/connexion',
   path: '/connexion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnexionTelephoneRoute = ConnexionTelephoneRouteImport.update({
+  id: '/connexion-telephone',
+  path: '/connexion-telephone',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CookiesRoute = CookiesRouteImport.update({
@@ -411,6 +417,7 @@ export interface FileRoutesByFullPath {
   '/conditions-abonnement': typeof ConditionsAbonnementRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/connexion': typeof ConnexionRoute
+  '/connexion-telephone': typeof ConnexionTelephoneRoute
   '/cookies': typeof CookiesRoute
   '/decouvrir': typeof DecouvrirRoute
   '/documents-legaux': typeof DocumentsLegauxRoute
@@ -475,6 +482,7 @@ export interface FileRoutesByTo {
   '/conditions-abonnement': typeof ConditionsAbonnementRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/connexion': typeof ConnexionRoute
+  '/connexion-telephone': typeof ConnexionTelephoneRoute
   '/cookies': typeof CookiesRoute
   '/decouvrir': typeof DecouvrirRoute
   '/documents-legaux': typeof DocumentsLegauxRoute
@@ -541,6 +549,7 @@ export interface FileRoutesById {
   '/conditions-abonnement': typeof ConditionsAbonnementRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/connexion': typeof ConnexionRoute
+  '/connexion-telephone': typeof ConnexionTelephoneRoute
   '/cookies': typeof CookiesRoute
   '/decouvrir': typeof DecouvrirRoute
   '/documents-legaux': typeof DocumentsLegauxRoute
@@ -607,6 +616,7 @@ export interface FileRouteTypes {
     | '/conditions-abonnement'
     | '/confidentialite'
     | '/connexion'
+    | '/connexion-telephone'
     | '/cookies'
     | '/decouvrir'
     | '/documents-legaux'
@@ -671,6 +681,7 @@ export interface FileRouteTypes {
     | '/conditions-abonnement'
     | '/confidentialite'
     | '/connexion'
+    | '/connexion-telephone'
     | '/cookies'
     | '/decouvrir'
     | '/documents-legaux'
@@ -736,6 +747,7 @@ export interface FileRouteTypes {
     | '/conditions-abonnement'
     | '/confidentialite'
     | '/connexion'
+    | '/connexion-telephone'
     | '/cookies'
     | '/decouvrir'
     | '/documents-legaux'
@@ -802,6 +814,7 @@ export interface RootRouteChildren {
   ConditionsAbonnementRoute: typeof ConditionsAbonnementRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
   ConnexionRoute: typeof ConnexionRoute
+  ConnexionTelephoneRoute: typeof ConnexionTelephoneRoute
   CookiesRoute: typeof CookiesRoute
   DecouvrirRoute: typeof DecouvrirRoute
   DocumentsLegauxRoute: typeof DocumentsLegauxRoute
@@ -890,6 +903,13 @@ declare module '@tanstack/react-router' {
       path: '/connexion'
       fullPath: '/connexion'
       preLoaderRoute: typeof ConnexionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connexion-telephone': {
+      id: '/connexion-telephone'
+      path: '/connexion-telephone'
+      fullPath: '/connexion-telephone'
+      preLoaderRoute: typeof ConnexionTelephoneRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cookies': {
@@ -1350,6 +1370,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConditionsAbonnementRoute: ConditionsAbonnementRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
   ConnexionRoute: ConnexionRoute,
+  ConnexionTelephoneRoute: ConnexionTelephoneRoute,
   CookiesRoute: CookiesRoute,
   DecouvrirRoute: DecouvrirRoute,
   DocumentsLegauxRoute: DocumentsLegauxRoute,
