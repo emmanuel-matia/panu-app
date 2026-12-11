@@ -20,6 +20,9 @@ function Block({ block }: { block: LegalBlock }) {
   if ("ol" in block) {
     return <ol className="list-decimal space-y-1 pl-5">{block.ol.map((item) => <li key={item}>{item}</li>)}</ol>;
   }
+  if ("link" in block) {
+    return <p><a href={block.link.href} className="font-semibold text-accent underline">{block.link.text}</a></p>;
+  }
   return <ul className="list-disc space-y-1 pl-5">{block.ul.map((item) => <li key={item}>{item}</li>)}</ul>;
 }
 

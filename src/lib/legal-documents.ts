@@ -1,6 +1,6 @@
 /**
  * Documents juridiques officiels de PANU, transmis par l'éditeur (ETS GREEN MATIA).
- * Texte reproduit tel quel : ne pas reformuler ni compléter sans un nouveau texte de l'éditeur.
+ * Texte officiel conservé ; compléments uniquement sur demande explicite de l'éditeur.
  */
 
 export const LEGAL_PUBLISHER = {
@@ -15,7 +15,7 @@ export const LEGAL_PUBLISHER = {
 } as const;
 
 /** Un bloc : paragraphe, liste à puces (`ul`) ou liste numérotée (`ol`). */
-export type LegalBlock = string | { ul: string[] } | { ol: string[] };
+export type LegalBlock = string | { ul: string[] } | { ol: string[] } | { link: { text: string; href: string } };
 export type LegalArticle = { title: string; blocks: LegalBlock[] };
 export type LegalDocumentId = "cgu" | "confidentialite" | "cookies" | "communaute" | "abonnements" | "ia";
 export type LegalDocument = {
@@ -213,6 +213,11 @@ const CONFIDENTIALITE: LegalDocument = {
           ],
         },
         "Les informations bancaires complètes ne doivent pas être conservées par PANU si elles sont directement traitées par un prestataire de paiement.",
+        "F. Contacts importés et invitations",
+        "Lorsque vous autorisez l'importation de votre répertoire, PANU enregistre dans votre compte les noms des contacts, leurs numéros de téléphone au format international, leurs autres numéros éventuels et la date d'invitation enregistrée lors du partage. Les contacts sont liés à votre compte et restent affichés après fermeture de l'application ou reconnexion. Ils ne sont pas ajoutés à votre profil public et ne sont pas consultables par les autres membres.",
+        "G. Rediffusions LIVE",
+        "Lorsque l'enregistrement du direct est activé, PANU enregistre sur l'appareil du créateur la vidéo et le son du direct, y compris les invités présents à l'écran ou audibles. À la fin du direct, le fichier est envoyé dans le stockage privé de Lovable Cloud ; PANU enregistre son lien interne, le créateur, le titre, la durée et son association au direct, puis le publie dans le fil comme une vidéo portant le badge « Rediffusion LIVE ».",
+        "L'enregistrement est limité à 200 Mo, soit environ 28 minutes. Seule la partie effectivement enregistrée et envoyée peut être publiée ; une fermeture de l'application avant la fin de l'envoi peut empêcher la sauvegarde. Le créateur peut désactiver l'enregistrement avant de lancer le direct et doit informer ses invités de l'enregistrement et de la rediffusion.",
       ],
     },
     {
@@ -231,6 +236,9 @@ const CONFIDENTIALITE: LegalDocument = {
             "Gérer les abonnements et les paiements.",
             "Répondre aux demandes d'assistance.",
             "Améliorer les performances et la qualité de PANU.",
+            "Conserver votre répertoire importé pour éviter de le réimporter, retrouver les contacts déjà inscrits qui autorisent cette découverte et permettre de leur écrire ou de les appeler sur PANU par Internet.",
+            "Vous permettre de partager un lien d'invitation avec un contact non inscrit et de retrouver la date de ce partage. Cette date ne prouve ni la réception de l'invitation ni l'inscription du destinataire.",
+            "Permettre de revoir et partager un direct terminé, sous forme de rediffusion, selon les règles de visibilité des publications du créateur.",
           ],
         },
       ],
@@ -241,7 +249,10 @@ const CONFIDENTIALITE: LegalDocument = {
         "Certaines fonctionnalités de PANU peuvent utiliser des services externes d'intelligence artificielle, notamment des fournisseurs de génération d'images, de vidéos, de voix et de traitement du langage.",
         "Selon la fonctionnalité utilisée, certains contenus ou certaines informations peuvent être transmis à ces prestataires pour exécuter la demande de l'utilisateur.",
         "Les prestataires actuellement reliés au Studio IA sont : OpenAI, Google Gemini, OpenRouter (texte), fal.ai, Stability AI, PixVerse (images et vidéos) et ElevenLabs (voix et audio). Seul le contenu nécessaire à la demande (texte, image ou fichier choisi par l'utilisateur) leur est transmis, depuis les serveurs de PANU.",
-        "Les directs (Live) transitent par le service Cloudflare Realtime.",
+        "Les directs et les appels audio/vidéo par Internet transitent par LiveKit, qui reçoit les flux audio et vidéo ainsi que les identifiants de salle et de participants nécessaires à leur transmission. L'enregistrement des rediffusions se fait sur l'appareil du créateur, puis le fichier est conservé par Lovable Cloud ; aucun enregistrement serveur LiveKit n'est utilisé pour cette fonctionnalité.",
+        "Pour la modération, PANU transmet à OpenAI les textes et images nécessaires à l'analyse des publications, commentaires, stories, profils et messages de direct. Les vidéos sont représentées par leur texte et leur couverture, pas par leur fichier complet. Les conversations privées et le répertoire importé ne sont pas envoyés à ce service de modération. Les résultats utiles au réexamen humain sont conservés par PANU.",
+        "Les notifications autorisées passent par Google Firebase Cloud Messaging : Google reçoit un identifiant de notification de l'appareil et les informations nécessaires à l'alerte (type, nom, photo éventuelle, lien et aperçu du message si ce réglage est activé). PANU conserve l'inscription de l'appareil et les états de livraison. Les sessions de connexion sont gérées par Lovable Cloud ; des informations de session sont conservées sur votre appareil pour vous garder connecté.",
+        "Le site charge ses polices auprès de Google Fonts. Votre navigateur contacte Google pour les obtenir et lui transmet les informations techniques de la requête, notamment votre adresse IP.",
         "ETS GREEN MATIA doit encadrer ces traitements par des mesures contractuelles et techniques appropriées.",
         "Les données personnelles ne doivent pas être transmises à un prestataire pour une finalité incompatible avec celle annoncée à l'utilisateur.",
       ],
@@ -259,6 +270,8 @@ const CONFIDENTIALITE: LegalDocument = {
           ],
         },
         "ETS GREEN MATIA ne vend pas les données personnelles des utilisateurs à des tiers à des fins commerciales.",
+        "L'importation du répertoire n'envoie pas automatiquement d'invitation. Quand vous choisissez « Inviter sur PANU », le lien et le texte sont transmis à l'application de partage choisie, ou à WhatsApp avec le numéro du destinataire si ce moyen est utilisé. Leur traitement relève aussi de la politique de ce service.",
+        "Une rediffusion suit votre réglage de visibilité des nouvelles publications : publique, réservée aux abonnés ou privée ; sans réglage, elle est publique. Le stockage privé du fichier ne signifie donc pas que la publication est privée : PANU donne accès à la vidéo aux personnes autorisées à voir la publication.",
       ],
     },
     {
@@ -266,9 +279,15 @@ const CONFIDENTIALITE: LegalDocument = {
       blocks: [
         "Les données peuvent être hébergées ou traitées par des prestataires techniques situés dans différents pays.",
         "Ces traitements et transferts doivent respecter les exigences légales applicables en matière de protection des données personnelles, notamment les règles congolaises relatives à la localisation et au transfert des données.",
-        "Comptes, base de données et fichiers (photos, vidéos, créations IA) : Lovable Cloud, sur une infrastructure Supabase hébergée par Amazon Web Services dans l'Union européenne (Irlande).",
-        "Site et application : servis par Lovable via le réseau Cloudflare. Directs : Cloudflare Realtime.",
+        "Comptes, base de données et fichiers (photos, vidéos, créations IA, contacts importés et rediffusions LIVE) : Lovable Cloud.",
+        "Site et application : servis par Lovable via le réseau Cloudflare. Directs et appels par Internet : LiveKit.",
         "Les fichiers sont stockés dans des espaces privés ; ils ne sont accessibles que par des liens temporaires signés.",
+        "Statistiques de visite du site",
+        "Lovable collecte ces données pour nous. Ses statistiques n'utilisent aucun cookie, ne stockent rien sur l'appareil du visiteur, ne conservent pas les adresses IP et n'identifient pas les visiteurs.",
+        { link: { text: "La politique de confidentialité de Lovable explique comment ces données sont traitées.", href: "https://lovable.dev/privacy" } },
+        "Ces statistiques enregistrent les pages visitées, la provenance des visiteurs, leur pays, leur navigateur, leur système d'exploitation, leur type d'appareil, le temps passé, la vitesse de chargement, les erreurs ainsi que les clics sur les boutons et liens. Nous enregistrons les clics et autres actions pour chaque visiteur, sauf si son navigateur transmet un signal Global Privacy Control.",
+        "Nous comptons les statistiques de base pour chaque visiteur : pages visitées, temps passé sur les pages, vitesse de chargement et erreurs. Cela n'utilise aucun cookie et ne permet pas de vous identifier.",
+        "Notre hébergeur dépose un seul cookie strictement nécessaire. Il garantit que chaque page chargée provient de la même version du site. Il ne contient aucune information vous concernant et expire dans un délai de 7 jours.",
       ],
     },
     {
@@ -281,6 +300,9 @@ const CONFIDENTIALITE: LegalDocument = {
             "Données de compte : jusqu'à la suppression du compte. La suppression depuis l'application efface le profil, les publications, commentaires, J'aime, stories, créations IA, crédits, paramètres, clés d'accès (passkeys), consentements et notifications, ainsi que les fichiers déposés.",
             "Signalements effectués par d'autres utilisateurs au sujet d'un compte supprimé : conservés pour la modération, sans lien vers ce compte.",
             "Contenus publiés : jusqu'à leur suppression par l'utilisateur ou leur retrait légitime.",
+            "Contacts importés et dates d'invitation : jusqu'à leur effacement depuis Communication → Contacts ou jusqu'à la suppression effective du compte. Aucun délai d'expiration automatique n'est appliqué. Fermer PANU, se déconnecter ou retirer l'autorisation de lire le répertoire n'efface pas les contacts déjà sauvegardés.",
+            "Rediffusions LIVE : conservées comme les autres vidéos publiées, jusqu'à leur suppression par le créateur ou leur retrait légitime. Aucun délai d'expiration automatique n'est appliqué ; la limite d'environ 28 minutes concerne la durée enregistrée, pas la durée de conservation.",
+            "Statistiques de visite Lovable : données détaillées conservées 90 jours et résumés quotidiens conservés un an.",
             "Journaux de sécurité et copies de sauvegarde techniques : durée à confirmer par ETS GREEN MATIA.",
             "Données de transaction : pendant les délais légaux de conservation applicables.",
           ],
@@ -304,6 +326,9 @@ const CONFIDENTIALITE: LegalDocument = {
         "Les demandes peuvent être adressées à :",
         "matia@gmail.com",
         "Supprimer son compte : Paramètres → Compte → Supprimer mon compte dans l'application, ou demande en ligne sans connexion sur https://panu.site/suppression-compte",
+        "Effacer le répertoire sauvegardé : ouvrez Communication → Contacts et choisissez « Effacer mes contacts enregistrés ». Cela supprime de votre compte PANU les noms, numéros et dates d'invitation enregistrés, sans modifier le répertoire de votre téléphone ni supprimer vos conversations. Vous pourrez importer à nouveau vos contacts si vous le souhaitez.",
+        "Supprimer une rediffusion : le créateur peut utiliser « Supprimer la rediffusion » sur l'écran affiché après le direct ; PANU supprime la publication et demande l'effacement du fichier stocké. Il peut aussi supprimer sa publication depuis les commandes habituelles de ses contenus. La suppression du compte entraîne également la suppression des contenus associés ; les comptes comportant des demandes de retrait nécessitent une demande auprès de PANU plutôt qu'une suppression automatique.",
+        "La suppression d'une rediffusion sur PANU n'efface pas les copies déjà téléchargées ou enregistrées par d'autres personnes, ni une copie conservée sur votre appareil. Les éventuelles copies de sauvegarde techniques suivent la durée indiquée à l'article 7, qui reste à confirmer par ETS GREEN MATIA.",
       ],
     },
     {
