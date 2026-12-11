@@ -78,3 +78,25 @@ describe('Clé du compte de service Google Play', () => {
     expect(playAccessFromStatus(404)).toBe('app_not_found'); expect(playAccessFromStatus(503)).toBe('unreachable');
   });
 });
+
+describe('ouverture des achats Google Play', () => {
+  const base = { inApp: true, serverConnected: true, channel: { enabled: true, verified: true }, billingAvailable: true, packSelected: true, productMatches: true };
+  it('donne la première cause qui ferme les achats', async () => {
+    const { playClosedReason } = await import('./play-billing-rules');
+    expect(playClosedReason(base)).toBeNull();
+    expect(playClosedReason({ ...base, inApp: false, serverConnected: false })).toBe('no_app');
+    expect(playClosedReason({ ...base, serverConnected: false })).toBe('server');
+    expect(playClosedReason({ ...base, channel: undefined })).toBe('no_channel');
+    expect(playClosedReason({ ...base, channel: { enabled: true, verified: false } })).toBe('validation');
+    expect(playClosedReason({ ...base, billingAvailable: false })).toBe('billing');
+    expect(playClosedReason({ ...base, productMatches: false })).toBe('product');
+  });
+  it('réserve l’achat de validation au compte que la base désigne', async () => {
+    const { canUsePlayChannel, playClosedReason } = await import('./play-billing-rules');
+    const unverified = { enabled: true, verified: false, provider: 'google_play' };
+    expect(canUsePlayChannel(unverified, ['google_play'], true, 'panu_coins_70')).toBe(false);
+    expect(canUsePlayChannel({ ...unverified, validation: true }, ['google_play'], true, 'panu_coins_70')).toBe(true);
+    expect(canUsePlayChannel({ ...unverified, validation: true }, [], true, 'panu_coins_70')).toBe(false);
+    expect(playClosedReason({ ...base, channel: { enabled: true, verified: false, validation: true } })).toBeNull();
+  });
+});

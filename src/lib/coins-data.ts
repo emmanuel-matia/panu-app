@@ -13,7 +13,7 @@ export const walletSchema = z.object({
 });
 export const catalogueSchema = z.object({
   packs: z.array(z.object({ id: z.string(), pack_id: z.string(), name: z.string(), coins: integerString, bonus: integerString, popular: z.boolean(), country: z.string(), currency: z.string(), amount_minor: integerString, exponent: z.number(), google_product_id: z.string().nullable() })),
-  channels: z.array(z.object({ id: z.string(), provider: z.string(), name: z.string(), channel: z.string(), country: z.string(), currency: z.string(), enabled: z.boolean(), verified: z.boolean() })),
+  channels: z.array(z.object({ id: z.string(), provider: z.string(), name: z.string(), channel: z.string(), country: z.string(), currency: z.string(), enabled: z.boolean(), verified: z.boolean(), validation: z.boolean().default(false) })),
 });
 export const adminCoinsSchema = z.object({
   packs: z.array(z.object({ id: z.string(), name: z.string(), coins: integerString, bonus: integerString, popular: z.boolean(), active: z.boolean(), created_at: z.string(), updated_at: z.string() })),

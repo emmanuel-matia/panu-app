@@ -71,8 +71,8 @@ export function assertMatchingProof(order: { id: string; provider: string; amoun
     throw new Error("Le paiement ne correspond pas à cet achat");
   }
 }
-export function canUseChannel(channel: { enabled: boolean; verified: boolean; country: string; currency: string; provider: string; channel: string }, country: string, currency: string, adapters: string[], playStore: boolean) {
-  return channel.enabled && channel.verified && channel.country === country && channel.currency === currency && adapters.includes(channel.provider) && (!playStore || channel.channel === "google_play");
+export function canUseChannel(channel: { enabled: boolean; verified: boolean; validation?: boolean; country: string; currency: string; provider: string; channel: string }, country: string, currency: string, adapters: string[], playStore: boolean) {
+  return channel.enabled && (channel.verified || channel.validation === true) && channel.country === country && channel.currency === currency && adapters.includes(channel.provider) && (!playStore || channel.channel === "google_play");
 }
 /** Provider code of orders the founder records after verifying a payment himself. */
 export const FOUNDER_PROVIDER = "panu_fondateur";

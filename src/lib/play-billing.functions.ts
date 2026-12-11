@@ -6,7 +6,7 @@ import { assertPlayCharge, assertRealPlayPurchase, playAccountBinding, playToken
 
 const PROVIDER = 'google_play';
 
-/** Creates the PANU order for a Play purchase. Refused unless the server can read Google and the channel is verified. */
+/** Creates the PANU order for a Play purchase. Refused unless the server can read Google and the channel is verified (or the database flags it as the founder's validation purchase). */
 export const startPlayPurchase = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ priceId: z.string().uuid(), requestId: z.string().uuid() }).parse(input))
   .handler(async ({ context, data }) => {
@@ -17,7 +17,7 @@ export const startPlayPurchase = createServerFn({ method: 'POST' }).middleware([
     const catalogue = catalogueSchema.parse(raw);
     const pack = catalogue.packs.find((p) => p.id === data.priceId);
     if (!pack?.google_product_id) throw new Error('Ce pack n’est pas proposé sur Google Play');
-    const channel = catalogue.channels.find((c) => c.provider === PROVIDER && c.channel === 'google_play' && c.enabled && c.verified && c.country === pack.country && c.currency === pack.currency);
+    const channel = catalogue.channels.find((c) => c.provider === PROVIDER && c.channel === 'google_play' && c.enabled && (c.verified || c.validation) && c.country === pack.country && c.currency === pack.currency);
     if (!channel) throw new Error('Les achats Google Play ne sont pas encore ouverts');
     const { data: orderRaw, error: orderError } = await context.supabase.rpc('coin_create_order', { _price: data.priceId, _channel: channel.id, _request: data.requestId });
     if (orderError) throw new Error(orderError.message);

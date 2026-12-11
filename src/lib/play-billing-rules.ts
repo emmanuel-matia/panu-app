@@ -38,9 +38,29 @@ export function assertRealPlayPurchase(raw: unknown, expected: { productId: stri
   return { externalReference: purchase.orderId, productId: item.productId };
 }
 
-export function canUsePlayChannel(channel: { enabled: boolean; verified: boolean; provider: string }, providers: string[], supported: boolean, productId: string | null) {
-  return channel.enabled && channel.verified && providers.includes(channel.provider) && supported && Boolean(productId);
+/** `validation` is set by the database for the founder alone while the channel awaits its first Google-verified real purchase. */
+export function canUsePlayChannel(channel: { enabled: boolean; verified: boolean; validation?: boolean; provider: string }, providers: string[], supported: boolean, productId: string | null) {
+  return channel.enabled && (channel.verified || channel.validation === true) && providers.includes(channel.provider) && supported && Boolean(productId);
 }
+/** Why no Google Play purchase is offered right now, first blocking cause only; null when a purchase can start. */
+export type PlayClosedReason = 'no_app' | 'server' | 'no_channel' | 'validation' | 'billing' | 'product';
+export function playClosedReason(s: { inApp: boolean; serverConnected: boolean; channel: { enabled: boolean; verified: boolean; validation?: boolean } | undefined; billingAvailable: boolean; packSelected: boolean; productMatches: boolean }): PlayClosedReason | null {
+  if (!s.inApp) return 'no_app';
+  if (!s.serverConnected) return 'server';
+  if (!s.channel?.enabled) return 'no_channel';
+  if (!s.channel.verified && s.channel.validation !== true) return 'validation';
+  if (!s.billingAvailable) return 'billing';
+  if (s.packSelected && !s.productMatches) return 'product';
+  return null;
+}
+export const PLAY_CLOSED_TEXT: Record<PlayClosedReason, string> = {
+  no_app: 'Les achats se font dans l’application Android PANU installée depuis Google Play.',
+  server: 'Les achats ne sont pas encore ouverts : PANU n’est pas encore autorisé à vérifier les paiements auprès de Google Play.',
+  no_channel: 'Les achats ne sont pas encore ouverts dans ce pays.',
+  validation: 'Les achats ne sont pas encore ouverts : ils le seront après la validation d’un premier achat réel.',
+  billing: 'Google Play ne répond pas sur ce téléphone. Vérifiez que PANU a été installée depuis Google Play.',
+  product: 'Ce pack n’est pas encore disponible au même prix sur Google Play. Choisissez un autre pack.',
+};
 /** Money as Google returns it (units + nanos) converted exactly to minor units; fails closed on fractions the currency cannot hold. */
 export const playMoneySchema = z.object({ currencyCode: z.string().regex(/^[A-Z]{3}$/), units: z.union([z.string().regex(/^\d{1,13}$/), z.number().int().nonnegative()]).optional(), nanos: z.number().int().min(0).max(999_999_999).optional() });
 export function playMoneyToMinor(money: z.infer<typeof playMoneySchema>, exponent: number): bigint {

@@ -16,7 +16,8 @@
 - [x] Contrôle de la clé : états absente / illisible / refusée par Google / sans autorisation Play Console / application inconnue, bouton fondateur dans Espace fondateur → PANU Coins.
 - [ ] Paiement des formules Panu Verified par Google Play : non construit (aucun produit ou abonnement Play Console n'existe pour elles).
 - [ ] Play Console : dix produits `panu_coins_*`, profil marchand, testeurs, AAB code 6 en test interne : attend le fondateur.
-- [ ] Premier achat réel vérifié, puis ouverture du moyen Google Play (validation en base).
+- [x] Achat de validation (11 déc.) : tant que Google Play n'est pas validé, seul le fondateur peut acheter ; son premier achat réel confirmé par Google crédite ses Coins et ouvre les achats à tous. Essai à blanc en base réussi puis annulé.
+- [ ] Premier achat réel du fondateur dans l'application Android (attend les autorisations Play Console, les produits et le test interne).
 - [ ] Publier le site pour que la vérification horaire des remboursements et la nouvelle page Paiements soient en ligne.
 - [ ] Abonnements payants aux créateurs en Coins : paliers 2/5/10/20 $ choisis par le créateur (réponse du 11 déc.) ; attend le nombre de Coins par palier et la vérification des règles Google Play.
 - [x] Demandes de retrait des créateurs : minimum 20 USD, demande dans Paiements, approbation et versement manuels par le fondateur (Espace fondateur → Monétisation). Aucun prestataire automatique connecté.
