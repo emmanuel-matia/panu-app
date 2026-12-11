@@ -41,7 +41,7 @@ export async function playAccessToken(): Promise<string> {
 
 async function playGet(path: string, accessToken: string): Promise<unknown> {
   const response = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) { console.error(`Google Play lecture refusée [${response.status}]: ${(await response.text()).slice(0, 500)}`); throw new Error('Google Play n’a pas confirmé cet achat'); }
+  if (!response.ok) { console.error(`Google Play lecture refusée [${response.status}]`); throw new Error('Google Play n’a pas confirmé cet achat'); }
   return response.json();
 }
 export async function readGooglePlayPurchase(purchaseToken: string, accessToken: string) {
