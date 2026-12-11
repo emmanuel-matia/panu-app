@@ -1,5 +1,20 @@
 # PANU — Roadmap
 
+## Sécurité PANU — 11 décembre 2026
+- [x] Audit initial : 76 tables toutes protégées (accès par ligne actif, aucun droit visiteur), 5 espaces de fichiers privés, contrôle rapide sans alerte. Analyse approfondie lancée (résultat attendu).
+- [ ] Lire l'analyse approfondie et corriger ce qu'elle signale.
+- [ ] Mettre à jour les 5 bibliothèques signalées vulnérables (source-map-js, js-yaml, @grpc/grpc-js, zod).
+- [ ] Journal des événements de sécurité + niveaux de risque 1 à 4 + Centre de sécurité (fondateur), contestation et réexamen.
+- [ ] Sessions et appareils connectés : liste, révocation, alerte de connexion inhabituelle.
+- [ ] Turnstile (inscription, connexion, récupération) : attend les clés Cloudflare du fondateur.
+- [ ] Limitation de débit : attend l'accord du fondateur (pas de mécanisme standard côté serveur).
+- [ ] Play Integrity (Android) : non intégré ; demande une liaison Play Console ↔ Google Cloud puis un nouvel AAB.
+- [ ] R8 / obfuscation Android : désactivé aujourd'hui (`minifyEnabled false`) ; à activer et compiler dans un prochain AAB.
+- [ ] Modération IA des contenus publics (jamais les messages privés) + file de révision humaine.
+- [ ] En-têtes de sécurité du site (CSP, anti-cadre) : absents.
+- [ ] Essai de restauration d'une sauvegarde : à faire par le fondateur dans une base séparée.
+- [ ] Essais d'accès interdit/autorisé par rôle, rapport d'audit final.
+
 ## Espace Créateur — 11 décembre 2026
 - [x] Vue d'ensemble (`/espace-createur`) : paliers 100 / 500 abonnés, quatre conditions, seuils 1 000 / 3 000 vues, chiffres réels.
 - [ ] Activation d'un palier par le fondateur : attend le contenu exact de chaque palier.
