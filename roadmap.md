@@ -1,5 +1,12 @@
 # PANU — Roadmap
 
+## Appels audio / vidéo — 11 décembre 2026 (midi)
+- [x] Appel vidéo : caméra et micro demandés dès le lancement (appelant) ou l'acceptation, aperçu plein écran pendant la sonnerie, vignette une fois le correspondant à l'image ; micro, caméra, bascule avant/arrière, haut-parleur, raccrocher actifs dès la sonnerie. Essai à deux comptes avec caméra simulée réussi.
+- [x] Appel audio : photo, nom, état, commandes ; la caméra peut être allumée en cours d'appel audio.
+- [ ] Ajouter un participant (appels à plusieurs) : non construit, les appels restent à deux ; attend l'accord du fondateur.
+- [ ] Haut-parleur / écouteur dans l'application Android : le bouton coupe ou rétablit le son ; le vrai basculement demande une nouvelle version de l'application.
+- [ ] Sonnerie en arrière-plan : en place, mais 3 membres sur 27 seulement ont autorisé la sonnerie ; essai réel sur téléphone verrouillé à faire par le fondateur.
+
 ## Connexion par numéro et contacts — 11 décembre 2026
 - [x] Communication → Contacts : liste du répertoire façon WhatsApp (compteur, recherche, contacts PANU avec appel audio / vidéo par Internet, autres à inviter). Jamais de lien d'appel téléphonique.
 - [x] Connexion par numéro avec code SMS : bouton sur Bienvenue et Connexion, écran pays + numéro + code. Essai réel : le service répond « aucun fournisseur SMS », message clair affiché.

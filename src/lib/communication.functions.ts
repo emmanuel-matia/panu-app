@@ -27,7 +27,7 @@ export const joinCall=createServerFn({method:'POST'}).middleware([requireSupabas
  if(r.error||!c||!['accepted','connected'].includes(c.status))throw new Error('Appel terminé ou non autorisé');
  const blocked=await context.supabase.rpc('is_blocked_between',{_a:c.caller_id,_b:c.callee_id});if(blocked.error||blocked.data)throw new Error('Appel indisponible');
  await ensureRoom(callRoomName(c.id),2);
- return {url:liveKitUrl(),token:await mintToken({room:callRoomName(c.id),identity:context.userId,name:'PANU',grant:{publish:true,camera:c.kind==='video',data:false},ttlSeconds:120})};
+ return {url:liveKitUrl(),token:await mintToken({room:callRoomName(c.id),identity:context.userId,name:'PANU',grant:{publish:true,camera:true,data:false},ttlSeconds:120})};
 });
 export const heartbeatCall=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>idInput.parse(v)).handler(async({data,context})=>{
  const r=await context.supabase.from('private_calls').select('*').eq('id',data.id).maybeSingle();const c=r.data;
