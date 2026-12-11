@@ -464,3 +464,13 @@
 - [ ] Publier, puis essayer sur panu.site : ouverture sans Internet et sonnerie des appels (le service de notifications partage désormais l'inscription du service hors ligne)
 - [ ] Téléphones à touches KaiOS et Opera Mini extrême : incompatibles (navigateurs trop anciens) ; une version ultra-légère séparée serait un projet distinct, non commencé
 - [ ] Publication, messages, Studio IA hors ligne : non mis en file d'attente (connexion requise)
+
+## Moteur IA multifournisseurs et Assistant IA (11 déc. 2026)
+- [x] Fal.ai et PixVerse isolés (désactivés, clés conservées, réactivables par le fondateur)
+- [x] Moteur central : priorités par type de demande, secours automatique, journal des appels — essayé avec de vraies créations (texte, image, voix)
+- [x] Assistant IA avec conversations conservées, photo ou PDF joint — texte et continuité essayés ; pièce jointe non essayée à l'écran
+- [x] Onglet fondateur « Fournisseurs IA » : clés, tests réels, erreurs, consommation, priorités
+- [ ] Vidéo : aucun fournisseur utilisable (Fal.ai et PixVerse sans solde, modèles vidéo Gemini à quota zéro) — attend la facturation Google ou une recharge
+- [ ] Musique : ElevenLabs en défaut de paiement, Gemini Lyria à quota zéro — attend le fondateur
+- [ ] OpenAI : compte sans crédit ; adaptateurs texte, analyse, image et voix prêts mais jamais réussis — attend une recharge
+- [ ] Hugging Face, Hedra, D-ID, Sync : clés enregistrées, non reliées (à décider)

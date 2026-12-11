@@ -20,7 +20,7 @@ const FORMAT_LABELS: Record<(typeof AI_IMAGE_FORMATS)[number], string> = {
   landscape: "Horizontal",
 };
 
-/** Studio IA — génération d'image (Fal.ai, puis Gemini, Stability AI et Cloudflare en secours). */
+/** Studio IA — génération d'image (fournisseur actif choisi par le moteur central). */
 export function AiImagePanel() {
   const generate = useServerFn(generateAiImage);
   const queryClient = useQueryClient();
@@ -97,7 +97,7 @@ export function AiImagePanel() {
           error
             ? { phase: "error", message: error }
             : startedAt !== null
-              ? { phase: "running", label: "Création de l'image…", startedAt, hint: "Fal.ai d'abord, puis Gemini, Stability AI et Cloudflare si un fournisseur est indisponible." }
+              ? { phase: "running", label: "Création de l'image…", startedAt, hint: "Si un fournisseur est indisponible, PANU essaie automatiquement le suivant." }
               : done
                 ? { phase: "done", ...done }
                 : { phase: "idle" }

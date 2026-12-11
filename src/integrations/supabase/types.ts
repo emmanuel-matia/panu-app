@@ -95,6 +95,106 @@ export type Database = {
           },
         ]
       }
+      ai_provider_checks: {
+        Row: {
+          checked_at: string
+          details: NonNullable<Json>
+          ok: boolean
+          provider: string
+          summary: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string
+          details?: NonNullable<Json>
+          ok: boolean
+          provider: string
+          summary: string
+        }
+        Update: {
+          checked_at?: string
+          details?: NonNullable<Json>
+          ok?: boolean
+          provider?: string
+          summary?: string
+        }
+        Relationships: []
+      }
+      ai_provider_events: {
+        Row: {
+          capability: string
+          created_at: string
+          duration_ms: number | null
+          id: number
+          message: string | null
+          ok: boolean
+          provider: string
+        }
+        ComputedFields: never
+        Insert: {
+          capability: string
+          created_at?: string
+          duration_ms?: number | null
+          id?: never
+          message?: string | null
+          ok: boolean
+          provider: string
+        }
+        Update: {
+          capability?: string
+          created_at?: string
+          duration_ms?: number | null
+          id?: never
+          message?: string | null
+          ok?: boolean
+          provider?: string
+        }
+        Relationships: []
+      }
+      ai_provider_settings: {
+        Row: {
+          enabled: boolean
+          provider: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          provider: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          provider?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      ai_routing: {
+        Row: {
+          capability: string
+          provider_order: string[]
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          capability: string
+          provider_order: string[]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          capability?: string
+          provider_order?: string[]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       ai_templates: {
         Row: {
           category: string
@@ -158,6 +258,88 @@ export type Database = {
           {
             foreignKeyName: "ai_templates_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assistant_conversations: {
+        Row: {
+          created_at: string
+          id: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assistant_conversations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assistant_messages: {
+        Row: {
+          attachment_name: string | null
+          content: string
+          conversation_id: string
+          created_at: string
+          id: number
+          provider: string | null
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attachment_name?: string | null
+          content: string
+          conversation_id: string
+          created_at?: string
+          id?: never
+          provider?: string | null
+          role: string
+          user_id: string
+        }
+        Update: {
+          attachment_name?: string | null
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          id?: never
+          provider?: string | null
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assistant_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "assistant_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assistant_messages_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -3810,6 +3992,15 @@ export type Database = {
         Returns: undefined
       }
       admin_update_share_settings: { Args: { _data: Json }; Returns: undefined }
+      ai_admin_set_provider: {
+        Args: { _enabled: boolean; _provider: string }
+        Returns: Json
+      }
+      ai_admin_set_route: {
+        Args: { _capability: string; _order: string[] }
+        Returns: Json
+      }
+      ai_admin_state: { Args: Record<PropertyKey, never>; Returns: Json }
       assert_step_up: { Args: Record<PropertyKey, never>; Returns: undefined }
       can_join_live: { Args: { _id: string }; Returns: boolean }
       can_view_post: {

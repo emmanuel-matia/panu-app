@@ -14,7 +14,7 @@ import { GenerationStatus } from "./GenerationStatus";
 const inputClass =
   "w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
-/** Studio IA — musique (ElevenLabs Music, Gemini Lyria en secours). */
+/** Studio IA — musique (fournisseur actif choisi par le moteur central). */
 export function AiMusicPanel() {
   const generate = useServerFn(generateAiMusic);
   const queryClient = useQueryClient();
@@ -88,7 +88,7 @@ export function AiMusicPanel() {
           error
             ? { phase: "error", message: error }
             : startedAt !== null
-              ? { phase: "running", label: "Composition de la musique…", startedAt, hint: "ElevenLabs Music compose le morceau ; comptez 30 s à 2 min." }
+              ? { phase: "running", label: "Composition de la musique…", startedAt, hint: "Le morceau est en cours de composition ; comptez 30 s à 2 min." }
               : done
                 ? { phase: "done", ...done }
                 : { phase: "idle" }

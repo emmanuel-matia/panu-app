@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Clapperboard, Film, ImageIcon, Mic, Music2, PenLine, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bot, Clapperboard, Film, ImageIcon, Mic, Music2, PenLine, Sparkles, type LucideIcon } from "lucide-react";
 
 import type { StudioTool } from "@/lib/media-rules";
 
@@ -44,6 +44,14 @@ export function StudioIaBar() {
           ))}
           <Link to="/creer/video" aria-label="Montage" className="flex flex-col items-center gap-1 rounded-lg border border-border bg-surface py-3 text-foreground hover:bg-muted"><Clapperboard className="size-5 text-accent" /><span className="text-[0.625rem] font-medium">Montage</span></Link>
         </div>
+        <Link to="/assistant" className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-primary/40 bg-surface px-3 py-2.5 text-foreground hover:bg-muted">
+          <Bot className="size-5 text-accent" strokeWidth={1.75} />
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">Assistant IA</span>
+            <span className="block truncate text-xs text-muted-foreground">Questions, devoirs, TFC, rédaction</span>
+          </span>
+          <ArrowRight className="size-4 text-accent" />
+        </Link>
       </div>
     </section>
   );

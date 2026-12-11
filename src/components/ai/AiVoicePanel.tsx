@@ -14,7 +14,7 @@ import { GenerationStatus } from "./GenerationStatus";
 const inputClass =
   "w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
-/** Studio IA — voix off (ElevenLabs, clé du projet). */
+/** Studio IA — voix off (Gemini, OpenAI ou ElevenLabs selon les priorités). */
 export function AiVoicePanel() {
   const generate = useServerFn(generateAiVoice);
   const queryClient = useQueryClient();
@@ -95,7 +95,7 @@ export function AiVoicePanel() {
           error
             ? { phase: "error", message: error }
             : startedAt !== null
-              ? { phase: "running", label: "Enregistrement de la voix…", startedAt, hint: "ElevenLabs lit votre texte ; quelques secondes suffisent en général." }
+              ? { phase: "running", label: "Enregistrement de la voix…", startedAt, hint: "Votre texte est lu par la voix choisie ; quelques secondes suffisent en général." }
               : done
                 ? { phase: "done", ...done }
                 : { phase: "idle" }

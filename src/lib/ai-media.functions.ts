@@ -9,11 +9,11 @@ import {
   base64ToBytes,
   cloudflareRun,
   FAL_KEY_NAMES,
-  firstSuccessful,
   optionalKey,
   providerError,
-  requireProviderKey,
 } from "./ai-providers.server";
+import { geminiVoice, openaiImage, openaiVoice } from "./ai-media-adapters.server";
+import { runRouted, type RoutedAttempt } from "./ai-router.server";
 import { withCredits } from "./credits.server";
 import {
   AI_IMAGE_FORMATS,
@@ -123,10 +123,26 @@ async function geminiImage(key: string, prompt: string, format: Format): Promise
   return { bytes: base64ToBytes(image.data), mime: image.mimeType?.split(";")[0] || "image/png" };
 }
 
+/** Adaptateurs d'image configurés ; l'ordre réel est décidé par le moteur central. */
+function imageAttempts(prompt: string, format: Format): RoutedAttempt<ImageBytes>[] {
+  const stability = optionalKey("STABILITY_API_KEY");
+  const cloudflare = optionalKey("CLOUDFLARE_API_TOKEN");
+  const fal = optionalKey(...FAL_KEY_NAMES);
+  const gemini = optionalKey("GEMINI_API_KEY");
+  const openai = optionalKey("OPENAI_API_KEY");
+  return [
+    ...(gemini ? [{ id: "gemini" as const, provider: "Gemini", run: () => geminiImage(gemini, prompt, format) }] : []),
+    ...(openai ? [{ id: "openai" as const, provider: "OpenAI", run: () => openaiImage(openai, prompt, format) }] : []),
+    ...(cloudflare ? [{ id: "cloudflare" as const, provider: "Cloudflare", run: () => cloudflareImage(cloudflare, prompt) }] : []),
+    ...(stability ? [{ id: "stability" as const, provider: "Stability AI", run: () => stabilityImage(stability, prompt, format) }] : []),
+    ...(fal ? [{ id: "fal" as const, provider: "Fal.ai", run: () => falImage(fal, prompt, format) }] : []),
+  ];
+}
+
 const EXT: Record<string, string> = { "image/png": "png", "image/webp": "webp", "audio/wav": "wav" };
 
 /**
- * Image du Studio IA : Fal.ai (FLUX), puis Gemini, Stability AI et Cloudflare Workers AI en secours.
+ * Image du Studio IA : fournisseur actif choisi par le moteur central (Gemini en priorité, puis secours).
  * L'image réussie est copiée dans l'espace privé de l'utilisateur et ajoutée à son historique.
  */
 export const generateAiImage = createServerFn({ method: "POST" })
@@ -140,18 +156,9 @@ export const generateAiImage = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }): Promise<AiSavedCreation> => {
-    const stability = optionalKey("STABILITY_API_KEY");
-    const cloudflare = optionalKey("CLOUDFLARE_API_TOKEN");
-    const fal = optionalKey(...FAL_KEY_NAMES);
-    const gemini = optionalKey("GEMINI_API_KEY");
-    const attempts = [
-      ...(fal ? [{ provider: "Fal.ai", run: () => falImage(fal, data.prompt, data.format) }] : []),
-      ...(gemini ? [{ provider: "Gemini", run: () => geminiImage(gemini, data.prompt, data.format) }] : []),
-      ...(stability ? [{ provider: "Stability AI", run: () => stabilityImage(stability, data.prompt, data.format) }] : []),
-      ...(cloudflare ? [{ provider: "Cloudflare", run: () => cloudflareImage(cloudflare, data.prompt) }] : []),
-    ];
+    const attempts = imageAttempts(data.prompt, data.format);
     return withCredits(context, "image", async () => {
-      const { provider, result } = await firstSuccessful(attempts, "La génération d'images");
+      const { provider, result } = await runRouted("image", "La génération d'images", attempts);
       const saved = await saveCreation(context, {
         bucket: "ai-images",
         kind: "image",
@@ -213,7 +220,7 @@ async function saveCreation(
   return { id: row.id, path, url: toBrowserUrl(signed.data.signedUrl), mime: file.mime };
 }
 
-/** Voix off générée par ElevenLabs (clé ELEVENLABS_API_KEY), enregistrée dans l'espace privé de l'utilisateur. */
+/** Voix off : Gemini, OpenAI ou ElevenLabs selon les priorités, enregistrée dans l'espace privé de l'utilisateur. */
 export const generateAiVoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -225,30 +232,40 @@ export const generateAiVoice = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }): Promise<AiSavedCreation> => {
-    const key = requireProviderKey("ELEVENLABS_API_KEY", "La voix off (ElevenLabs)");
+    const gemini = optionalKey("GEMINI_API_KEY");
+    const openai = optionalKey("OPENAI_API_KEY");
+    const eleven = optionalKey("ELEVENLABS_API_KEY");
+    const attempts: RoutedAttempt<AudioBytes>[] = [
+      ...(gemini ? [{ id: "gemini" as const, provider: "Gemini", run: () => geminiVoice(gemini, data.text, data.voiceId) }] : []),
+      ...(openai ? [{ id: "openai" as const, provider: "OpenAI", run: () => openaiVoice(openai, data.text, data.voiceId) }] : []),
+      ...(eleven ? [{ id: "elevenlabs" as const, provider: "ElevenLabs", run: () => elevenVoice(eleven, data.text, data.voiceId) }] : []),
+    ];
     return withCredits(context, "voice", async () => {
-      const response = await fetch(
-        `https://api.elevenlabs.io/v1/text-to-speech/${data.voiceId}?output_format=mp3_44100_128`,
-        {
-          method: "POST",
-          headers: { "xi-api-key": key, "Content-Type": "application/json" },
-          body: JSON.stringify({ text: data.text, model_id: ELEVENLABS_MODEL }),
-        },
-      );
-      if (!response.ok) throw await providerError("ElevenLabs", response);
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength === 0) throw new Error("ElevenLabs n'a renvoyé aucun son.");
+      const { provider, result } = await runRouted("voice", "La voix off", attempts);
       const saved = await saveCreation(context, {
         bucket: "ai-audio",
         kind: "voice",
         prompt: data.text,
-        bytes,
-        mime: "audio/mpeg",
-        ext: "mp3",
+        bytes: result.bytes,
+        mime: result.mime,
+        ext: EXT[result.mime] ?? "mp3",
       });
-      return { ...saved, provider: "ElevenLabs" };
+      return { ...saved, provider };
     });
   });
+
+async function elevenVoice(key: string, text: string, voiceId: string): Promise<AudioBytes> {
+  const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
+    method: "POST",
+    headers: { "xi-api-key": key, "Content-Type": "application/json" },
+    body: JSON.stringify({ text, model_id: ELEVENLABS_MODEL }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!response.ok) throw await providerError("ElevenLabs", response);
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength === 0) throw new Error("ElevenLabs n'a renvoyé aucun son.");
+  return { bytes, mime: "audio/mpeg" };
+}
 
 type AudioBytes = { bytes: ArrayBuffer; mime: string };
 
@@ -288,7 +305,17 @@ async function lyriaMusic(key: string, prompt: string): Promise<AudioBytes> {
   return { bytes: base64ToBytes(audio.data), mime: audio.mimeType?.split(";")[0] || "audio/mpeg" };
 }
 
-/** Musique du Studio IA : ElevenLabs Music, puis Gemini Lyria en secours. */
+/** Adaptateurs de musique configurés ; l'ordre réel est décidé par le moteur central. */
+function musicAttempts(prompt: string, seconds: number, instrumental = false): RoutedAttempt<AudioBytes>[] {
+  const eleven = optionalKey("ELEVENLABS_API_KEY");
+  const gemini = optionalKey("GEMINI_API_KEY");
+  return [
+    ...(eleven ? [{ id: "elevenlabs" as const, provider: "ElevenLabs", run: () => elevenMusic(eleven, prompt, seconds, instrumental) }] : []),
+    ...(gemini ? [{ id: "gemini" as const, provider: "Gemini Lyria", run: () => lyriaMusic(gemini, prompt) }] : []),
+  ];
+}
+
+/** Musique du Studio IA : ElevenLabs Music ou Gemini Lyria selon les priorités. */
 export const generateAiMusic = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -304,14 +331,9 @@ export const generateAiMusic = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }): Promise<AiSavedCreation> => {
-    const eleven = optionalKey("ELEVENLABS_API_KEY");
-    const gemini = optionalKey("GEMINI_API_KEY");
-    const attempts = [
-      ...(eleven ? [{ provider: "ElevenLabs", run: () => elevenMusic(eleven, data.prompt, data.seconds) }] : []),
-      ...(gemini ? [{ provider: "Gemini Lyria", run: () => lyriaMusic(gemini, data.prompt) }] : []),
-    ];
+    const attempts = musicAttempts(data.prompt, data.seconds);
     return withCredits(context, "music", async () => {
-      const { provider, result } = await firstSuccessful(attempts, "La génération de musique");
+      const { provider, result } = await runRouted("music", "La génération de musique", attempts);
       const saved = await saveCreation(context, {
         bucket: "ai-audio",
         kind: "music",
@@ -367,44 +389,23 @@ export const runTemplateMedia = createServerFn({ method: "POST" })
           let provider: string;
           let result: { bytes: ArrayBuffer; mime: string };
           if (t.kind === "music") {
-            const eleven = optionalKey("ELEVENLABS_API_KEY");
-            const gemini = optionalKey("GEMINI_API_KEY");
-            ({ provider, result } = await firstSuccessful(
-              [
-                ...(eleven
-                  ? [{ provider: "ElevenLabs", run: () => elevenMusic(eleven, songPrompt, seconds, vocals === "instrumental" && Boolean(t.settings.vocals)) }]
-                  : []),
-                ...(gemini ? [{ provider: "Gemini Lyria", run: () => lyriaMusic(gemini, songPrompt) }] : []),
-              ],
+            ({ provider, result } = await runRouted(
+              "music",
               "La génération de musique",
+              musicAttempts(songPrompt, seconds, vocals === "instrumental" && Boolean(t.settings.vocals)),
             ));
           } else if (t.inputKind === "photo") {
             const photo = await readInputPhoto(context, data.photoPath as string);
             const gemini = optionalKey("GEMINI_API_KEY");
             const stability = optionalKey("STABILITY_API_KEY");
             const fal = optionalKey(...FAL_KEY_NAMES);
-            ({ provider, result } = await firstSuccessful(
-              [
-                ...(gemini ? [{ provider: "Gemini", run: () => geminiPhotoEdit(gemini, t.prompt, photo, format) }] : []),
-                ...(stability ? [{ provider: "Stability AI", run: () => stabilityPhotoRestyle(stability, t.prompt, photo) }] : []),
-                ...(fal ? [{ provider: "Fal.ai", run: () => falPhotoRestyle(fal, t.prompt, photo) }] : []),
-              ],
-              "La retouche de photo",
-            ));
+            ({ provider, result } = await runRouted("photo_edit", "La retouche de photo", [
+              ...(gemini ? [{ id: "gemini" as const, provider: "Gemini", run: () => geminiPhotoEdit(gemini, t.prompt, photo, format) }] : []),
+              ...(stability ? [{ id: "stability" as const, provider: "Stability AI", run: () => stabilityPhotoRestyle(stability, t.prompt, photo) }] : []),
+              ...(fal ? [{ id: "fal" as const, provider: "Fal.ai", run: () => falPhotoRestyle(fal, t.prompt, photo) }] : []),
+            ]));
           } else {
-            const stability = optionalKey("STABILITY_API_KEY");
-            const cloudflare = optionalKey("CLOUDFLARE_API_TOKEN");
-            const fal = optionalKey(...FAL_KEY_NAMES);
-            const gemini = optionalKey("GEMINI_API_KEY");
-            ({ provider, result } = await firstSuccessful(
-              [
-                ...(fal ? [{ provider: "Fal.ai", run: () => falImage(fal, t.prompt, format) }] : []),
-                ...(gemini ? [{ provider: "Gemini", run: () => geminiImage(gemini, t.prompt, format) }] : []),
-                ...(stability ? [{ provider: "Stability AI", run: () => stabilityImage(stability, t.prompt, format) }] : []),
-                ...(cloudflare ? [{ provider: "Cloudflare", run: () => cloudflareImage(cloudflare, t.prompt) }] : []),
-              ],
-              "La génération d'images",
-            ));
+            ({ provider, result } = await runRouted("image", "La génération d'images", imageAttempts(t.prompt, format)));
           }
           const saved = await saveCreation(context, {
             bucket: t.kind === "music" ? "ai-audio" : "ai-images",

@@ -11,6 +11,7 @@ import {
   ReportsPanel,
   UsersPanel,
 } from "@/components/admin/AdminPanels";
+import { AiProvidersPanel } from "@/components/admin/AiProvidersPanel";
 import { ModerationPanel } from "@/components/admin/ModerationPanel";
 import { TemplatesPanel } from "@/components/admin/TemplatesPanel";
 import { SharePanel } from "@/components/admin/SharePanel";
@@ -35,11 +36,12 @@ const TAB_LABEL: Record<AdminTab, string> = {
   modeles: "Modèles IA",
   partage: "Partage",
   certifications: "Certifications Panu Verified",
+  ia: "Fournisseurs IA",
 };
 
 const searchSchema = z.object({
   onglet: z
-    .enum(["apercu", "utilisateurs", "signalements", "modeles", "partage", "administrateurs", "abonnements", "journal", "monetisation", "certifications"])
+    .enum(["apercu", "utilisateurs", "signalements", "modeles", "partage", "administrateurs", "abonnements", "journal", "monetisation", "certifications", "ia"])
     .optional(),
 });
 
@@ -115,6 +117,7 @@ function AdminPage() {
         {current === "monetisation" ? <><CoinsAdmin /><PayoutsAdmin /><GiftsAdmin /></> : null}
         {current === "certifications" ? <VerificationsAdmin /> : null}
         {current === "modeles" ? <TemplatesPanel /> : null}
+        {current === "ia" ? <AiProvidersPanel /> : null}
       </div>
     </AppShell>
   );

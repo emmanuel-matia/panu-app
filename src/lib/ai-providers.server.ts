@@ -76,33 +76,6 @@ export async function providerError(provider: string, response: Response): Promi
   }
 }
 
-/**
- * Essaie les fournisseurs dans l'ordre et renvoie le premier résultat réussi.
- * Si tous échouent, l'erreur liste la raison de chacun.
- */
-export async function firstSuccessful<T>(
-  attempts: { provider: string; run: () => Promise<T> }[],
-  service: string,
-): Promise<{ provider: string; result: T }> {
-  if (attempts.length === 0) throw new Error(`${service} : aucun fournisseur n'est configuré.`);
-  const reasons: string[] = [];
-  for (const attempt of attempts) {
-    try {
-      return { provider: attempt.provider, result: await attempt.run() };
-    } catch (e) {
-      const message =
-        e instanceof Error
-          ? e.name === "TimeoutError" || e.name === "AbortError"
-            ? `${attempt.provider} n'a pas répondu à temps.`
-            : e.message
-          : String(e);
-      console.error(`[${service}] ${attempt.provider} : ${message}`);
-      reasons.push(message);
-    }
-  }
-  throw new Error(`${service} est indisponible pour le moment. ${reasons.join(" · ")}`);
-}
-
 let cloudflareAccount: string | null = null;
 
 /** Appelle un modèle Cloudflare Workers AI avec CLOUDFLARE_API_TOKEN. */

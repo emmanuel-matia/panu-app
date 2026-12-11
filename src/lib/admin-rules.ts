@@ -24,11 +24,11 @@ export function parseStaffRole(value: unknown): StaffRole | null {
 }
 
 /** Ce que chaque rôle peut ouvrir dans l'espace d'administration. */
-export type AdminTab = "apercu" | "utilisateurs" | "signalements" | "administrateurs" | "abonnements" | "journal" | "monetisation" | "modeles" | "partage" | "certifications";
+export type AdminTab = "apercu" | "utilisateurs" | "signalements" | "administrateurs" | "abonnements" | "journal" | "monetisation" | "modeles" | "partage" | "certifications" | "ia";
 
 const TABS_BY_ROLE: Record<StaffRole, AdminTab[]> = {
   admin: ["apercu", "utilisateurs", "signalements", "modeles", "partage"],
-  founder: ["apercu", "utilisateurs", "signalements", "modeles", "partage", "administrateurs", "abonnements", "journal", "monetisation", "certifications"],
+  founder: ["apercu", "utilisateurs", "signalements", "modeles", "partage", "administrateurs", "abonnements", "journal", "monetisation", "certifications", "ia"],
 };
 
 export function tabsForRole(role: StaffRole): AdminTab[] {
@@ -41,6 +41,8 @@ export function canManageAdmins(role: StaffRole | null): boolean {
 
 export const AUDIT_LABELS: Record<string, string> = {
   admin_granted: "Rôle administrateur accordé",
+  ai_provider_set: "Fournisseur IA activé ou désactivé",
+  ai_route_set: "Priorité des fournisseurs IA modifiée",
   admin_revoked: "Rôle administrateur retiré",
   plan_changed: "Offre modifiée",
   post_removed: "Publication supprimée",

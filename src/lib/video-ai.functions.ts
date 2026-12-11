@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import { FAL_KEY_NAMES, firstSuccessful, optionalKey, providerError, requireProviderKey } from "./ai-providers.server";
+import { FAL_KEY_NAMES, optionalKey, providerError, requireProviderKey } from "./ai-providers.server";
+import { runRouted } from "./ai-router.server";
 import { refundCredits, withCredits } from "./credits.server";
 import { AI_DURATIONS, AI_PROMPT_MAX, AI_PROMPT_MIN } from "./video-rules";
 import { toBrowserUrl } from "./supabase-public.server";
@@ -11,7 +12,8 @@ import { assertOwnPhotoPath, deleteInputPhoto, loadRunnableTemplate, readInputPh
 import { AI_CREDIT_COSTS } from "./credits";
 
 /**
- * Génération vidéo : Fal.ai (Kling, file d'attente) puis PixVerse en secours.
+ * Génération vidéo : Fal.ai (Kling) et PixVerse sont des fournisseurs facultatifs, appelés seulement si le fondateur
+ * les a activés ; le moteur central décide de l'ordre. Le suivi d'une vidéo déjà lancée reste possible même désactivés.
  * Le fournisseur est mémorisé dans l'identifiant de tâche : `px_<id>` pour PixVerse, identifiant Fal sinon.
  */
 const FAL_QUEUE_URL = "https://queue.fal.run";
@@ -146,11 +148,11 @@ export const startAiVideo = createServerFn({ method: "POST" })
     const fal = optionalKey(...FAL_KEY_NAMES);
     const px = optionalKey("PIXVERSE_API_KEY");
     const attempts = [
-      ...(fal ? [{ provider: "Fal.ai", run: () => startFal(fal, data.prompt, data.duration, data.aspectRatio) }] : []),
-      ...(px ? [{ provider: "PixVerse", run: () => startPixverse(px, data.prompt, data.duration, data.aspectRatio) }] : []),
+      ...(fal ? [{ id: "fal" as const, provider: "Fal.ai", run: () => startFal(fal, data.prompt, data.duration, data.aspectRatio) }] : []),
+      ...(px ? [{ id: "pixverse" as const, provider: "PixVerse", run: () => startPixverse(px, data.prompt, data.duration, data.aspectRatio) }] : []),
     ];
     return withCredits(context, "video", async () => {
-      const { provider, result: externalId } = await firstSuccessful(attempts, "La génération vidéo");
+      const { provider, result: externalId } = await runRouted("video", "La génération vidéo", attempts);
       const jobId = await insertVideoJob({
         userId: context.userId,
         externalId,
@@ -232,10 +234,11 @@ export const startTemplateVideo = createServerFn({ method: "POST" })
             signedPhoto = s.signedUrl;
           }
           const attempts = [
-            ...(fal ? [{ provider: "Fal.ai", run: () => startFal(fal, t.prompt, duration, aspect, signedPhoto) }] : []),
+            ...(fal ? [{ id: "fal" as const, provider: "Fal.ai", run: () => startFal(fal, t.prompt, duration, aspect, signedPhoto) }] : []),
             ...(px
               ? [
                   {
+                    id: "pixverse" as const,
                     provider: "PixVerse",
                     run: async () =>
                       photoPath
@@ -245,7 +248,7 @@ export const startTemplateVideo = createServerFn({ method: "POST" })
                 ]
               : []),
           ];
-          const { provider, result: externalId } = await firstSuccessful(attempts, "La génération vidéo");
+          const { provider, result: externalId } = await runRouted("video", "La génération vidéo", attempts);
           const jobId = await insertVideoJob({
             userId: context.userId,
             externalId,

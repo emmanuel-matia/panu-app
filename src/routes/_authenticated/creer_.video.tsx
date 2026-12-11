@@ -817,8 +817,8 @@ function AiVideoPanel({ onReady }: { onReady: (videoPath: string, url: string) =
           <Sparkles className="size-4 text-accent" /> Créer avec l'IA
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Décrivez la scène, l'ambiance et le son souhaité. Fal.ai (Kling) génère la vidéo, PixVerse
-          prend le relais s'il est indisponible.
+          Décrivez la scène, l'ambiance et le son souhaité. La vidéo est créée par le fournisseur vidéo actif ;
+          si aucun n'est disponible, vos crédits ne sont pas retenus.
         </p>
       </div>
       <textarea

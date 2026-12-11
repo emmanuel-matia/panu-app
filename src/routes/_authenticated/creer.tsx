@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Camera, Clapperboard, FolderOpen, Image, Music, PenLine, ArrowRight, Sparkles, Video } from "lucide-react";
+import { Bot, Camera, Clapperboard, FolderOpen, Image, Music, PenLine, ArrowRight, Sparkles, Video } from "lucide-react";
 import { useState } from "react";
 import { ActionButton } from "@/components/common/ActionButton";
 import { CreationDrafts } from "@/components/create/CreationDrafts";
@@ -82,6 +82,7 @@ function CreerPage() {
         <section className="space-y-3 border-t border-border pt-5">
           <h2 className="text-lg font-semibold">Créer avec l’IA</h2>
           <Link to="/creer/video" search={{ mode: "ai" }} className="flex items-center gap-3 py-3"><Sparkles className="size-7 text-accent" /><span className="font-semibold">Studio IA</span><span className="ml-auto text-sm text-muted-foreground">Ouvrir →</span></Link>
+          <Link to="/assistant" className="flex items-center gap-3 py-3"><Bot className="size-7 text-accent" /><span className="font-semibold">Assistant IA</span><span className="ml-auto text-sm text-muted-foreground">Ouvrir →</span></Link>
         </section>
         <Link to="/modeles" className="flex items-center justify-between border-t border-border py-4 text-lg font-semibold">Modèles <Clapperboard className="size-5 text-accent" /></Link>
       </div>

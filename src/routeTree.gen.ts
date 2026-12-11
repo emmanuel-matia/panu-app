@@ -33,6 +33,7 @@ import { Route as ReinitialiserMotDePasseRouteImport } from './routes/reinitiali
 import { Route as SuppressionCompteRouteImport } from './routes/suppression-compte'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAmisRouteImport } from './routes/_authenticated/amis'
+import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
 import { Route as AuthenticatedCadeauxRouteImport } from './routes/_authenticated/cadeaux'
 import { Route as AuthenticatedCoinsRouteImport } from './routes/_authenticated/coins'
 import { Route as AuthenticatedCommunicationRouteImport } from './routes/_authenticated/communication'
@@ -192,6 +193,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
 const AuthenticatedAmisRoute = AuthenticatedAmisRouteImport.update({
   id: '/amis',
   path: '/amis',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAssistantRoute = AuthenticatedAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedCadeauxRoute = AuthenticatedCadeauxRouteImport.update({
@@ -433,6 +439,7 @@ export interface FileRoutesByFullPath {
   '/suppression-compte': typeof SuppressionCompteRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/amis': typeof AuthenticatedAmisRoute
+  '/assistant': typeof AuthenticatedAssistantRoute
   '/cadeaux': typeof AuthenticatedCadeauxRoute
   '/coins': typeof AuthenticatedCoinsRoute
   '/communication': typeof AuthenticatedCommunicationRoute
@@ -498,6 +505,7 @@ export interface FileRoutesByTo {
   '/suppression-compte': typeof SuppressionCompteRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/amis': typeof AuthenticatedAmisRoute
+  '/assistant': typeof AuthenticatedAssistantRoute
   '/cadeaux': typeof AuthenticatedCadeauxRoute
   '/coins': typeof AuthenticatedCoinsRoute
   '/communication': typeof AuthenticatedCommunicationRoute
@@ -565,6 +573,7 @@ export interface FileRoutesById {
   '/suppression-compte': typeof SuppressionCompteRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/amis': typeof AuthenticatedAmisRoute
+  '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
   '/_authenticated/cadeaux': typeof AuthenticatedCadeauxRoute
   '/_authenticated/coins': typeof AuthenticatedCoinsRoute
   '/_authenticated/communication': typeof AuthenticatedCommunicationRoute
@@ -632,6 +641,7 @@ export interface FileRouteTypes {
     | '/suppression-compte'
     | '/admin'
     | '/amis'
+    | '/assistant'
     | '/cadeaux'
     | '/coins'
     | '/communication'
@@ -697,6 +707,7 @@ export interface FileRouteTypes {
     | '/suppression-compte'
     | '/admin'
     | '/amis'
+    | '/assistant'
     | '/cadeaux'
     | '/coins'
     | '/communication'
@@ -763,6 +774,7 @@ export interface FileRouteTypes {
     | '/suppression-compte'
     | '/_authenticated/admin'
     | '/_authenticated/amis'
+    | '/_authenticated/assistant'
     | '/_authenticated/cadeaux'
     | '/_authenticated/coins'
     | '/_authenticated/communication'
@@ -1015,6 +1027,13 @@ declare module '@tanstack/react-router' {
       path: '/amis'
       fullPath: '/amis'
       preLoaderRoute: typeof AuthenticatedAmisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/assistant': {
+      id: '/_authenticated/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AuthenticatedAssistantRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/cadeaux': {
@@ -1303,6 +1322,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAmisRoute: typeof AuthenticatedAmisRoute
+  AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
   AuthenticatedCadeauxRoute: typeof AuthenticatedCadeauxRoute
   AuthenticatedCoinsRoute: typeof AuthenticatedCoinsRoute
   AuthenticatedCommunicationRoute: typeof AuthenticatedCommunicationRoute
@@ -1331,6 +1351,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAmisRoute: AuthenticatedAmisRoute,
+  AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,
   AuthenticatedCadeauxRoute: AuthenticatedCadeauxRoute,
   AuthenticatedCoinsRoute: AuthenticatedCoinsRoute,
   AuthenticatedCommunicationRoute: AuthenticatedCommunicationRoute,
