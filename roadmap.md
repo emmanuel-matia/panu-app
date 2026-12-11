@@ -6,7 +6,7 @@
 - [ ] Mettre à jour les 5 bibliothèques signalées vulnérables (source-map-js, js-yaml, @grpc/grpc-js, zod).
 - [ ] Journal des événements de sécurité + niveaux de risque 1 à 4 + Centre de sécurité (fondateur), contestation et réexamen.
 - [ ] Sessions et appareils connectés : liste, révocation, alerte de connexion inhabituelle.
-- [ ] Turnstile (inscription, connexion, récupération) : attend les clés Cloudflare du fondateur.
+- [x] Turnstile : refusé par le fondateur (11 déc.) ; aucun contrôle anti-robot ajouté.
 - [ ] Limitation de débit : attend l'accord du fondateur (pas de mécanisme standard côté serveur).
 - [ ] Play Integrity (Android) : non intégré ; demande une liaison Play Console ↔ Google Cloud puis un nouvel AAB.
 - [ ] R8 / obfuscation Android : désactivé aujourd'hui (`minifyEnabled false`) ; à activer et compiler dans un prochain AAB.
