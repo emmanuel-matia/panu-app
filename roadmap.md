@@ -6,6 +6,7 @@
 - [ ] Rediffusion : limite d'environ 28 minutes (200 Mo), perdue si l'application est fermée avant la fin de l'envoi ; un enregistrement côté serveur (payant) attend l'accord du fondateur.
 - [ ] Essais sur un vrai téléphone (répertoire réel, direct long, invités à l'écran) : attend les appareils du fondateur.
 - [x] Politique de confidentialité : contacts importés, invitations et rediffusions LIVE, finalités, conservation jusqu'à suppression, commandes d'effacement et limites des copies ; ajout demandé par le fondateur le 11 décembre.
+- [x] Complément de conservation validé le 11 décembre : sauvegardes quotidiennes jusqu'à environ 14 jours sans garantie de restauration individuelle ni de purge exacte, fichiers exclus, pièces d'identité supprimables, aucune empreinte stockée ; journaux et traces de certification distincts, durées à confirmer par ETS GREEN MATIA.
 
 ## Appels audio / vidéo — 11 décembre 2026 (midi)
 - [x] Appel vidéo : caméra et micro demandés dès le lancement (appelant) ou l'acceptation, aperçu plein écran pendant la sonnerie, vignette une fois le correspondant à l'image ; micro, caméra, bascule avant/arrière, haut-parleur, raccrocher actifs dès la sonnerie. Essai à deux comptes avec caméra simulée réussi.

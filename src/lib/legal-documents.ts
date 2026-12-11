@@ -291,9 +291,10 @@ const CONFIDENTIALITE: LegalDocument = {
       ],
     },
     {
-      title: "Article 7 – Durée de conservation",
+      title: "Article 7 – Conservation, sauvegardes, restauration et suppression des données",
       blocks: [
         "Les données sont conservées pendant la durée nécessaire aux finalités pour lesquelles elles ont été collectées.",
+        "Conservation des données actives : les publications, vidéos, fichiers et données enregistrés dans votre espace sont conservés pour assurer le fonctionnement de votre compte et l'accès à vos contenus, jusqu'à leur suppression par vous-même ou leur retrait légitime. Cette conservation ne constitue pas une garantie de disponibilité ininterrompue ni de récupération de tout fichier perdu.",
         "Durées appliquées :",
         {
           ul: [
@@ -303,10 +304,17 @@ const CONFIDENTIALITE: LegalDocument = {
             "Contacts importés et dates d'invitation : jusqu'à leur effacement depuis Communication → Contacts ou jusqu'à la suppression effective du compte. Aucun délai d'expiration automatique n'est appliqué. Fermer PANU, se déconnecter ou retirer l'autorisation de lire le répertoire n'efface pas les contacts déjà sauvegardés.",
             "Rediffusions LIVE : conservées comme les autres vidéos publiées, jusqu'à leur suppression par le créateur ou leur retrait légitime. Aucun délai d'expiration automatique n'est appliqué ; la limite d'environ 28 minutes concerne la durée enregistrée, pas la durée de conservation.",
             "Statistiques de visite Lovable : données détaillées conservées 90 jours et résumés quotidiens conservés un an.",
-            "Journaux de sécurité et copies de sauvegarde techniques : durée à confirmer par ETS GREEN MATIA.",
+            "Documents de vérification d'identité et selfie : conservés dans un espace sécurisé pendant l'examen de la demande. PANU demande leur effacement lors de l'annulation de la demande ou après une décision de certification, de refus ou de révocation. Ces fichiers ne font pas l'objet d'une conservation permanente. Les informations de demande et de décision sont distinctes des fichiers ; leur durée de conservation reste à préciser par ETS GREEN MATIA selon les finalités et obligations applicables.",
+            "Clés d'accès (passkeys) : PANU conserve une clé publique et les informations techniques nécessaires à la connexion, jamais votre empreinte digitale ni vos données biométriques. La vérification par empreinte, visage ou code est effectuée par votre appareil. Les clés d'accès sont effacées lors de la suppression effective du compte.",
+            "Journaux techniques et de sécurité : gérés distinctement des sauvegardes de la base de données, pour la sécurité, la traçabilité et la prévention des fraudes. Leur durée précise de conservation reste à confirmer par ETS GREEN MATIA ; le délai d'environ 14 jours des sauvegardes ne s'applique pas automatiquement à ces journaux.",
             "Données de transaction : pendant les délais légaux de conservation applicables.",
           ],
         },
+        "Sauvegardes techniques de la base de données : Lovable Cloud prévoit une sauvegarde quotidienne de la structure et des données, avec une conservation jusqu'à environ 14 jours. Ce délai décrit la conservation des instantanés, et non une fenêtre garantie de récupération de 14 jours à compter de chaque suppression. Les sauvegardes effectivement disponibles et leurs dates doivent être vérifiées au moment d'une demande.",
+        "Restauration : vous pouvez adresser une demande à ETS GREEN MATIA, qui en examine la faisabilité sans garantir la récupération. Les sauvegardes quotidiennes restaurent toute la base de données du même projet, structure et données comprises ; elles ne proposent pas de restauration individuelle d'un contenu, d'un dossier ou d'un compte. Une restauration remplace l'état actuel, rend temporairement la base indisponible et fait perdre les données créées ou modifiées après l'instantané. Une exportation préalable permet de préserver l'état actuel de la base ; les fichiers stockés doivent être sauvegardés séparément.",
+        "Suppression et expiration des sauvegardes : un élément supprimé est retiré de l'espace actif selon la fonction utilisée. Une copie antérieure peut subsister dans les instantanés encore disponibles jusqu'à leur expiration. PANU ne garantit pas une purge définitive exactement 14 jours après la suppression, ni une récupération pendant toute cette période. Toute évolution du délai sera précisée dans la politique après confirmation des possibilités du prestataire.",
+        "Lors d'une restauration, le respect des demandes de suppression doit être vérifié avant de remettre les données concernées à disposition. PANU ne présente pas ce contrôle comme une protection automatique déjà opérationnelle contre la réapparition de données supprimées.",
+        "Fichiers multimédias et rediffusions LIVE : les fichiers des espaces de stockage ne sont pas inclus dans les sauvegardes quotidiennes de la base de données et ne sont pas récupérés par leur restauration. Une vidéo supprimée peut donc ne pas être récupérable. Une interruption du direct ou la fermeture de PANU avant la fin de l'envoi peut également empêcher sa sauvegarde. La limite de 200 Mo, soit environ 28 minutes, concerne l'enregistrement depuis l'appareil du créateur et non la durée de conservation.",
       ],
     },
     {
@@ -328,7 +336,7 @@ const CONFIDENTIALITE: LegalDocument = {
         "Supprimer son compte : Paramètres → Compte → Supprimer mon compte dans l'application, ou demande en ligne sans connexion sur https://panu.site/suppression-compte",
         "Effacer le répertoire sauvegardé : ouvrez Communication → Contacts et choisissez « Effacer mes contacts enregistrés ». Cela supprime de votre compte PANU les noms, numéros et dates d'invitation enregistrés, sans modifier le répertoire de votre téléphone ni supprimer vos conversations. Vous pourrez importer à nouveau vos contacts si vous le souhaitez.",
         "Supprimer une rediffusion : le créateur peut utiliser « Supprimer la rediffusion » sur l'écran affiché après le direct ; PANU supprime la publication et demande l'effacement du fichier stocké. Il peut aussi supprimer sa publication depuis les commandes habituelles de ses contenus. La suppression du compte entraîne également la suppression des contenus associés ; les comptes comportant des demandes de retrait nécessitent une demande auprès de PANU plutôt qu'une suppression automatique.",
-        "La suppression d'une rediffusion sur PANU n'efface pas les copies déjà téléchargées ou enregistrées par d'autres personnes, ni une copie conservée sur votre appareil. Les éventuelles copies de sauvegarde techniques suivent la durée indiquée à l'article 7, qui reste à confirmer par ETS GREEN MATIA.",
+        "La suppression d'une rediffusion sur PANU n'efface pas les copies déjà téléchargées ou enregistrées par d'autres personnes, ni une copie conservée sur votre appareil. Son fichier n'est pas inclus dans les sauvegardes quotidiennes de la base de données ; une ancienne référence au contenu peut subsister dans un instantané selon les limites expliquées à l'article 7.",
       ],
     },
     {
