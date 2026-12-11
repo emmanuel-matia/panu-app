@@ -65,3 +65,38 @@ export function creatorConditionText(c: CreatorCondition): { label: string; deta
     default: return { label: c.key, detail: "Condition inconnue" };
   }
 }
+
+export const CONTENT_KINDS = [
+  { value: "post", label: "Publications" },
+  { value: "video", label: "Vidéos" },
+  { value: "story", label: "Stories" },
+] as const;
+export type ContentKind = (typeof CONTENT_KINDS)[number]["value"];
+export const creatorContentsInputSchema = z.object({ kind: z.enum(["post", "video", "story"]) });
+const contentItemSchema = z.object({ id: z.string().uuid(), kind: z.string(), title: z.string(), created_at: z.string(), expires_at: z.string().nullable(), views: z.number().int(), boosted: z.boolean() });
+export const creatorContentsSchema = z.object({ kind: z.enum(["post", "video", "story"]), required: z.number().int(), eligible: z.boolean(), total: z.number().int(), items: z.array(contentItemSchema) });
+export type CreatorContents = z.infer<typeof creatorContentsSchema>;
+export type CreatorContentItem = z.infer<typeof contentItemSchema>;
+
+export type ContentState = "boosted" | "validable" | "reached" | "progress";
+/**
+ * State of one content from its real views. A boosted content is excluded whatever its views;
+ * otherwise the threshold makes it "reached", and "validable" once the account conditions also hold.
+ */
+export function contentState(c: { views: number; boosted: boolean }, required: number, accountEligible: boolean): ContentState {
+  if (c.boosted) return "boosted";
+  if (c.views < required) return "progress";
+  return accountEligible ? "validable" : "reached";
+}
+export const CONTENT_STATE_TEXT: Record<ContentState, { label: string; detail: string }> = {
+  boosted: { label: "Boosté · non rémunéré", detail: "Un contenu boosté ne génère jamais d’argent." },
+  validable: { label: "Validable", detail: "Seuil atteint et conditions du compte remplies." },
+  reached: { label: "Seuil atteint", detail: "Complétez les conditions de votre compte pour le rendre validable." },
+  progress: { label: "Vues réelles", detail: "Seuil pas encore atteint." },
+};
+export function contentTitle(c: Pick<CreatorContentItem, "title" | "kind">, group: ContentKind): string {
+  const t = c.title.trim();
+  if (t) return t;
+  if (group === "story") return c.kind === "video" ? "Story vidéo" : "Story photo";
+  return group === "video" ? "Vidéo sans titre" : "Publication sans titre";
+}

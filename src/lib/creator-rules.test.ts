@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creatorConditionsMet, creatorConditionText, creatorStage, progressToward } from "./creator-rules";
+import { contentState, creatorConditionsMet, creatorConditionText, creatorStage, progressToward } from "./creator-rules";
 
 const met = (key: string) => ({ key, state: "met" as const });
 const all = ["age", "territory", "active_days", "verified"].map(met);
@@ -30,5 +30,23 @@ describe("Espace Créateur : paliers et conditions", () => {
   });
   it("explique qu’une formule Protection ne suffit pas", () => {
     expect(creatorConditionText({ key: "verified", state: "unmet", tier: "protection" }).detail).toContain("Standard ou Pro");
+  });
+});
+
+describe("Mes contenus : états", () => {
+  it("garde une publication sous 1 000 vues en simples vues réelles", () => {
+    expect(contentState({ views: 999, boosted: false }, 1000, true)).toBe("progress");
+  });
+  it("rend validable une publication à 1 000 vues et une vidéo à 3 000 vues quand le compte est éligible", () => {
+    expect(contentState({ views: 1000, boosted: false }, 1000, true)).toBe("validable");
+    expect(contentState({ views: 2999, boosted: false }, 3000, true)).toBe("progress");
+    expect(contentState({ views: 3000, boosted: false }, 3000, true)).toBe("validable");
+  });
+  it("affiche seulement « seuil atteint » tant que les conditions du compte manquent", () => {
+    expect(contentState({ views: 4000, boosted: false }, 3000, false)).toBe("reached");
+  });
+  it("exclut un contenu boosté même au-delà de 5 000 vues", () => {
+    expect(contentState({ views: 5001, boosted: true }, 3000, true)).toBe("boosted");
+    expect(contentState({ views: 10, boosted: true }, 1000, true)).toBe("boosted");
   });
 });

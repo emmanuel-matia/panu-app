@@ -4,7 +4,8 @@
 - [x] Vue d'ensemble (`/espace-createur`) : paliers 100 / 500 abonnés, quatre conditions, seuils 1 000 / 3 000 vues, chiffres réels.
 - [ ] Activation d'un palier par le fondateur : attend le contenu exact de chaque palier.
 - [ ] Rémunération des vues, Booster, publicités, contenus sponsorisés, abonnements fans : non construits (tarifs non donnés).
-- [ ] Rubriques restantes : Mes contenus, Paramètres créateur, Objectif du mois, Mes reçus, Export CSV.
+- [x] Mes contenus (`/espace-createur/contenus`) : publications, vidéos, stories avec vues réelles et états ; l'état « Boosté » attend le Booster.
+- [ ] Rubriques restantes : Paramètres créateur, Objectif du mois, Mes reçus, Export CSV.
 
 ## Activation des paiements — 10 décembre 2026 (soir)
 - [x] Remboursements et contestations Google Play : lecture horaire chez Google, retrait unique des Coins, revenus créateur annulés ; essai à blanc en base réussi puis annulé, 451 tests OK. Jamais exécuté contre Google (accès non configuré).

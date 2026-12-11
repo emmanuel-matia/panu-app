@@ -3779,6 +3779,10 @@ export type Database = {
         Args: { _connected: boolean; _id: string; _user: string }
         Returns: undefined
       }
+      creator_contents: {
+        Args: { _kind: string; _limit?: number }
+        Returns: Json
+      }
       creator_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       creator_stats: { Args: { _from: string; _to: string }; Returns: Json }
       disable_push_device: { Args: { _id: string }; Returns: undefined }

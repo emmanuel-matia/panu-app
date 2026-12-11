@@ -56,6 +56,7 @@ import { Route as AuthenticatedCreerPublicationRouteImport } from './routes/_aut
 import { Route as AuthenticatedCreerRemixRouteImport } from './routes/_authenticated/creer_.remix'
 import { Route as AuthenticatedCreerStoryRouteImport } from './routes/_authenticated/creer_.story'
 import { Route as AuthenticatedCreerVideoRouteImport } from './routes/_authenticated/creer_.video'
+import { Route as AuthenticatedEspaceCreateurContenusRouteImport } from './routes/_authenticated/espace-createur_.contenus'
 import { Route as AuthenticatedParametresSectionRouteImport } from './routes/_authenticated/parametres_.$section'
 import { Route as AuthenticatedProfilModifierRouteImport } from './routes/_authenticated/profil_.modifier'
 import { Route as ApiPublicLiveLeaveRouteImport } from './routes/api/public/live-leave'
@@ -311,6 +312,12 @@ const AuthenticatedCreerVideoRoute = AuthenticatedCreerVideoRouteImport.update({
   path: '/creer/video',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedEspaceCreateurContenusRoute =
+  AuthenticatedEspaceCreateurContenusRouteImport.update({
+    id: '/espace-createur_/contenus',
+    path: '/espace-createur/contenus',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedParametresSectionRoute =
   AuthenticatedParametresSectionRouteImport.update({
     id: '/parametres_/$section',
@@ -430,6 +437,7 @@ export interface FileRoutesByFullPath {
   '/creer/remix': typeof AuthenticatedCreerRemixRoute
   '/creer/story': typeof AuthenticatedCreerStoryRoute
   '/creer/video': typeof AuthenticatedCreerVideoRoute
+  '/espace-createur/contenus': typeof AuthenticatedEspaceCreateurContenusRoute
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
@@ -491,6 +499,7 @@ export interface FileRoutesByTo {
   '/creer/remix': typeof AuthenticatedCreerRemixRoute
   '/creer/story': typeof AuthenticatedCreerStoryRoute
   '/creer/video': typeof AuthenticatedCreerVideoRoute
+  '/espace-createur/contenus': typeof AuthenticatedEspaceCreateurContenusRoute
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
@@ -554,6 +563,7 @@ export interface FileRoutesById {
   '/_authenticated/creer_/remix': typeof AuthenticatedCreerRemixRoute
   '/_authenticated/creer_/story': typeof AuthenticatedCreerStoryRoute
   '/_authenticated/creer_/video': typeof AuthenticatedCreerVideoRoute
+  '/_authenticated/espace-createur_/contenus': typeof AuthenticatedEspaceCreateurContenusRoute
   '/_authenticated/parametres_/$section': typeof AuthenticatedParametresSectionRoute
   '/_authenticated/profil_/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
@@ -617,6 +627,7 @@ export interface FileRouteTypes {
     | '/creer/remix'
     | '/creer/story'
     | '/creer/video'
+    | '/espace-createur/contenus'
     | '/parametres/$section'
     | '/profil/modifier'
     | '/api/public/live-leave'
@@ -678,6 +689,7 @@ export interface FileRouteTypes {
     | '/creer/remix'
     | '/creer/story'
     | '/creer/video'
+    | '/espace-createur/contenus'
     | '/parametres/$section'
     | '/profil/modifier'
     | '/api/public/live-leave'
@@ -740,6 +752,7 @@ export interface FileRouteTypes {
     | '/_authenticated/creer_/remix'
     | '/_authenticated/creer_/story'
     | '/_authenticated/creer_/video'
+    | '/_authenticated/espace-createur_/contenus'
     | '/_authenticated/parametres_/$section'
     | '/_authenticated/profil_/modifier'
     | '/api/public/live-leave'
@@ -1126,6 +1139,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCreerVideoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/espace-createur_/contenus': {
+      id: '/_authenticated/espace-createur_/contenus'
+      path: '/espace-createur/contenus'
+      fullPath: '/espace-createur/contenus'
+      preLoaderRoute: typeof AuthenticatedEspaceCreateurContenusRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/parametres_/$section': {
       id: '/_authenticated/parametres_/$section'
       path: '/parametres/$section'
@@ -1241,6 +1261,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCreerRemixRoute: typeof AuthenticatedCreerRemixRoute
   AuthenticatedCreerStoryRoute: typeof AuthenticatedCreerStoryRoute
   AuthenticatedCreerVideoRoute: typeof AuthenticatedCreerVideoRoute
+  AuthenticatedEspaceCreateurContenusRoute: typeof AuthenticatedEspaceCreateurContenusRoute
   AuthenticatedParametresSectionRoute: typeof AuthenticatedParametresSectionRoute
   AuthenticatedProfilModifierRoute: typeof AuthenticatedProfilModifierRoute
   AuthenticatedCreerModeleSlugRoute: typeof AuthenticatedCreerModeleSlugRoute
@@ -1267,6 +1288,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCreerRemixRoute: AuthenticatedCreerRemixRoute,
   AuthenticatedCreerStoryRoute: AuthenticatedCreerStoryRoute,
   AuthenticatedCreerVideoRoute: AuthenticatedCreerVideoRoute,
+  AuthenticatedEspaceCreateurContenusRoute:
+    AuthenticatedEspaceCreateurContenusRoute,
   AuthenticatedParametresSectionRoute: AuthenticatedParametresSectionRoute,
   AuthenticatedProfilModifierRoute: AuthenticatedProfilModifierRoute,
   AuthenticatedCreerModeleSlugRoute: AuthenticatedCreerModeleSlugRoute,

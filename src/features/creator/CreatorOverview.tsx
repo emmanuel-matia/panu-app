@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { BadgeCheck, BarChart3, Check, Circle, Coins, Gift, Wallet } from "lucide-react";
+import { BadgeCheck, BarChart3, Check, Circle, Coins, Gift, LayoutList, Wallet } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { getCreatorOverview } from "@/lib/creator.functions";
 import { BOOST_RULE, CREATOR_STAGE_TEXT, CREATOR_TIER_TEXT, creatorConditionText, creatorStage, progressToward, type CreatorOverview as Overview } from "@/lib/creator-rules";
@@ -29,6 +29,7 @@ function ContentRow({ title, unit, c }: { title: string; unit: string; c: Overvi
 }
 
 const LINKS = [
+  { to: "/espace-createur/contenus", label: "Mes contenus", icon: LayoutList },
   { to: "/tableau-de-bord", label: "Statistiques et revenus", icon: BarChart3 },
   { to: "/cadeaux", label: "Cadeaux", icon: Gift },
   { to: "/coins", label: "PANU Coins", icon: Coins },
