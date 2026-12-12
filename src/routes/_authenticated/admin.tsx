@@ -19,31 +19,22 @@ import { CoinsAdmin } from "@/features/wallet/CoinsAdmin";
 import { PayoutsAdmin } from "@/features/wallet/PayoutsAdmin";
 import { VerificationsAdmin } from "@/features/verification/VerificationsAdmin";
 import { GiftsAdmin } from "@/features/gifts/GiftsAdmin";
+import { CommentsPanel, ContentHistoryPanel, ContentPanel } from "@/components/admin/ContentPanel";
+import { OwnerOverview } from "@/components/admin/OwnerOverview";
+import { OwnerShell } from "@/components/admin/OwnerShell";
+import { PermissionsPanel } from "@/components/admin/PermissionsPanel";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { EmptyState } from "@/components/common/EmptyState";
 import { AppShell } from "@/components/layout/AppShell";
 import { usePasskeyCount } from "@/components/security/StepUp";
 import { useStaffRole } from "@/hooks/useStaffRole";
-import { tabsForRole, type AdminTab } from "@/lib/admin-rules";
+import { ADMIN_TABS, parsePermissions, tabLabel, tabsFor, type AdminTab } from "@/lib/admin-rules";
 
-const TAB_LABEL: Record<AdminTab, string> = {
-  apercu: "Aperçu",
-  utilisateurs: "Utilisateurs",
-  signalements: "Signalements",
-  administrateurs: "Administrateurs",
-  abonnements: "Abonnements",
-  journal: "Journal",
-  monetisation: "Monétisation",
-  modeles: "Modèles IA",
-  partage: "Partage",
-  certifications: "Certifications Panu Verified",
-  ia: "Fournisseurs IA",
-};
+/** Anciennes adresses de rubriques, conservées pour les liens déjà enregistrés. */
+const LEGACY: Record<string, AdminTab> = { monetisation: "coins" };
 
-const searchSchema = z.object({
-  onglet: z
-    .enum(["apercu", "utilisateurs", "signalements", "modeles", "partage", "administrateurs", "abonnements", "journal", "monetisation", "certifications", "ia"])
-    .optional(),
-});
+const searchSchema = z.object({ onglet: z.string().max(40).optional() });
 
 export const Route = createFileRoute("/_authenticated/admin")({
   validateSearch: searchSchema,
@@ -65,8 +56,17 @@ function AdminPage() {
   const role = useStaffRole();
   const passkeys = usePasskeyCount();
   const search = Route.useSearch();
+  const permissions = useQuery({
+    queryKey: ["admin", "my-permissions", role.data],
+    enabled: Boolean(role.data),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("my_admin_permissions");
+      if (error) throw error;
+      return parsePermissions(data);
+    },
+  });
 
-  if (role.isPending) {
+  if (role.isPending || (role.data && permissions.isPending)) {
     return (
       <AppShell title="Administration">
         <div className="flex justify-center py-16"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
@@ -80,45 +80,36 @@ function AdminPage() {
       </AppShell>
     );
   }
-  const tabs = tabsForRole(role.data);
-  const current: AdminTab = search.onglet && tabs.includes(search.onglet) ? search.onglet : "apercu";
+  const tabs = tabsFor(role.data, permissions.data ?? []);
+  const asked = search.onglet ? (LEGACY[search.onglet] ?? search.onglet) : "apercu";
+  const current: AdminTab = ADMIN_TABS.find((t) => t === asked && tabs.includes(t)) ?? "apercu";
+  const founder = role.data === "founder";
 
   return (
-    <AppShell
-      title={role.data === "founder" ? "Espace fondateur" : "Tableau de bord administrateur"}
-      subtitle={role.data === "founder" ? "Super administrateur" : "Modération et assistance"}
-    >
-      <div className="space-y-4 px-4 py-4">
-        {passkeys.data === 0 ? (
-          <Link to="/parametres/$section" params={{ section: "securite" }} className="block rounded-2xl border border-gold/50 bg-surface p-3 text-xs leading-relaxed text-surface-foreground">
-            <span className="font-semibold text-foreground">Protection renforcée recommandée.</span> Enregistrez l'empreinte ou le code de votre téléphone (passkey) pour sécuriser ce compte. Appuyez ici.
-          </Link>
-        ) : null}
-        <nav aria-label="Rubriques d'administration" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {tabs.map((t) => (
-            <Link
-              key={t}
-              to="/admin"
-              search={{ onglet: t }}
-              aria-current={current === t ? "page" : undefined}
-              className={`shrink-0 rounded-full border px-4 py-2 text-xs font-semibold ${current === t ? "border-transparent bg-brand text-primary-foreground" : "border-border bg-surface text-surface-foreground"}`}
-            >
-              {TAB_LABEL[t]}
-            </Link>
-          ))}
-        </nav>
-        {current === "apercu" ? <><OverviewPanel role={role.data} /><PushAdminPanel founder={role.data === "founder"} /></> : null}
-        {current === "utilisateurs" ? <UsersPanel role={role.data} /> : null}
-        {current === "signalements" ? <><ModerationPanel /><ReportsPanel /></> : null}
-        {current === "administrateurs" ? <AdminsPanel /> : null}
-        {current === "abonnements" ? <PlansPanel /> : null}
-        {current === "partage" ? <SharePanel /> : null}
-        {current === "journal" ? <AuditPanel /> : null}
-        {current === "monetisation" ? <><CoinsAdmin /><PayoutsAdmin /><GiftsAdmin /></> : null}
-        {current === "certifications" ? <VerificationsAdmin /> : null}
-        {current === "modeles" ? <TemplatesPanel /> : null}
-        {current === "ia" ? <AiProvidersPanel /> : null}
-      </div>
-    </AppShell>
+    <OwnerShell role={role.data} tabs={tabs} current={current}>
+      {passkeys.data === 0 ? (
+        <Link to="/parametres/$section" params={{ section: "securite" }} className="block rounded-2xl border border-gold bg-surface p-3 text-xs leading-relaxed text-surface-foreground">
+          <span className="font-semibold text-foreground">Protection renforcée recommandée.</span> Enregistrez l'empreinte ou le code de votre téléphone (passkey) pour sécuriser ce compte. Appuyez ici.
+        </Link>
+      ) : null}
+      {current !== "apercu" ? <h2 className="font-display text-lg font-bold text-foreground">{tabLabel(current)}</h2> : null}
+      {current === "apercu" ? (founder ? <OwnerOverview /> : <OverviewPanel role={role.data} />) : null}
+      {current === "utilisateurs" ? <UsersPanel role={role.data} /> : null}
+      {current === "certifications" ? <VerificationsAdmin /> : null}
+      {current === "administrateurs" ? <><AdminsPanel /><PermissionsPanel /></> : null}
+      {current === "videos" ? <ContentPanel permissions={permissions.data ?? []} /> : null}
+      {current === "commentaires" ? <CommentsPanel /> : null}
+      {current === "signalements" ? <><ModerationPanel /><ReportsPanel /></> : null}
+      {current === "suppressions" ? <ContentHistoryPanel /> : null}
+      {current === "cadeaux" ? <GiftsAdmin /> : null}
+      {current === "coins" ? <CoinsAdmin /> : null}
+      {current === "paiements" ? <PayoutsAdmin /> : null}
+      {current === "abonnements" ? <PlansPanel /> : null}
+      {current === "ia" ? <AiProvidersPanel /> : null}
+      {current === "notifications" ? <PushAdminPanel founder={founder} /> : null}
+      {current === "modeles" ? <TemplatesPanel /> : null}
+      {current === "partage" ? <SharePanel /> : null}
+      {current === "journal" ? <AuditPanel /> : null}
+    </OwnerShell>
   );
 }

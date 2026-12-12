@@ -23,16 +23,74 @@ export function parseStaffRole(value: unknown): StaffRole | null {
   return value === "founder" || value === "admin" ? value : null;
 }
 
-/** Ce que chaque rôle peut ouvrir dans l'espace d'administration. */
-export type AdminTab = "apercu" | "utilisateurs" | "signalements" | "administrateurs" | "abonnements" | "journal" | "monetisation" | "modeles" | "partage" | "certifications" | "ia";
+/** Permissions qu'un administrateur peut recevoir du fondateur. Jamais de finances ici. */
+export const ADMIN_PERMISSIONS = [
+  { value: "content_view", label: "Voir toutes les vidéos et publications" },
+  { value: "content_hide", label: "Masquer ou restaurer un contenu" },
+  { value: "content_delete", label: "Supprimer définitivement un contenu" },
+  { value: "comments_manage", label: "Gérer les commentaires" },
+  { value: "reports_review", label: "Examiner les signalements" },
+  { value: "users_view", label: "Consulter les profils utilisateurs" },
+] as const;
 
-const TABS_BY_ROLE: Record<StaffRole, AdminTab[]> = {
-  admin: ["apercu", "utilisateurs", "signalements", "modeles", "partage"],
-  founder: ["apercu", "utilisateurs", "signalements", "modeles", "partage", "administrateurs", "abonnements", "journal", "monetisation", "certifications", "ia"],
-};
+export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number]["value"];
 
-export function tabsForRole(role: StaffRole): AdminTab[] {
-  return TABS_BY_ROLE[role];
+export function parsePermissions(value: unknown): AdminPermission[] {
+  if (!Array.isArray(value)) return [];
+  return ADMIN_PERMISSIONS.map((p) => p.value).filter((p) => value.includes(p));
+}
+
+/** Rubriques de l'espace d'administration. */
+export type AdminTab =
+  | "apercu" | "utilisateurs" | "certifications" | "administrateurs"
+  | "videos" | "commentaires" | "signalements" | "suppressions"
+  | "cadeaux" | "coins" | "paiements" | "abonnements"
+  | "ia" | "notifications" | "modeles" | "partage" | "journal";
+
+/** Qui ouvre une rubrique : le fondateur seul, toute l'équipe, ou une permission précise. */
+type TabAccess = "founder" | "staff" | AdminPermission;
+
+export const ADMIN_GROUPS: { title: string; tabs: { id: AdminTab; label: string; access: TabAccess }[] }[] = [
+  { title: "Tableau de bord", tabs: [{ id: "apercu", label: "Vue générale", access: "staff" }] },
+  { title: "Gestion des utilisateurs", tabs: [
+    { id: "utilisateurs", label: "Tous les comptes", access: "users_view" },
+    { id: "certifications", label: "Validation des comptes et pays", access: "founder" },
+    { id: "administrateurs", label: "Rôles et permissions", access: "founder" },
+  ] },
+  { title: "Gestion des contenus", tabs: [
+    { id: "videos", label: "Vidéos et publications", access: "content_view" },
+    { id: "commentaires", label: "Commentaires", access: "comments_manage" },
+    { id: "signalements", label: "Signalements", access: "reports_review" },
+    { id: "suppressions", label: "Suppressions et masquages", access: "content_view" },
+  ] },
+  { title: "Cadeaux et Coins", tabs: [
+    { id: "cadeaux", label: "Cadeaux", access: "founder" },
+    { id: "coins", label: "Gestion des Coins", access: "founder" },
+  ] },
+  { title: "Monétisation", tabs: [
+    { id: "paiements", label: "Revenus et retraits", access: "founder" },
+    { id: "abonnements", label: "Offres des comptes", access: "founder" },
+  ] },
+  { title: "Paramètres système", tabs: [
+    { id: "ia", label: "Fournisseurs IA", access: "founder" },
+    { id: "notifications", label: "Notifications", access: "staff" },
+    { id: "modeles", label: "Modèles IA", access: "staff" },
+    { id: "partage", label: "Partage", access: "staff" },
+  ] },
+  { title: "Rapports", tabs: [{ id: "journal", label: "Historique des actions", access: "founder" }] },
+];
+
+export const ADMIN_TABS: AdminTab[] = ADMIN_GROUPS.flatMap((g) => g.tabs.map((t) => t.id));
+
+/** Rubriques visibles. La base revérifie chaque droit : ceci ne sert qu'à l'affichage. */
+export function tabsFor(role: StaffRole, permissions: readonly AdminPermission[]): AdminTab[] {
+  return ADMIN_GROUPS.flatMap((g) => g.tabs)
+    .filter((t) => role === "founder" || t.access === "staff" || (t.access !== "founder" && permissions.includes(t.access)))
+    .map((t) => t.id);
+}
+
+export function tabLabel(tab: AdminTab): string {
+  return ADMIN_GROUPS.flatMap((g) => g.tabs).find((t) => t.id === tab)?.label ?? tab;
 }
 
 export function canManageAdmins(role: StaffRole | null): boolean {
@@ -46,7 +104,14 @@ export const AUDIT_LABELS: Record<string, string> = {
   admin_revoked: "Rôle administrateur retiré",
   plan_changed: "Offre modifiée",
   post_removed: "Publication supprimée",
+  post_hidden: "Publication masquée",
+  post_restored: "Publication restaurée",
+  comment_removed: "Commentaire supprimé",
+  permissions_changed: "Permissions d'un administrateur modifiées",
   report_resolved: "Signalement traité",
+  gift_catalogue_config: "Catalogue des cadeaux modifié",
+  gift_revenue_config: "Partage des revenus des cadeaux modifié",
+  live_stopped: "Direct arrêté par la modération",
   report_dismissed: "Signalement rejeté",
   moderation_confirmed: "Alerte de modération confirmée",
   moderation_dismissed: "Alerte de modération rejetée",

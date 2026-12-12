@@ -44,6 +44,10 @@
   --color-communication-foreground: var(--communication-foreground);
   --color-electric-foreground: var(--electric-foreground);
   --color-destructive: var(--destructive);
+  --color-owner-nav: oklch(0.27 0.115 262);
+  --color-owner-nav-foreground: oklch(0.97 0.01 262);
+  --color-owner-nav-active: oklch(0.55 0.21 258);
+  --color-success: oklch(0.6 0.15 155);
   --color-on-media: oklch(0.98 0.005 265);
   --color-media-scrim: oklch(0.1 0.03 265 / 0.55);
   --color-media-backdrop: oklch(0.07 0.012 265);
@@ -523,3 +527,35 @@
 @keyframes welcome-pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.12); } }
 @keyframes welcome-float { 0%, 100% { transform: translate3d(0, 0, 0) rotate(var(--tilt, 0deg)); } 50% { transform: translate3d(0, -10px, 0) rotate(calc(var(--tilt, 0deg) * -0.6)); } }
 @keyframes welcome-rise { from { opacity: 0; transform: translate3d(0, 18px, 0); } to { opacity: 1; transform: none; } }
+
+/* ===== Espace fondateur (/admin) : toujours blanc et bleu, quel que soit le thème choisi ===== */
+.owner-desk {
+  --background: oklch(0.985 0.004 262);
+  --foreground: oklch(0.2 0.045 265);
+  --surface: oklch(1 0 0);
+  --surface-foreground: oklch(0.2 0.045 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.045 265);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.045 265);
+  --primary: oklch(0.52 0.2 258);
+  --primary-foreground: oklch(0.99 0.003 260);
+  --secondary: oklch(0.94 0.012 262);
+  --secondary-foreground: oklch(0.25 0.05 265);
+  --muted: oklch(0.95 0.01 262);
+  --muted-foreground: oklch(0.45 0.035 264);
+  --accent: oklch(0.5 0.19 252);
+  --accent-foreground: oklch(0.99 0.003 260);
+  --gold: oklch(0.76 0.15 82);
+  --gold-foreground: oklch(0.22 0.04 265);
+  --electric: oklch(0.5 0.21 258);
+  --electric-foreground: oklch(0.99 0.003 260);
+  --border: oklch(0.88 0.015 262);
+  --input: oklch(0.9 0.012 262);
+  --ring: oklch(0.52 0.2 258);
+  --glow: oklch(0.5 0.22 288 / 0.25);
+  --gradient-surface: linear-gradient(160deg, oklch(1 0 0), oklch(0.96 0.01 262));
+  color-scheme: light;
+  --gradient-brand: linear-gradient(135deg, oklch(0.52 0.2 258), oklch(0.58 0.2 245));
+  color: var(--foreground);
+}

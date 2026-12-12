@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { auditLabel, canManageAdmins, parseStaffRole, tabsForRole } from "./admin-rules";
+import { ADMIN_PERMISSIONS, auditLabel, canManageAdmins, parsePermissions, parseStaffRole, tabsFor } from "./admin-rules";
 
 describe("rôles de l'espace d'administration", () => {
   it("seul le fondateur gère les administrateurs", () => {
@@ -9,14 +9,31 @@ describe("rôles de l'espace d'administration", () => {
     expect(canManageAdmins(null)).toBe(false);
   });
 
-  it("l'administrateur a l'aperçu, les utilisateurs, les signalements et les modèles IA", () => {
-    expect(tabsForRole("admin")).toEqual(["apercu", "utilisateurs", "signalements", "modeles", "partage"]);
+  it("un administrateur sans permission n'ouvre aucune rubrique de contenu ni de comptes", () => {
+    expect(tabsFor("admin", [])).toEqual(["apercu", "notifications", "modeles", "partage"]);
   });
 
-  it("le fondateur voit aussi administrateurs, abonnements, journal et monétisation", () => {
-    expect(tabsForRole("founder")).toEqual(
-      expect.arrayContaining(["administrateurs", "abonnements", "journal", "monetisation"]),
-    );
+  it("un administrateur n'ouvre que les rubriques de ses permissions", () => {
+    const tabs = tabsFor("admin", ["content_view", "reports_review"]);
+    expect(tabs).toEqual(expect.arrayContaining(["videos", "suppressions", "signalements"]));
+    expect(tabs).not.toContain("commentaires");
+    expect(tabs).not.toContain("utilisateurs");
+  });
+
+  it("aucune permission, même toutes réunies, n'ouvre les finances ni les rôles", () => {
+    const tabs = tabsFor("admin", ADMIN_PERMISSIONS.map((p) => p.value));
+    for (const reserved of ["cadeaux", "coins", "paiements", "abonnements", "certifications", "administrateurs", "journal", "ia"] as const) {
+      expect(tabs).not.toContain(reserved);
+    }
+  });
+
+  it("le fondateur ouvre toutes les rubriques", () => {
+    expect(tabsFor("founder", [])).toEqual(expect.arrayContaining(["coins", "cadeaux", "paiements", "administrateurs", "journal", "videos"]));
+  });
+
+  it("ignore une permission inconnue", () => {
+    expect(parsePermissions(["content_view", "coins_grant", 3])).toEqual(["content_view"]);
+    expect(parsePermissions(null)).toEqual([]);
   });
 
   it("un rôle inconnu n'ouvre rien", () => {

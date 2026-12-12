@@ -53,6 +53,43 @@ export type Database = {
           },
         ]
       }
+      admin_permissions: {
+        Row: {
+          granted_at: string
+          granted_by: string | null
+          permission: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          granted_at?: string
+          granted_by?: string | null
+          permission: string
+          user_id: string
+        }
+        Update: {
+          granted_at?: string
+          granted_by?: string | null
+          permission?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_permissions_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_permissions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_creations: {
         Row: {
           created_at: string
@@ -2798,6 +2835,9 @@ export type Database = {
           category: string | null
           cover_path: string | null
           created_at: string
+          hidden_at: string | null
+          hidden_by: string | null
+          hidden_reason: string | null
           id: string
           kind: string
           media_duration: number | null
@@ -2820,6 +2860,9 @@ export type Database = {
           category?: string | null
           cover_path?: string | null
           created_at?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
           id?: string
           kind?: string
           media_duration?: number | null
@@ -2841,6 +2884,9 @@ export type Database = {
           category?: string | null
           cover_path?: string | null
           created_at?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
           id?: string
           kind?: string
           media_duration?: number | null
@@ -3871,6 +3917,17 @@ export type Database = {
           target_username: string
         }[]
       }
+      admin_content_history: {
+        Args: { _limit?: number }
+        Returns: {
+          action: string
+          actor_username: string
+          created_at: string
+          details: Json
+          id: string
+          target_username: string
+        }[]
+      }
       admin_list_admins: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3879,6 +3936,19 @@ export type Database = {
           id: string
           role: string
           username: string
+        }[]
+      }
+      admin_list_comments: {
+        Args: { _limit?: number; _offset?: number; _q?: string }
+        Returns: {
+          author_name: string
+          author_username: string
+          body: string
+          created_at: string
+          id: string
+          post_author: string
+          post_id: string
+          post_title: string
         }[]
       }
       admin_list_moderation_flags: {
@@ -3898,6 +3968,47 @@ export type Database = {
           target_id: string
           target_kind: string
           top_score: number
+        }[]
+      }
+      admin_list_permissions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          permissions: string[]
+          user_id: string
+        }[]
+      }
+      admin_list_posts: {
+        Args: {
+          _from?: string
+          _kind?: string
+          _limit?: number
+          _offset?: number
+          _q?: string
+          _sort?: string
+          _status?: string
+          _to?: string
+        }
+        Returns: {
+          author_country: string
+          author_id: string
+          author_name: string
+          author_username: string
+          caption: string
+          cover_path: string
+          created_at: string
+          hidden_at: string
+          hidden_reason: string
+          id: string
+          kind: string
+          media_duration: number
+          media_path: string
+          n_comments: number
+          n_likes: number
+          n_reports: number
+          n_shares: number
+          n_views: number
+          title: string
+          total: number
         }[]
       }
       admin_list_reports: {
@@ -3962,7 +4073,12 @@ export type Database = {
         }[]
       }
       admin_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_post_media: { Args: { _post_id: string }; Returns: Json }
       admin_push_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_remove_comment: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
       admin_remove_post: {
         Args: { _post_id: string; _reason?: string }
         Returns: Json
@@ -3983,8 +4099,16 @@ export type Database = {
         Args: { _grant: boolean; _target: string }
         Returns: undefined
       }
+      admin_set_permissions: {
+        Args: { _perms: string[]; _target: string }
+        Returns: undefined
+      }
       admin_set_plan: {
         Args: { _plan: string; _target: string }
+        Returns: undefined
+      }
+      admin_set_post_hidden: {
+        Args: { _hidden: boolean; _post_id: string; _reason?: string }
         Returns: undefined
       }
       admin_set_template_published: {
@@ -4239,6 +4363,10 @@ export type Database = {
           _target: string
         }
         Returns: Json
+      }
+      has_admin_permission: {
+        Args: { _perm: string; _uid: string }
+        Returns: boolean
       }
       has_role: {
         Args: {
@@ -4617,6 +4745,10 @@ export type Database = {
         Args: { _active: boolean; _code: string }
         Returns: Json
       }
+      my_admin_permissions: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       my_push_devices: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4633,6 +4765,7 @@ export type Database = {
         Args: { _recipient: string }
         Returns: string
       }
+      owner_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
       payout_admin_decide: {
         Args: {
           _action: string
