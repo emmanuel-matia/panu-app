@@ -9,7 +9,7 @@ import { PHONE_SIGNIN_AVAILABLE } from "@/lib/phone-signin-rules";
 
 type Money = { currency: string; exponent: number; gross_minor: number; net_minor: number };
 type Dashboard = {
-  users_total: number; users_30d: number; users_verified: number; verifications_pending: number; users_deactivated: number; admins: number;
+  users_total: number; users_30d: number; users_verified: number; verifications_pending: number; users_deactivated: number; users_suspended: number; admins: number;
   posts_total: number; videos_total: number; posts_hidden: number; posts_removed: number; views_total: number; creators: number;
   reports_open: number; flags_open: number; countries_total: number; countries_active: number;
   coins_circulating: number; orders_succeeded: number; orders_pending: number; orders_failed: number; sales: Money[];
@@ -67,7 +67,7 @@ export function OwnerOverview() {
   if (q.isPending) return <div className="flex justify-center py-16"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>;
   if (q.isError || !q.data) return <p role="alert" className="p-4 text-sm text-destructive">Statistiques indisponibles.</p>;
   const d = q.data;
-  const others = Math.max(d.users_total - d.users_verified - d.verifications_pending - d.users_deactivated, 0);
+  const others = Math.max(d.users_total - d.users_verified - d.verifications_pending - d.users_deactivated - d.users_suspended, 0);
 
   return (
     <div className="space-y-4">
@@ -107,7 +107,8 @@ export function OwnerOverview() {
         <Section title="Comptes utilisateurs" to="utilisateurs" action="Voir tous">
           <Line label="Certifiés" value={nf.format(d.users_verified)} />
           <Line label="En attente de validation" value={nf.format(d.verifications_pending)} />
-          <Line label="Désactivés" value={nf.format(d.users_deactivated)} />
+          <Line label="Suspendus" value={nf.format(d.users_suspended)} />
+          <Line label="Désactivés par le membre" value={nf.format(d.users_deactivated)} />
           <Line label="Autres" value={nf.format(others)} />
           <Line label="Administrateurs" value={nf.format(d.admins)} />
         </Section>

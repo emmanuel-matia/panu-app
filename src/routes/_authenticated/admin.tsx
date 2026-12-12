@@ -9,7 +9,6 @@ import {
   OverviewPanel,
   PlansPanel,
   ReportsPanel,
-  UsersPanel,
 } from "@/components/admin/AdminPanels";
 import { AiProvidersPanel } from "@/components/admin/AiProvidersPanel";
 import { ModerationPanel } from "@/components/admin/ModerationPanel";
@@ -20,6 +19,7 @@ import { PayoutsAdmin } from "@/features/wallet/PayoutsAdmin";
 import { VerificationsAdmin } from "@/features/verification/VerificationsAdmin";
 import { GiftsAdmin } from "@/features/gifts/GiftsAdmin";
 import { CommentsPanel, ContentHistoryPanel, ContentPanel } from "@/components/admin/ContentPanel";
+import { AccountsPanel } from "@/components/admin/AccountsPanel";
 import { OwnerOverview } from "@/components/admin/OwnerOverview";
 import { OwnerShell } from "@/components/admin/OwnerShell";
 import { PermissionsPanel } from "@/components/admin/PermissionsPanel";
@@ -94,7 +94,7 @@ function AdminPage() {
       ) : null}
       {current !== "apercu" ? <h2 className="font-display text-lg font-bold text-foreground">{tabLabel(current)}</h2> : null}
       {current === "apercu" ? (founder ? <OwnerOverview /> : <OverviewPanel role={role.data} />) : null}
-      {current === "utilisateurs" ? <UsersPanel role={role.data} /> : null}
+      {current === "utilisateurs" ? <AccountsPanel role={role.data} permissions={permissions.data ?? []} /> : null}
       {current === "certifications" ? <VerificationsAdmin /> : null}
       {current === "administrateurs" ? <><AdminsPanel /><PermissionsPanel /></> : null}
       {current === "videos" ? <ContentPanel permissions={permissions.data ?? []} /> : null}

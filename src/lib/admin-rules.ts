@@ -31,6 +31,7 @@ export const ADMIN_PERMISSIONS = [
   { value: "comments_manage", label: "Gérer les commentaires" },
   { value: "reports_review", label: "Examiner les signalements" },
   { value: "users_view", label: "Consulter les profils utilisateurs" },
+  { value: "users_suspend", label: "Suspendre ou réactiver un compte" },
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number]["value"];
@@ -38,6 +39,19 @@ export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number]["value"];
 export function parsePermissions(value: unknown): AdminPermission[] {
   if (!Array.isArray(value)) return [];
   return ADMIN_PERMISSIONS.map((p) => p.value).filter((p) => value.includes(p));
+}
+
+/** Statuts d'un compte, calculés par la base à partir de l'état réel du compte et de sa certification. */
+export const ACCOUNT_STATUSES = [
+  { value: "verification_needed", label: "Vérification nécessaire" },
+  { value: "pending", label: "En attente" },
+  { value: "validated", label: "Validé" },
+  { value: "rejected", label: "Refusé" },
+  { value: "suspended", label: "Suspendu" },
+] as const;
+
+export function accountStatusLabel(value: string): string {
+  return ACCOUNT_STATUSES.find((s) => s.value === value)?.label ?? value;
 }
 
 /** Rubriques de l'espace d'administration. */
@@ -107,6 +121,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   post_hidden: "Publication masquée",
   post_restored: "Publication restaurée",
   comment_removed: "Commentaire supprimé",
+  user_suspended: "Compte suspendu",
+  user_reactivated: "Compte réactivé",
   permissions_changed: "Permissions d'un administrateur modifiées",
   report_resolved: "Signalement traité",
   gift_catalogue_config: "Catalogue des cadeaux modifié",

@@ -17,6 +17,7 @@ import { Toaster } from "../components/ui/sonner";
 import { NetworkBanner } from "../components/common/NetworkBanner";
 import { PrefsEffects } from "../components/layout/PrefsEffects";
 import { ConsentBanner } from "../components/layout/ConsentBanner";
+import { SuspendedGate } from "../components/layout/SuspendedGate";
 import { APPEARANCE_BOOT_SCRIPT } from "../lib/appearance";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { GiftNotificationBridge } from '../features/gifts/GiftNotificationBridge';
@@ -185,6 +186,7 @@ function RootComponent() {
         <CallBridge />
         <PrefsEffects />
         <ConsentBanner />
+        <SuspendedGate />
         <UniversalAccess />
         <NetworkBanner />
         <Toaster position="top-center" />

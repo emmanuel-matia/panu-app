@@ -589,6 +589,13 @@
       "when": 1797117746878,
       "tag": "0083_owner_content_management_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797119006833,
+      "tag": "0084_owner_accounts_suspension_statuses",
+      "breakpoints": true
     }
   ]
 }

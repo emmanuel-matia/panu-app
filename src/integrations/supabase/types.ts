@@ -3000,6 +3000,9 @@ export type Database = {
           searchable: boolean
           show_online: boolean
           social_links: NonNullable<Json>
+          suspended_at: string | null
+          suspended_by: string | null
+          suspended_reason: string | null
           territory_detected_at: string | null
           timezone: string | null
           username: string
@@ -3030,6 +3033,9 @@ export type Database = {
           searchable?: boolean
           show_online?: boolean
           social_links?: NonNullable<Json>
+          suspended_at?: string | null
+          suspended_by?: string | null
+          suspended_reason?: string | null
           territory_detected_at?: string | null
           timezone?: string | null
           username: string
@@ -3059,6 +3065,9 @@ export type Database = {
           searchable?: boolean
           show_online?: boolean
           social_links?: NonNullable<Json>
+          suspended_at?: string | null
+          suspended_by?: string | null
+          suspended_reason?: string | null
           territory_detected_at?: string | null
           timezone?: string | null
           username?: string
@@ -3898,6 +3907,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_status: { Args: { _uid: string }; Returns: string }
       ack_push_delivery: {
         Args: { _id: string; _opened: boolean }
         Returns: undefined
@@ -3926,6 +3936,32 @@ export type Database = {
           details: Json
           id: string
           target_username: string
+        }[]
+      }
+      admin_list_accounts: {
+        Args: {
+          _limit?: number
+          _offset?: number
+          _q?: string
+          _status?: string
+        }
+        Returns: {
+          country_name: string
+          created_at: string
+          deactivated_at: string
+          dial_code: string
+          display_name: string
+          email: string
+          followers_count: number
+          id: string
+          last_seen_at: string
+          plan: string
+          posts_count: number
+          reports_against: number
+          role: string
+          status: string
+          total: number
+          username: string
         }[]
       }
       admin_list_admins: {
@@ -4111,11 +4147,16 @@ export type Database = {
         Args: { _hidden: boolean; _post_id: string; _reason?: string }
         Returns: undefined
       }
+      admin_set_suspended: {
+        Args: { _reason?: string; _suspended: boolean; _target: string }
+        Returns: undefined
+      }
       admin_set_template_published: {
         Args: { _id: string; _published: boolean }
         Returns: undefined
       }
       admin_update_share_settings: { Args: { _data: Json }; Returns: undefined }
+      admin_user_detail: { Args: { _target: string }; Returns: Json }
       ai_admin_set_provider: {
         Args: { _enabled: boolean; _provider: string }
         Returns: Json

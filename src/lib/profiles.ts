@@ -22,10 +22,12 @@ export type Profile = {
   searchable: boolean;
   show_online: boolean;
   deactivated_at: string | null;
+  suspended_at: string | null;
+  suspended_reason: string | null;
 };
 
 export const PROFILE_COLUMNS =
-  "id, username, display_name, avatar_url, cover_url, bio, location, created_at, website, city, country, social_links, birth_date, is_locked, is_professional, follow_policy, searchable, show_online, deactivated_at";
+  "id, username, display_name, avatar_url, cover_url, bio, location, created_at, website, city, country, social_links, birth_date, is_locked, is_professional, follow_policy, searchable, show_online, deactivated_at, suspended_at, suspended_reason";
 
 type ProfileRow = Omit<Profile, "social_links" | "follow_policy"> & {
   social_links: unknown;

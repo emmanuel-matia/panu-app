@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ADMIN_PERMISSIONS, auditLabel, canManageAdmins, parsePermissions, parseStaffRole, tabsFor } from "./admin-rules";
+import { accountStatusLabel, ADMIN_PERMISSIONS, auditLabel, canManageAdmins, parsePermissions, parseStaffRole, tabsFor } from "./admin-rules";
 
 describe("rôles de l'espace d'administration", () => {
   it("seul le fondateur gère les administrateurs", () => {
@@ -29,6 +29,17 @@ describe("rôles de l'espace d'administration", () => {
 
   it("le fondateur ouvre toutes les rubriques", () => {
     expect(tabsFor("founder", [])).toEqual(expect.arrayContaining(["coins", "cadeaux", "paiements", "administrateurs", "journal", "videos"]));
+  });
+
+  it("la suspension d'un compte est une permission à part, jamais incluse dans la consultation", () => {
+    expect(parsePermissions(["users_view"])).not.toContain("users_suspend");
+    expect(parsePermissions(["users_suspend"])).toEqual(["users_suspend"]);
+  });
+
+  it("nomme les statuts de compte", () => {
+    expect(accountStatusLabel("suspended")).toBe("Suspendu");
+    expect(accountStatusLabel("verification_needed")).toBe("Vérification nécessaire");
+    expect(accountStatusLabel("pending")).toBe("En attente");
   });
 
   it("ignore une permission inconnue", () => {

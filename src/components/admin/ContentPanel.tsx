@@ -21,7 +21,7 @@ function Loading() {
 }
 
 /** Motif obligatoire avant une sanction : rien n'est envoyé tant qu'il est vide. */
-function ReasonForm({ title, confirm, danger, busy, onCancel, onSubmit }: { title: string; confirm: string; danger?: boolean; busy: boolean; onCancel: () => void; onSubmit: (reason: string) => void }) {
+export function ReasonForm({ title, confirm, danger, busy, onCancel, onSubmit }: { title: string; confirm: string; danger?: boolean; busy: boolean; onCancel: () => void; onSubmit: (reason: string) => void }) {
   const [reason, setReason] = useState("");
   const [sure, setSure] = useState(!danger);
   return (
