@@ -1,5 +1,10 @@
 # PANU — Roadmap
 
+## Intervention minimale Google Play — 12 décembre 2026
+- [x] Politique publique /child-safety sans nouveau signalement ni modification du consentement.
+- [x] Adresse officielle remplacée dans les coordonnées et liens affichés.
+- [ ] Vérifier sans connexion sur mobile, publier et contrôler https://panu.site/child-safety.
+
 ## Contacts enregistrés et rediffusion des directs — 11 décembre 2026 (après-midi)
 - [x] Contacts importés enregistrés dans le compte (visibles par leur propriétaire seul), affichés sans réimport, invitation mémorisée, bouton pour tout effacer. Essai avec un répertoire simulé réussi.
 - [x] Direct enregistré automatiquement, publié en « Rediffusion LIVE » à la fin, supprimable par le créateur. Essai d'un direct de 7 secondes avec caméra simulée réussi.

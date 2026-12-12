@@ -9,7 +9,7 @@ export const LEGAL_PUBLISHER = {
   rccm: "CD/MJM/RCCM/25-A-01657",
   address:
     "Kanda 3, Quartier Tshiya, Commune de Dibindi, Ville de Mbuji-Mayi, Province du Kasaï-Oriental, République démocratique du Congo.",
-  email: "matia@gmail.com",
+  email: "etsgreenmatia@gmail.com",
   effectiveDate: "2 novembre 2026",
   version: "1.0 – Projet de documents juridiques",
 } as const;
@@ -332,7 +332,7 @@ const CONFIDENTIALITE: LegalDocument = {
           ],
         },
         "Les demandes peuvent être adressées à :",
-        "matia@gmail.com",
+        "etsgreenmatia@gmail.com",
         "Supprimer son compte : Paramètres → Compte → Supprimer mon compte dans l'application, ou demande en ligne sans connexion sur https://panu.site/suppression-compte",
         "Effacer le répertoire sauvegardé : ouvrez Communication → Contacts et choisissez « Effacer mes contacts enregistrés ». Cela supprime de votre compte PANU les noms, numéros et dates d'invitation enregistrés, sans modifier le répertoire de votre téléphone ni supprimer vos conversations. Vous pourrez importer à nouveau vos contacts si vous le souhaitez.",
         "Supprimer une rediffusion : le créateur peut utiliser « Supprimer la rediffusion » sur l'écran affiché après le direct ; PANU supprime la publication et demande l'effacement du fichier stocké. Il peut aussi supprimer sa publication depuis les commandes habituelles de ses contenus. La suppression du compte entraîne également la suppression des contenus associés ; les comptes comportant des demandes de retrait nécessitent une demande auprès de PANU plutôt qu'une suppression automatique.",
@@ -351,7 +351,7 @@ const CONFIDENTIALITE: LegalDocument = {
         "Pour toute question relative à la confidentialité :",
         "ETS GREEN MATIA",
         "Emmanuel MATIA MBUNDU",
-        "E-mail : matia@gmail.com",
+        "E-mail : etsgreenmatia@gmail.com",
         "Mbuji-Mayi, Kasaï-Oriental, RDC.",
       ],
     },
@@ -410,7 +410,7 @@ const COOKIES: LegalDocument = {
         "La désactivation de certains cookies essentiels peut empêcher le fonctionnement normal de certaines fonctionnalités.",
       ],
     },
-    { title: "Article 6 – Contact", blocks: ["Pour toute question :", "matia@gmail.com"] },
+    { title: "Article 6 – Contact", blocks: ["Pour toute question :", "etsgreenmatia@gmail.com"] },
   ],
 };
 
@@ -501,7 +501,7 @@ const COMMUNAUTE: LegalDocument = {
         "Les créateurs ne doivent pas utiliser PANU pour escroquer les autres utilisateurs ou leur proposer des activités illégales.",
       ],
     },
-    { title: "Article 9 – Contact", blocks: ["Pour signaler un abus ou demander une assistance :", "matia@gmail.com"] },
+    { title: "Article 9 – Contact", blocks: ["Pour signaler un abus ou demander une assistance :", "etsgreenmatia@gmail.com"] },
   ],
 };
 
@@ -603,7 +603,7 @@ const ABONNEMENTS: LegalDocument = {
       title: "Article 10 – Assistance",
       blocks: [
         "Toute question concernant un abonnement, un paiement ou une transaction peut être adressée à :",
-        "matia@gmail.com",
+        "etsgreenmatia@gmail.com",
       ],
     },
   ],
@@ -704,7 +704,7 @@ const IA: LegalDocument = {
         "PANU informera les utilisateurs des modifications importantes concernant l'utilisation de leurs données et les fonctionnalités proposées.",
       ],
     },
-    { title: "Article 10 – Contact", blocks: ["Pour toute question relative au Studio IA :", "matia@gmail.com"] },
+    { title: "Article 10 – Contact", blocks: ["Pour toute question relative au Studio IA :", "etsgreenmatia@gmail.com"] },
   ],
 };
 
@@ -720,7 +720,7 @@ export const LEGAL_FINAL_PROVISIONS: LegalArticle = {
     "ETS GREEN MATIA",
     "Responsable : Emmanuel MATIA MBUNDU",
     "Plateforme : PANU",
-    "E-mail : matia@gmail.com",
+    "E-mail : etsgreenmatia@gmail.com",
     "République démocratique du Congo",
     "Fin du projet de documents juridiques – Version 1.0.",
   ],
@@ -729,3 +729,54 @@ export const LEGAL_FINAL_PROVISIONS: LegalArticle = {
 export function legalDocument(id: LegalDocumentId): LegalDocument {
   return LEGAL_DOCUMENTS.find((d) => d.id === id)!;
 }
+
+/** Politique autonome de l'éditeur ; ne change pas les documents du consentement. */
+export const CHILD_SAFETY_POLICY = {
+  title: "Sécurité et protection des enfants",
+  description: "Politique de PANU contre l'exploitation et les abus sexuels sur les enfants : interdictions, signalement, retrait et coopération avec les autorités.",
+  effectiveDate: "12 décembre 2026",
+  articles: [
+    {
+      title: "1. Tolérance zéro",
+      blocks: [
+        "PANU, exploitée par ETS GREEN MATIA, applique une politique de tolérance zéro contre l'exploitation et les abus sexuels sur les enfants. Un enfant désigne toute personne de moins de 18 ans. La protection des enfants est une priorité de nos règles communautaires.",
+        "Cette politique concerne les publications, photos, vidéos, stories, directs, commentaires, messages, profils et contenus créés ou partagés à l'aide de l'intelligence artificielle.",
+      ],
+    },
+    {
+      title: "2. Contenus et comportements interdits",
+      blocks: [
+        "Sont strictement interdits :",
+        "Tout contenu pédocriminel ou représentant des abus sexuels sur des enfants (CSAM), y compris les contenus générés ou modifiés par intelligence artificielle.",
+        "La création, la publication, le partage, la sollicitation, la vente ou la promotion de contenus d'exploitation sexuelle d'enfants, ainsi que les liens donnant accès à ces contenus.",
+        "La sexualisation des enfants, les sollicitations sexuelles, la mise en confiance à des fins d'abus (grooming), le chantage sexuel et les menaces visant un enfant.",
+        "Le recrutement, la traite ou toute incitation facilitant l'exploitation ou les abus sexuels sur des enfants.",
+        "Aucune justification artistique, humoristique ou prétendument consentie ne rend ces contenus ou comportements acceptables sur PANU.",
+      ],
+    },
+    {
+      title: "3. Signaler un danger",
+      blocks: [
+        "Pour une publication dangereuse, utilisez la commande « Signaler » déjà présente sur PANU, choisissez le motif approprié et précisez dans les détails qu'il s'agit d'un risque pour un enfant. Indiquez le lien ou le nom du compte concerné et les informations utiles à l'examen.",
+        "Pour un autre contenu ou comportement dangereux, ou si vous ne pouvez pas utiliser cette commande, contactez ETS GREEN MATIA à l'adresse officielle indiquée sur cette page. Cette adresse est le contact général de PANU ; elle n'est pas présentée comme une boîte dédiée à la sécurité des enfants.",
+        "Ne téléchargez pas, ne repartagez pas et ne joignez pas de contenus pédocriminels à un e-mail. Signalez leur emplacement sans les reproduire. Évitez de divulguer publiquement l'identité ou les informations personnelles d'un enfant.",
+        "Si un enfant est en danger immédiat, contactez directement les services d'urgence ou les autorités compétentes de votre pays. Un signalement à PANU ne remplace pas une intervention d'urgence.",
+      ],
+    },
+    {
+      title: "4. Traitement et suppression",
+      blocks: [
+        "PANU s'engage à examiner en priorité les signalements faisant état d'exploitation ou d'abus sexuels sur des enfants, à évaluer les contenus et comportements concernés et à prendre les mesures appropriées à leur gravité.",
+        "Lorsqu'un contenu interdit est identifié, PANU s'engage à le retirer ou à en bloquer l'accès et à appliquer les sanctions appropriées, pouvant aller jusqu'à la suspension ou la fermeture du compte responsable. Aucun délai garanti ni suppression automatique n'est annoncé par cette politique.",
+        "Les informations nécessaires à l'examen ou à une demande légale peuvent être préservées et communiquées dans les limites de la loi, sans remettre le contenu interdit à disposition du public. Les demandes de réexamen passent par le contact officiel de PANU.",
+      ],
+    },
+    {
+      title: "5. Engagements et coopération avec les autorités",
+      blocks: [
+        "PANU s'engage à faire respecter ces interdictions, à traiter les alertes relatives aux enfants avec diligence et à faire évoluer ses pratiques de protection en fonction des risques et des obligations applicables.",
+        "PANU s'engage à signaler les cas d'exploitation et d'abus sexuels sur des enfants aux autorités ou organismes compétents lorsque la loi l'exige et à coopérer avec leurs demandes légales, dans le respect des règles applicables et de la protection des personnes concernées.",
+      ],
+    },
+  ],
+};

@@ -11,6 +11,7 @@ export function LegalFooter({ className }: { className?: string }) {
         <Link to="/documents-legaux" className="font-semibold text-accent underline">
           Documents légaux
         </Link>
+        <Link to="/child-safety" className="hover:text-foreground hover:underline">Protection des enfants</Link>
         {LEGAL_DOCUMENTS.map((d) => (
           <Link key={d.id} to={d.path} className="hover:text-foreground hover:underline">
             {d.shortTitle}

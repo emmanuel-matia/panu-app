@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-const CONTACT = "matia@gmail.com";
+const CONTACT = "etsgreenmatia@gmail.com";
 const TITLE = "Supprimer son compte PANU";
 const DESC = "Comment supprimer votre compte PANU depuis l'application ou en envoyant une demande, même sans pouvoir vous connecter.";
 

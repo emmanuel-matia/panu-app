@@ -6,7 +6,7 @@ describe("documents juridiques officiels", () => {
   it("identifie l'éditeur ETS GREEN MATIA avec son RCCM", () => {
     expect(LEGAL_PUBLISHER.name).toBe("ETS GREEN MATIA");
     expect(LEGAL_PUBLISHER.rccm).toBe("CD/MJM/RCCM/25-A-01657");
-    expect(LEGAL_PUBLISHER.email).toBe("matia@gmail.com");
+    expect(LEGAL_PUBLISHER.email).toBe("etsgreenmatia@gmail.com");
   });
 
   it("publie les six documents, chacun sur sa propre page", () => {

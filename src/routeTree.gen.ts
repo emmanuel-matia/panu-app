@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AtChar123usernameChar125RouteImport } from './routes/@{$username}'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as BienvenueRouteImport } from './routes/bienvenue'
+import { Route as ChildSafetyRouteImport } from './routes/child-safety'
 import { Route as ConditionsRouteImport } from './routes/conditions'
 import { Route as ConditionsAbonnementRouteImport } from './routes/conditions-abonnement'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
@@ -93,6 +94,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const BienvenueRoute = BienvenueRouteImport.update({
   id: '/bienvenue',
   path: '/bienvenue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChildSafetyRoute = ChildSafetyRouteImport.update({
+  id: '/child-safety',
+  path: '/child-safety',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConditionsRoute = ConditionsRouteImport.update({
@@ -419,6 +425,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/@{$username}': typeof AtChar123usernameChar125Route
   '/bienvenue': typeof BienvenueRoute
+  '/child-safety': typeof ChildSafetyRoute
   '/conditions': typeof ConditionsRoute
   '/conditions-abonnement': typeof ConditionsAbonnementRoute
   '/confidentialite': typeof ConfidentialiteRoute
@@ -485,6 +492,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/@{$username}': typeof AtChar123usernameChar125Route
   '/bienvenue': typeof BienvenueRoute
+  '/child-safety': typeof ChildSafetyRoute
   '/conditions': typeof ConditionsRoute
   '/conditions-abonnement': typeof ConditionsAbonnementRoute
   '/confidentialite': typeof ConfidentialiteRoute
@@ -553,6 +561,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/@{$username}': typeof AtChar123usernameChar125Route
   '/bienvenue': typeof BienvenueRoute
+  '/child-safety': typeof ChildSafetyRoute
   '/conditions': typeof ConditionsRoute
   '/conditions-abonnement': typeof ConditionsAbonnementRoute
   '/confidentialite': typeof ConfidentialiteRoute
@@ -621,6 +630,7 @@ export interface FileRouteTypes {
     | '/'
     | '/@{$username}'
     | '/bienvenue'
+    | '/child-safety'
     | '/conditions'
     | '/conditions-abonnement'
     | '/confidentialite'
@@ -687,6 +697,7 @@ export interface FileRouteTypes {
     | '/'
     | '/@{$username}'
     | '/bienvenue'
+    | '/child-safety'
     | '/conditions'
     | '/conditions-abonnement'
     | '/confidentialite'
@@ -754,6 +765,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/@{$username}'
     | '/bienvenue'
+    | '/child-safety'
     | '/conditions'
     | '/conditions-abonnement'
     | '/confidentialite'
@@ -822,6 +834,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AtChar123usernameChar125Route: typeof AtChar123usernameChar125Route
   BienvenueRoute: typeof BienvenueRoute
+  ChildSafetyRoute: typeof ChildSafetyRoute
   ConditionsRoute: typeof ConditionsRoute
   ConditionsAbonnementRoute: typeof ConditionsAbonnementRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
@@ -887,6 +900,13 @@ declare module '@tanstack/react-router' {
       path: '/bienvenue'
       fullPath: '/bienvenue'
       preLoaderRoute: typeof BienvenueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/child-safety': {
+      id: '/child-safety'
+      path: '/child-safety'
+      fullPath: '/child-safety'
+      preLoaderRoute: typeof ChildSafetyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/conditions': {
@@ -1387,6 +1407,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AtChar123usernameChar125Route: AtChar123usernameChar125Route,
   BienvenueRoute: BienvenueRoute,
+  ChildSafetyRoute: ChildSafetyRoute,
   ConditionsRoute: ConditionsRoute,
   ConditionsAbonnementRoute: ConditionsAbonnementRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
