@@ -4,7 +4,7 @@
 - [x] Étapes 1 à 4 : tableau de bord blanc et bleu aux chiffres réels, gestion de toutes les vidéos et publications (recherche, filtres, aperçu, masquer / restaurer, suppression avec motif), commentaires, historique des suppressions, permissions cochées par administrateur. Essais : écran (fondateur) et accès refusés en base (membre, administrateur, administrateur suspendu), 541 tests.
 - [ ] Étape 5, utilisateurs : fiche de compte (pays, indicatif, activité, décisions), suspension / réactivation, statuts En attente → Suspendu, permission « suspendre ».
 - [ ] Étape 6, Coins et cadeaux : ventes et opérations suspectes, distribution spéciale avec motif (aujourd'hui : attribution après paiement vérifié seulement), historique des cadeaux envoyés / reçus pour le fondateur.
-- [ ] Étape 7, monétisation : interrupteur général, pays (attend la réponse sur les 30 pays ouverts), approbation créateur par créateur avec raisons d'éligibilité.
+- [ ] Étape 7, monétisation : interrupteur général, pays (les 30 pays restent ouverts, choix du fondateur), approbation créateur par créateur avec raisons d'éligibilité.
 - [ ] Étape 8, revenus par pays et par créateur, commissions réglables.
 - [ ] Étape 9, pays et SMS : attend le compte et la clé Emess du fondateur ; plafond de dépenses, test d'envoi, journal des SMS.
 - [ ] Étape 10, intégrations (états Connecté / Erreur…), historique des connexions, rapports.
