@@ -191,7 +191,7 @@ export function shouldAutoplay(
   dataSaver: boolean,
 ): boolean {
   if (pref === "never") return false;
-  if (dataSaver || connection?.saveData) return false;
+  if (dataSaver) return false;
   if (pref === "wifi") {
     // Le navigateur ne donne pas toujours le type de réseau : sans certitude, on ne lance pas.
     return connection?.type === "wifi" || connection?.type === "ethernet";

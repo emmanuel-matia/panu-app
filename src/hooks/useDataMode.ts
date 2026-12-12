@@ -89,24 +89,23 @@ export function useWeakDevice(): boolean {
   return weak;
 }
 
-/** Mode d'économie de données réellement appliqué (choix de l'utilisateur, durci si réseau lent ou appareil modeste). */
+/** Mode de données réellement appliqué : le choix du membre, jamais modifié par le réseau. */
 export function useDataMode(): {
   mode: DataMode;
   chosen: DataMode;
   connection: ConnectionInfo;
   heavyWifiOnly: boolean;
-  /** Mode PANU Lite actif, et pourquoi. */
+  /** Économie de données active (toujours par choix du membre). */
   lite: LiteReason | null;
 } {
   const { prefs } = useSettings();
   const connection = useConnection();
-  const weak = useWeakDevice();
   return {
-    mode: effectiveDataMode(prefs.data_mode, prefs.data_saver, connection, weak),
+    mode: effectiveDataMode(prefs.data_mode, prefs.data_saver, connection),
     chosen: prefs.data_mode,
     connection,
     heavyWifiOnly: prefs.heavy_wifi_only,
-    lite: liteReason(prefs.data_mode, prefs.data_saver, connection, weak),
+    lite: liteReason(prefs.data_mode, prefs.data_saver),
   };
 }
 

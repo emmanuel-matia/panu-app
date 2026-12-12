@@ -8,7 +8,7 @@ import { ActionButton } from "@/components/common/ActionButton";
 import { useAuth } from "@/hooks/useAuth";
 import { useDataMode, useNetworkQuality } from "@/hooks/useDataMode";
 import { offlineWorkerAllowed } from "@/lib/app-worker";
-import { liteReasonText, networkLabel } from "@/lib/data-saver-rules";
+import { networkLabel } from "@/lib/data-saver-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { POST_CATEGORIES } from "@/lib/categories";
 import {
@@ -202,8 +202,8 @@ function AccessStatus() {
             <dd className="font-medium text-foreground">{networkLabel(quality, connection)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Mode PANU Lite</dt>
-            <dd className="font-medium text-foreground">{lite ? `Activé : ${liteReasonText(lite)}` : "Désactivé"}</dd>
+            <dt className="text-xs text-muted-foreground">Mode économie de données</dt>
+            <dd className="font-medium text-foreground">{lite ? "Activé par vous" : "Désactivé (mode normal)"}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Utilisation hors ligne</dt>
@@ -214,10 +214,10 @@ function AccessStatus() {
         </dl>
       </Card>
       <Note>
-        Le Mode PANU Lite s'active de lui-même en 2G/3G, quand l'économiseur de données du téléphone est activé ou sur un
-        téléphone avec peu de mémoire : aucune vidéo ne se lance seule, les animations sont coupées et les photos sont
-        envoyées en 1080 px. En Wi-Fi rapide, le niveau « équilibré » passe en qualité élevée. Un navigateur ne permet pas
-        de distinguer la 5G de la 4G.
+        Le mode économie de données ne s'active jamais tout seul : ni une connexion lente ni un petit forfait ne le
+        déclenchent. Il réduit la consommation d'Internet de PANU ; il ne fournit pas de connexion gratuite. Toutes les
+        vidéos de PANU n'existent aujourd'hui qu'en une seule qualité : l'économie vient de l'absence de lecture
+        automatique et de chargement à l'avance. Un navigateur ne permet pas de distinguer la 5G de la 4G.
       </Note>
       <Note>
         Hors ligne, vous pouvez relire les pages déjà ouvertes ; vos J'aime, enregistrements et commentaires sont gardés
@@ -237,22 +237,15 @@ export function DataSaverPrefs() {
   return (
     <>
       <Card title="Économie de données">
-        <SelectRow
-          label="Niveau"
-          value={prefs.data_mode}
-          options={[
-            { value: "max", label: "Économie maximale" },
-            { value: "balanced", label: "Économie équilibrée" },
-            { value: "high", label: "Qualité élevée" },
-          ]}
-          onChange={(v) => save({ prefs: { data_mode: v } })}
+        <ToggleRow
+          label="Mode économie de données"
           hint={
-            prefs.data_mode === "max"
-              ? "Aucune vidéo ne se charge avant que vous appuyiez sur Lire, photos envoyées en 1080 px."
-              : prefs.data_mode === "balanced"
-                ? "Lecture automatique sans le son de la seule vidéo à l'écran ; les suivantes ne se chargent pas à l'avance."
-                : "La vidéo à l'écran se charge entièrement, photos envoyées en grande taille."
+            prefs.data_mode === "max" || prefs.data_saver
+              ? "Activé : les vidéos ne se lancent pas seules et rien n'est chargé avant que vous appuyiez sur Lire. Photos envoyées en 1080 px. Ce mode reste actif jusqu'à ce que vous le désactiviez."
+              : "Désactivé : mode normal. La vidéo à l'écran démarre seule et la suivante est préparée pour un défilement fluide."
           }
+          checked={prefs.data_mode === "max" || prefs.data_saver}
+          onChange={(v) => save({ prefs: { data_mode: v ? "max" : "balanced", data_saver: false } })}
         />
         <ToggleRow
           label="Vidéos et envois lourds seulement en Wi-Fi"
@@ -273,7 +266,7 @@ export function MediaPrefs() {
       <Card title="Lecture">
         <SelectRow label="Lecture automatique des vidéos" value={prefs.autoplay} options={[{ value: "always", label: "Toujours" }, { value: "wifi", label: "Wi-Fi uniquement" }, { value: "never", label: "Jamais" }]} onChange={(v) => save({ prefs: { autoplay: v } })} hint="« Wi-Fi uniquement » ne lance la vidéo que si le téléphone confirme une connexion Wi-Fi." />
         <ToggleRow label="Démarrer les vidéos sans le son" checked={prefs.start_muted} onChange={(v) => save({ prefs: { start_muted: v } })} />
-        <ToggleRow label="Économie des données mobiles" hint="Désactive la lecture automatique." checked={prefs.data_saver} onChange={(v) => save({ prefs: { data_saver: v } })} />
+        <ToggleRow label="Mode économie de données" hint="Réduit la consommation d'Internet : pas de lecture automatique ni de chargement à l'avance. Reste actif jusqu'à ce que vous le désactiviez." checked={prefs.data_mode === "max" || prefs.data_saver} onChange={(v) => save({ prefs: { data_mode: v ? "max" : "balanced", data_saver: false } })} />
         <SelectRow label="Qualité de lecture" value={prefs.video_quality} pending options={[{ value: "auto", label: "Automatique" }, { value: "high", label: "Haute" }, { value: "data_saver", label: "Économie de données" }]} onChange={(v) => save({ prefs: { video_quality: v } })} />
       </Card>
       <Card title="Import et téléchargements">

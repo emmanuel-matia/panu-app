@@ -11,6 +11,7 @@ import { downloadLiveRecording, type LiveRecordingResult } from '@/lib/live-reco
 import { LIVE_REPLAY_BADGE, replayTitle } from '@/lib/live-replay-rules';
 import { uploadVideoWithProgress } from '@/lib/video-upload';
 import { videoStoragePath } from '@/lib/video-rules';
+import { uploadVideoThumbnail } from '@/lib/video-thumbnail';
 
 /** End-of-live screen: the recording is sent to storage and published as a replay post without any action from the host. */
 export function LiveReplayPanel({ streamId, userId, title, recording, url, onNew }: {
@@ -31,11 +32,16 @@ export function LiveReplayPanel({ streamId, userId, title, recording, url, onNew
    if (!uploaded.current) { await uploadVideoWithProgress(path.current, recording.blob, recording.mime, setProgress, '200 Mo'); uploaded.current = true; }
    const result = await finalizeLiveReplay({ data: { streamId, path: path.current, mime: recording.mime, duration: recording.duration, title: replayTitle(title), publish: true } });
    setPostId(result.postId);
+   // Aperçu tiré de l'enregistrement lui-même (jamais l'affiche « EN DIRECT » du direct).
+   if (result.postId) {
+    const cover = await uploadVideoThumbnail(userId, url).catch(() => null);
+    if (cover) { const { error: coverError } = await supabase.from('posts').update({ cover_path: cover }).eq('id', result.postId); if (coverError) await supabase.storage.from('videos').remove([cover]); }
+   }
    await cache.invalidateQueries({ queryKey: ['posts'] });
   } catch (cause) {
    setError(cause instanceof Error ? cause.message : 'Publication de la rediffusion impossible.');
   } finally { setBusy(null); }
- }, [cache, recording, streamId, title, userId]);
+ }, [cache, recording, streamId, title, url, userId]);
 
  useEffect(() => { if (started.current) return; started.current = true; void publish(); }, [publish]);
 

@@ -1,10 +1,12 @@
 import type React from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from '@tanstack/react-start';
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  BadgeCheck,
   Bookmark,
   Flag,
+  Gauge,
   Gift,
   Heart,
   Loader2,
@@ -24,6 +26,7 @@ import {
   Volume2,
   VolumeX,
   Radio,
+  RotateCw,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -38,7 +41,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { canRemix, postShareUrl } from "@/lib/media-rules";
 import { shareLink } from "@/lib/share-link";
 import { postMatchesFeedPrefs, shouldAutoplay } from "@/lib/prefs";
-import { listPosts, type FeedMode, type VideoPost } from "@/lib/posts.functions";
+import { listPosts, listVideoFeed, type FeedMode, type VideoPost } from "@/lib/posts.functions";
+import { dedupeById, feedHasMore, VIDEO_FEED_PAGE, videoFit } from "@/lib/feed-rules";
 import { VIDEO_CAPTION_MAX, VIDEO_TITLE_MAX } from "@/lib/video-rules";
 import { cn } from "@/lib/utils";
 
@@ -97,6 +101,7 @@ function RailButton({
   activeClass,
   disabled,
   ariaLabel,
+  solid = false,
 }: {
   icon: LucideIcon;
   label: string;
@@ -105,6 +110,8 @@ function RailButton({
   activeClass?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  /** Icône pleine, comme sur le lecteur vidéo immersif. */
+  solid?: boolean;
 }) {
   return (
     <button
@@ -118,14 +125,14 @@ function RailButton({
       <Icon
         className={cn("size-7", active && activeClass)}
         strokeWidth={1.75}
-        fill={active ? "currentColor" : "none"}
+        fill={active || solid ? "currentColor" : "none"}
       />
       <span className="text-[0.6875rem] font-semibold">{label}</span>
     </button>
   );
 }
 
-function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; social?: boolean; onExclude: () => void }) {
+function VideoPostCard({ post, social = false, upNext = false, onActive, onExclude }: { post: VideoPost; social?: boolean; upNext?: boolean; onActive: (id: string) => void; onExclude: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -135,6 +142,7 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [buffering, setBuffering] = useState(false);
   const [ratio, setRatio] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [time, setTime] = useState(post.trimStart);
@@ -184,6 +192,9 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
   const isOwner = user?.id === post.authorId;
   const isImage = post.kind === "image";
   const isText = post.kind === "text";
+  const isVideo = post.kind === "video";
+  const replay = isLiveReplay(post.category);
+  const fit = videoFit(ratio, replay);
   const [imageFailed, setImageFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
   useEffect(() => {
@@ -235,7 +246,9 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
       claimPlayback(video);
       setPlaying(true);
     };
-    const onPause = () => setPlaying(false);
+    const onPause = () => { setPlaying(false); setBuffering(false); };
+    const onWaiting = () => setBuffering(true);
+    const onReady = () => setBuffering(false);
     const onTime = () => {
       const current=video.currentTime;
       if(isReplay(lastPlayback.current,current,post.trimStart))resetVisit();
@@ -252,6 +265,9 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
     };
     video.addEventListener("play", onPlay);
     video.addEventListener("pause", onPause);
+    video.addEventListener("waiting", onWaiting);
+    video.addEventListener("playing", onReady);
+    video.addEventListener("canplay", onReady);
     video.addEventListener("timeupdate", onTime);
     video.addEventListener("volumechange", onVolume);
     video.addEventListener("loadedmetadata", onMeta);
@@ -259,6 +275,9 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
     return () => {
       video.removeEventListener("play", onPlay);
       video.removeEventListener("pause", onPause);
+      video.removeEventListener("waiting", onWaiting);
+      video.removeEventListener("playing", onReady);
+      video.removeEventListener("canplay", onReady);
       video.removeEventListener("timeupdate", onTime);
       video.removeEventListener("volumechange", onVolume);
       video.removeEventListener("loadedmetadata", onMeta);
@@ -279,6 +298,7 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
         visibleVisit.current=visible;
         setOnScreen(visible);
         if (visible) {
+          onActive(post.id);
           if (!video.paused) return;
           if (!shouldAutoplay(prefs.autoplay, data.connection, prefs.data_saver)) return;
           if (!autoplayAllowed(data.mode, data.heavyWifiOnly, data.connection)) return;
@@ -316,6 +336,16 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
       claimPlayback(video);
       void video.play().catch(() => undefined);
     } else video.pause();
+  }
+
+  /** Nouvel essai après un échec de chargement : le fichier est redemandé puis relancé. */
+  function retryPlayback() {
+    const video = ref.current;
+    if (!video) return;
+    setFailed(false);
+    video.load();
+    claimPlayback(video);
+    void video.play().catch(() => undefined);
   }
 
   function openFullscreen() {
@@ -432,11 +462,12 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
     "flex size-9 items-center justify-center rounded-full bg-background/40 text-foreground backdrop-blur-sm";
 
   return (
-    <article className={cn("snap-start scroll-mt-20", social && post.kind === "video" ? "px-0 py-1" : social ? "px-1.5 py-1" : "px-3 py-2", ((social && post.kind !== "video") || isText) && "social-feed", isText && "text-post", post.kind === "video" && "immersive-video")}>
+    <article data-post-id={post.id} className={cn("snap-start", isVideo ? "p-0" : social ? "scroll-mt-20 px-1.5 py-1" : "scroll-mt-20 px-3 py-2", ((social && post.kind !== "video") || isText) && "social-feed", isText && "text-post", post.kind === "video" && "immersive-video")}>
       <div className="post-frame relative h-[calc(100dvh-17rem)] min-h-[26rem] w-full overflow-hidden rounded-3xl border border-border bg-card">
         {isText ? null : <div
           ref={boxRef}
           className="post-media-box absolute inset-0"
+          data-fit={isVideo ? fit : undefined}
           style={ratio ? ({ "--media-ar": String(ratio) } as React.CSSProperties) : undefined}
         >
         {isImage && post.mediaUrl && imageFailed ? (
@@ -456,14 +487,14 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
                 </div>
               )
             ) : null}
-            {post.kind === "video" && post.coverUrl ? <img src={post.coverUrl} alt="" aria-hidden className="post-media-ambient absolute inset-0 size-full object-cover" /> : null}
+            {isVideo && post.coverUrl && fit === "contain" ? <img src={post.coverUrl} alt="" aria-hidden className="post-media-ambient absolute inset-0 size-full object-cover" /> : null}
             <video
               ref={ref}
               src={post.mediaUrl}
               poster={post.coverUrl ?? undefined}
               playsInline
               muted
-              preload={playing ? "auto" : videoPreload(data.mode, onScreen)}
+              preload={playing ? "auto" : videoPreload(data.mode, onScreen, upNext)}
               onClick={togglePlay}
               onError={() => setFailed(true)}
               onLoadedData={() => setFailed(false)}
@@ -478,9 +509,12 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
                 {post.coverUrl ? (
                   <img src={post.coverUrl} alt={post.title} className="absolute inset-0 size-full object-cover" />
                 ) : null}
-                <p className="relative rounded-full bg-background/70 px-3 py-1 text-xs text-foreground">
+                <p className="relative rounded-full bg-media-scrim px-3 py-1 text-xs text-on-media">
                   Lecture impossible pour le moment.
                 </p>
+                <button type="button" onClick={retryPlayback} className="relative flex h-10 items-center gap-2 rounded-full bg-media-scrim px-4 text-sm font-semibold text-on-media">
+                  <RotateCw className="size-4" /> Réessayer
+                </button>
               </div>
             ) : null}
           </>
@@ -496,7 +530,13 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
 
         <VideoOverlayText text={post.overlayText} className="top-20" />
 
-        {post.mediaUrl && !isImage && !playing ? (
+        {buffering && playing && !failed ? (
+          <span role="status" aria-label="Chargement de la vidéo" className="pointer-events-none absolute top-1/2 left-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-media-scrim text-on-media">
+            <Loader2 className="size-6 animate-spin" />
+          </span>
+        ) : null}
+
+        {post.mediaUrl && !isImage && !playing && !failed ? (
           <button
             type="button"
             onClick={togglePlay}
@@ -560,9 +600,12 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
               <ProfileAvatar url={post.authorAvatarUrl} alt={`Avatar de ${post.authorDisplayName}`} size="sm" />
             </span>
             <span className="min-w-0 drop-shadow-md">
-              <span className="block truncate text-sm font-bold text-foreground">{post.authorDisplayName}</span>
+              <span className="flex items-center gap-1 text-sm font-bold text-foreground">
+                <span className="truncate">{post.authorDisplayName}</span>
+                {post.authorVerified ? <BadgeCheck role="img" aria-label="Compte certifié Panu Verified" className="size-4 shrink-0 fill-electric text-on-media" /> : null}
+              </span>
               <span className="flex items-center gap-1 truncate text-xs text-foreground/80">
-                {post.authorLocation ? (
+                {post.authorLocation && !isVideo ? (
                   <>
                     <MapPin className="size-3 shrink-0" />
                     <span className="truncate">{post.authorLocation}</span> ·
@@ -571,6 +614,7 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
                   <span className="truncate">@{post.authorUsername} ·</span>
                 )}
                 <span className="shrink-0">{timeAgo(post.createdAt)}</span>
+                {isVideo ? <span className="flex shrink-0 items-center gap-1">· <PostViews total={views} compact /></span> : null}
               </span>
             </span>
           </Link>
@@ -599,6 +643,9 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
                   >
                     <Flag className="size-4" /> Signaler
                   </button>
+                  <Link to="/parametres/$section" params={{ section: "donnees" }} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-foreground hover:bg-muted">
+                    <Gauge className="size-4" /> Économie de données
+                  </Link>
                 </div>
               ) : null}
               {menuOpen && isOwner ? (
@@ -627,6 +674,12 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
             </div>
           ) : null}
         </div>
+
+        {isVideo && replay ? (
+          <span className="post-replay-top absolute top-[4.25rem] left-3 inline-flex items-center gap-1.5 rounded-md bg-live-red px-2 py-0.5 text-xs font-bold text-on-media">
+            <span aria-hidden className="size-1.5 rounded-full bg-on-media" />{LIVE_REPLAY_BADGE}
+          </span>
+        ) : null}
 
         {/* Titre + légende + son */}
         <div className="post-caption absolute inset-x-0 bottom-0 space-y-1.5 pr-20 pb-6 pl-4">
@@ -668,20 +721,27 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
 
         {/* Barre d'actions */}
         <div className="post-actions absolute right-2 bottom-24 flex flex-col items-center gap-4">
-          {post.kind === "video" && !isOwner ? <FollowButton profileId={post.authorId} username={post.authorUsername} avatarUrl={post.authorAvatarUrl} avatarMode /> : null}
-          <span className="max-w-36 rounded-md bg-media-scrim px-2 py-1 text-on-media"><PostViews total={views}/></span>
+          {isVideo && !isOwner ? <span className="mb-2"><FollowButton profileId={post.authorId} username={post.authorUsername} avatarUrl={post.authorAvatarUrl} avatarMode /></span> : null}
+          {isVideo && isOwner ? (
+            <Link to="/@{$username}" params={{ username: post.authorUsername }} aria-label="Mon profil" className="block rounded-full bg-brand p-0.5 drop-shadow-md">
+              <ProfileAvatar url={post.authorAvatarUrl} alt="Mon avatar" size="sm" />
+            </Link>
+          ) : null}
+          {isVideo ? null : <span className="max-w-36 rounded-md bg-media-scrim px-2 py-1 text-on-media"><PostViews total={views}/></span>}
           <RailButton
             icon={Heart}
             label={prefs.show_reaction_counts ? compactCount(likes) : "J'aime"}
             ariaLabel={liked ? "Retirer le j'aime" : "J'aime"}
             active={liked}
             activeClass="text-destructive"
+            solid={isVideo}
             onClick={() => void toggleLike()}
           />
           <RailButton
             icon={MessageCircle}
             label={compactCount(post.commentsCount)}
             ariaLabel="Commentaires"
+            solid={isVideo}
             onClick={() => {
               ref.current?.pause();
               setShowComments(true);
@@ -693,6 +753,7 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
             ariaLabel={saved ? "Retirer des enregistrements" : "Enregistrer"}
             active={saved}
             activeClass="text-gold"
+            solid={isVideo}
             onClick={() => void toggleSave()}
           />
           {!isOwner ? (
@@ -782,13 +843,17 @@ function VideoPostCard({ post, social = false, onExclude }: { post: VideoPost; s
   );
 }
 
-/** Liste des publications (fil d'accueil, profil d'un auteur, publication partagée ou recherche). */
+type FeedPage = { posts: VideoPost[]; done: boolean };
+
+/**
+ * Liste des publications (fil d'accueil, profil d'un auteur, recherche) chargée page par page.
+ * Avec `postId`, la publication ouverte est suivie du fil vidéo continu : on ne reste jamais sur une seule vidéo.
+ */
 export function VideoPostList({
   authorId,
   postId,
   mode = "recent",
   filter,
-  filterKey,
   emptyTitle,
   emptyDescription,
   emptyAction,
@@ -810,52 +875,87 @@ export function VideoPostList({
   const { prefs } = useSettings();
   const viewerKey = user?.id ?? "invite";
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const [activeId, setActiveId] = useState<string | null>(null);
   useEffect(() => { setExcluded(readFeedExclusions(viewerKey)); }, [viewerKey]);
-  // Défilement « une vidéo par écran » : la page s'aligne sur la vidéo la plus proche.
+
+  // Défilement « une vidéo par écran » : la page s'aligne sur la vidéo la plus proche
+  // (strictement dans le fil vidéo ouvert depuis une publication).
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.style.scrollSnapType;
-    root.style.scrollSnapType = "y proximity";
+    root.style.scrollSnapType = postId ? "y mandatory" : "y proximity";
     return () => {
       root.style.scrollSnapType = previous;
     };
+  }, [postId]);
+
+  // Le lecteur occupe exactement l'espace entre l'en-tête et la navigation basse, mesurés sur l'écran réel.
+  useEffect(() => {
+    const root = document.documentElement;
+    const header = document.querySelector<HTMLElement>("header");
+    const nav = document.getElementById("menu-principal");
+    const measure = () => {
+      if (header) root.style.setProperty("--shell-top", `${header.offsetHeight}px`);
+      if (nav) root.style.setProperty("--shell-bottom", `${nav.offsetHeight}px`);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    if (header) observer.observe(header);
+    if (nav) observer.observe(nav);
+    return () => observer.disconnect();
   }, []);
 
-  // Chargement progressif : 10 publications à la fois, les suivantes quand on approche du bas.
-  const [shown, setShown] = useState(FEED_PAGE_SIZE);
+  const pageSize = postId ? VIDEO_FEED_PAGE : FEED_PAGE_SIZE;
+  const query = useInfiniteQuery({
+    queryKey: [...videoPostsKey(authorId), mode, postId ?? "", "pages"],
+    // Les liens des médias restent valides 6 h : on les garde pour ne pas retélécharger les mêmes images.
+    staleTime: 5 * 60 * 1000,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<FeedPage> => {
+      if (postId) {
+        const [opened, feed] = await Promise.all([
+          pageParam === 0 ? listPosts({ data: { postId } }) : Promise.resolve<VideoPost[]>([]),
+          listVideoFeed({ data: { offset: pageParam } }),
+        ]);
+        // Publication introuvable : on l'annonce au lieu de montrer autre chose à sa place.
+        if (pageParam === 0 && opened.length === 0) return { posts: [], done: true };
+        return { posts: [...opened, ...feed.posts], done: feed.done };
+      }
+      const posts = await listPosts({ data: { mode, ...(authorId ? { authorId } : {}), offset: pageParam, limit: FEED_PAGE_SIZE } });
+      return { posts, done: !feedHasMore(posts.length, FEED_PAGE_SIZE) };
+    },
+    getNextPageParam: (last, pages) => (last.done ? undefined : pages.length * pageSize),
+  });
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+
+  const loaded = dedupeById(query.data?.pages.flatMap((page) => page.posts) ?? []);
+  const byPrefs = authorId || postId ? loaded : loaded.filter((p) => postMatchesFeedPrefs(prefs, p, user?.id));
+  const visiblePosts = byPrefs.filter((post) => !excluded.has(post.id));
+  const posts = filter ? visiblePosts.filter(filter) : visiblePosts;
+  const activeIndex = activeId ? posts.findIndex((p) => p.id === activeId) : -1;
+  const upNextId = activeIndex >= 0 ? posts[activeIndex + 1]?.id : posts[0]?.id;
+
+  // Chargement anticipé : la page suivante est demandée avant d'atteindre la dernière vidéo.
+  useEffect(() => {
+    if (activeIndex >= 0 && activeIndex >= posts.length - 3 && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [activeIndex, posts.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
   const sentinel = useRef<IntersectionObserver | null>(null);
   const sentinelRef = (el: HTMLDivElement | null) => {
     sentinel.current?.disconnect();
     if (!el || typeof IntersectionObserver === "undefined") return;
     sentinel.current = new IntersectionObserver(
       ([e]) => {
-        if (e?.isIntersecting) setShown((n) => n + FEED_PAGE_SIZE);
+        if (e?.isIntersecting && !isFetchingNextPage) void fetchNextPage();
       },
-      { rootMargin: "600px 0px" },
+      { rootMargin: "800px 0px" },
     );
     sentinel.current.observe(el);
   };
 
-  const query = useQuery({
-    queryKey: [...videoPostsKey(authorId), mode, postId ?? "", filterKey ?? ""],
-    // Les liens des médias restent valides 6 h : on les garde pour ne pas retélécharger les mêmes images.
-    staleTime: 5 * 60 * 1000,
-    queryFn: () =>
-      listPosts({
-        data: {
-          mode,
-          ...(authorId ? { authorId } : {}),
-          ...(postId ? { postId } : {}),
-        },
-      }),
-  });
-
   if (query.isPending) {
-    return (
-      <div className="px-3 py-2">
-        <div className="h-[calc(100dvh-17rem)] min-h-[26rem] w-full animate-pulse rounded-3xl border border-border bg-surface" />
-      </div>
-    );
+    return <div className="immersive-video"><div className="post-frame w-full animate-pulse bg-surface" /></div>;
   }
   if (query.isError) {
     return (
@@ -871,19 +971,19 @@ export function VideoPostList({
       </div>
     );
   }
-  const byPrefs =
-    authorId || postId ? query.data : query.data.filter((p) => postMatchesFeedPrefs(prefs, p, user?.id));
-  const visiblePosts = byPrefs.filter((post) => !excluded.has(post.id));
-  const posts = filter ? visiblePosts.filter(filter) : visiblePosts;
-  if (posts.length === 0) {
+  if (posts.length === 0 && !hasNextPage) {
     return <EmptyState icon={Video} title={emptyTitle} description={emptyDescription} action={emptyAction} />;
   }
   return (
-    <div className="space-y-1.5 py-1">
-      {posts.slice(0, shown).map((post) => (
-        <VideoPostCard key={post.id} post={post} social={social} onExclude={() => setExcluded(excludeFeedPost(viewerKey, post.id))} />
+    <div className="flex flex-col">
+      {posts.map((post) => (
+        <VideoPostCard key={post.id} post={post} social={social} upNext={post.id === upNextId} onActive={setActiveId} onExclude={() => setExcluded(excludeFeedPost(viewerKey, post.id))} />
       ))}
-      {posts.length > shown ? <div ref={sentinelRef} aria-hidden className="h-px" /> : null}
+      {hasNextPage ? (
+        <div ref={sentinelRef} role="status" className="flex h-12 items-center justify-center text-muted-foreground">
+          <Loader2 className="size-5 animate-spin" aria-label="Chargement des publications suivantes" />
+        </div>
+      ) : null}
     </div>
   );
 }

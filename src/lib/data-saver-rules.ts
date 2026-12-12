@@ -1,7 +1,7 @@
 /**
  * Règles d'économie de données (module pur, testé dans data-saver-rules.test.ts).
- * Le mode choisi par l'utilisateur est durci automatiquement quand le téléphone signale
- * une connexion lente ou l'économiseur de données Android.
+ * Deux modes : normal, ou économie de données activée manuellement par le membre (jamais automatiquement).
+ * La qualité du réseau est seulement affichée ; elle ne change pas le mode.
  */
 import type { DataMode } from "./prefs";
 
@@ -80,22 +80,18 @@ export function isWeakDevice(d: DeviceInfo): boolean {
   return (d.memory !== undefined && d.memory <= 1) || (d.cores !== undefined && d.cores <= 2);
 }
 
-export type LiteReason = "choice" | "saver" | "slow" | "device";
+export type LiteReason = "choice";
 
-/** Pourquoi le Mode PANU Lite est actif (null = inactif). Le choix de l'utilisateur est cité en premier. */
-export function liteReason(mode: DataMode, legacySaver: boolean, c: ConnectionInfo, weakDevice: boolean): LiteReason | null {
-  if (mode === "max" || legacySaver) return "choice";
-  if (c?.saveData) return "saver";
-  if (isSlowConnection(c)) return "slow";
-  if (weakDevice) return "device";
-  return null;
+/**
+ * Pourquoi l'économie de données est active (null = inactive). Elle ne s'active que sur décision du membre :
+ * ni un réseau lent, ni l'économiseur du téléphone, ni un appareil modeste ne la déclenchent.
+ */
+export function liteReason(mode: DataMode, legacySaver: boolean): LiteReason | null {
+  return mode === "max" || legacySaver ? "choice" : null;
 }
 
-export function liteReasonText(r: LiteReason): string {
-  if (r === "choice") return "vous avez choisi l'économie maximale";
-  if (r === "saver") return "l'économiseur de données du téléphone est activé";
-  if (r === "slow") return "la connexion est lente";
-  return "ce téléphone a peu de mémoire";
+export function liteReasonText(_r: LiteReason): string {
+  return "vous avez activé l'économie de données";
 }
 
 export function isWifi(c: ConnectionInfo): boolean {
@@ -103,12 +99,11 @@ export function isWifi(c: ConnectionInfo): boolean {
 }
 
 /**
- * Mode réellement appliqué : une connexion lente, l'économiseur Android ou un appareil modeste imposent
- * l'économie maximale (Mode PANU Lite) ; en Wi-Fi rapide, le réglage « équilibré » passe en qualité élevée.
- * Le choix « économie maximale » de l'utilisateur n'est jamais relevé.
+ * Mode réellement appliqué : uniquement le choix du membre. L'économie de données reste active jusqu'à ce
+ * qu'il la désactive et n'est jamais déclenchée par le réseau. En mode normal, un Wi-Fi rapide passe en qualité élevée.
  */
-export function effectiveDataMode(mode: DataMode, legacySaver: boolean, c: ConnectionInfo, weakDevice = false): DataMode {
-  if (legacySaver || isSlowConnection(c) || weakDevice) return "max";
+export function effectiveDataMode(mode: DataMode, legacySaver: boolean, c: ConnectionInfo): DataMode {
+  if (mode === "max" || legacySaver) return "max";
   if (mode === "balanced" && isFastUnmetered(c)) return "high";
   return mode;
 }
@@ -121,13 +116,14 @@ export function autoplayAllowed(mode: DataMode, heavyWifiOnly: boolean, c: Conne
 }
 
 /**
- * Préchargement d'une vidéo : seule la vidéo à l'écran charge ses métadonnées ;
- * en économie maximale, rien n'est chargé avant que l'utilisateur appuie sur Lire.
+ * Préchargement d'une vidéo : celle à l'écran se charge pour démarrer sans attente, la suivante est préparée
+ * (début seulement, ou entièrement en qualité élevée) ; en économie de données, rien n'est chargé avant l'appui sur Lire.
  */
-export function videoPreload(mode: DataMode, isActive: boolean): "none" | "metadata" | "auto" {
+export function videoPreload(mode: DataMode, isActive: boolean, upNext = false): "none" | "metadata" | "auto" {
   if (mode === "max") return "none";
-  if (!isActive) return "none";
-  return mode === "high" ? "auto" : "metadata";
+  if (isActive) return "auto";
+  if (upNext) return mode === "high" ? "auto" : "metadata";
+  return "none";
 }
 
 /** Taille maximale (plus grand côté, px) et qualité des photos envoyées. */

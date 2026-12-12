@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Loader2, UserCheck, UserPlus } from "lucide-react";
+import { Check, Loader2, Plus, UserCheck, UserPlus } from "lucide-react";
 import { useState } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
@@ -28,7 +28,7 @@ export function FollowButton({
 }: {
   profileId: string;
   username: string;
-  /** Version pilule « S'abonner » utilisée sur les publications du fil. */
+  /** Version pilule « Suivre » utilisée sur les publications du fil. */
   compact?: boolean;
   /** Avatar du créateur avec action Suivre, utilisé uniquement par le lecteur vidéo immersif. */
   avatarUrl?: string | null | undefined;
@@ -69,7 +69,7 @@ export function FollowButton({
         const { error: insertError } = await supabase
           .from("follows")
           .insert({ follower_id: viewerId, following_id: profileId });
-        // Déjà abonné (double clic) : l'état voulu est atteint.
+        // Déjà suivi (double clic) : l'état voulu est atteint.
         if (insertError && insertError.code !== "23505") throw insertError;
       }
     },
@@ -107,7 +107,25 @@ export function FollowButton({
   const compactClass =
     "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full border border-foreground/40 bg-background/40 px-3.5 text-xs font-semibold text-foreground backdrop-blur-sm transition-colors hover:bg-background/60 disabled:opacity-60";
 
-  if (!user) return <MemberPrompt label="S'abonner" className={compact ? compactClass : "mt-5 w-full"} />;
+  if (!user) {
+    if (avatarMode) {
+      return (
+        <MemberPrompt
+          trigger={(open) => (
+            <span className="relative block">
+              <button type="button" onClick={open} aria-label={`Suivre @${username}`} className="block rounded-full bg-brand p-0.5 drop-shadow-md">
+                <ProfileAvatar url={avatarUrl} alt={`Avatar de @${username}`} size="sm" />
+              </button>
+              <span className="pointer-events-none absolute -bottom-2 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-on-media bg-live-red text-on-media">
+                <Plus className="size-3.5" strokeWidth={3} />
+              </span>
+            </span>
+          )}
+        />
+      );
+    }
+    return <MemberPrompt label="Suivre" className={compact ? compactClass : "mt-5 w-full"} />;
+  }
 
   if (!allowed) return null;
 
@@ -128,8 +146,8 @@ export function FollowButton({
         >
           <ProfileAvatar url={avatarUrl} alt={`Avatar de @${username}`} size="sm" />
         </button>
-        <span className={cn("absolute -bottom-1 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-background text-on-media", isFollowing ? "bg-communication" : "bg-live-rose")}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" /> : isFollowing ? <UserCheck className="size-3.5" /> : <UserPlus className="size-3.5" />}
+        <span className={cn("pointer-events-none absolute -bottom-2 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-on-media text-on-media", isFollowing ? "bg-communication" : "bg-live-red")}>
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : isFollowing ? <Check className="size-3.5" strokeWidth={3} /> : <Plus className="size-3.5" strokeWidth={3} />}
         </span>
       </span>
     );
@@ -146,7 +164,7 @@ export function FollowButton({
         className={cn(compactClass, isFollowing && "border-border", error && "border-destructive")}
       >
         {busy ? <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} /> : null}
-        {isFollowing ? "Abonné" : "S'abonner"}
+        {isFollowing ? "Suivi" : "Suivre"}
       </button>
     );
   }
@@ -173,7 +191,7 @@ export function FollowButton({
         ) : (
           <UserPlus className="size-4" strokeWidth={1.75} />
         )}
-        {isFollowing ? "Abonné · Ne plus suivre" : "Suivre"}
+        {isFollowing ? "Suivi · Ne plus suivre" : "Suivre"}
       </button>
       {error ? (
         <p role="alert" className="mt-2 text-center text-xs text-destructive">

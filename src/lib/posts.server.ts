@@ -10,6 +10,9 @@ export async function mapPostRows(rows: PostRow[]): Promise<FeedPost[]> {
   if (rows.length === 0) return [];
   const {data:counts,error}=await createViewerServerClient().rpc('post_view_counts',{_ids:rows.map(r=>r.id)});
   if(error)throw new Error('Compteurs de vues indisponibles.');
+  // Badge Panu Verified : décidé par le serveur uniquement.
+  const {data:badges}=await createViewerServerClient().rpc('verified_badges',{_ids:[...new Set(rows.map(r=>r.author_id))]});
+  const verified=new Set((badges??[]) as string[]);
   const [media, avatars] = await Promise.all([
     signStoragePaths(
       "videos",
@@ -33,6 +36,7 @@ export async function mapPostRows(rows: PostRow[]): Promise<FeedPost[]> {
     authorDisplayName: r.author_display_name,
     authorAvatarUrl: r.author_avatar_url ? (avatars.get(r.author_avatar_url) ?? null) : null,
     authorLocation: r.author_location,
+    authorVerified: verified.has(r.author_id),
     title: r.title,
     caption: r.caption,
     mediaPath: (r.media_path as string | null) ?? null,
@@ -63,3 +67,15 @@ export async function mapPostRows(rows: PostRow[]): Promise<FeedPost[]> {
   }));
 }
 
+
+/** Ajoute les J'aime, commentaires et partages des visiteurs sans compte aux compteurs des membres. */
+export async function withPublicEngagement(posts: FeedPost[]): Promise<FeedPost[]> {
+  const { engagementRows } = await import("./public-interactions.server");
+  return Promise.all(
+    posts.map(async (p) => {
+      const extra = await engagementRows("post", p.id);
+      const n = (a: string) => extra.filter((r) => r.action === a).length;
+      return { ...p, likesCount: p.likesCount + n("like"), commentsCount: p.commentsCount + n("comment"), sharesCount: p.sharesCount + n("share") };
+    }),
+  );
+}

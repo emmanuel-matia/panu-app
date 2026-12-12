@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { mapPostRows, type PostRow } from "./posts.server";
+import { feedHasMore, mixFeedLists, VIDEO_FEED_PAGE } from "./feed-rules";
+import { mapPostRows, withPublicEngagement, type PostRow } from "./posts.server";
 import { createViewerServerClient, AVATAR_THUMB_PX, signStoragePaths } from "./supabase-public.server";
 
 export type FeedMode = "recent" | "following" | "trending";
@@ -15,6 +16,8 @@ export type FeedPost = {
   authorDisplayName: string;
   authorAvatarUrl: string | null;
   authorLocation: string | null;
+  /** Compte certifié Panu Verified (décidé par le serveur). */
+  authorVerified: boolean;
   title: string;
   caption: string | null;
   /** null pour une publication texte (aucun fichier). */
@@ -59,6 +62,10 @@ export const listPosts = createServerFn({ method: "GET" })
         mode: z.enum(["recent", "following", "trending"]).default("recent"),
         authorId: z.string().uuid().optional(),
         postId: z.string().uuid().optional(),
+        /** Chargement progressif : nombre de publications déjà reçues, et taille de la page (30 au plus). */
+        offset: z.number().int().min(0).max(100000).optional(),
+        limit: z.number().int().min(1).max(30).optional(),
+        kind: z.enum(["video", "image", "audio", "text"]).optional(),
       })
       .parse(input ?? {}),
   )
@@ -68,14 +75,34 @@ export const listPosts = createServerFn({ method: "GET" })
       _mode: data.mode,
       ...(data.authorId ? { _author_id: data.authorId } : {}),
       ...(data.postId ? { _post_id: data.postId } : {}),
+      ...(data.offset !== undefined ? { _offset: data.offset } : {}),
+      ...(data.limit !== undefined ? { _limit: data.limit } : {}),
+      ...(data.kind ? { _kind: data.kind } : {}),
     });
     if (error) {
       console.error(error);
       throw new Error("Impossible de charger les publications pour le moment.");
     }
-    const mapped=await mapPostRows(rows ?? []);
-    const {engagementRows}=await import('./public-interactions.server');
-    return Promise.all(mapped.map(async p=>{const extra=await engagementRows('post',p.id);const n=(a:string)=>extra.filter(r=>r.action===a).length;return {...p,likesCount:p.likesCount+n('like'),commentsCount:p.commentsCount+n('comment'),sharesCount:p.sharesCount+n('share')};}));
+    return withPublicEngagement(await mapPostRows(rows ?? []));
+  });
+
+/**
+ * Fil vidéo continu : mélange à tour de rôle les vidéos des comptes suivis, les vidéos populaires et les
+ * vidéos récentes des autres membres. `done` indique qu'il ne reste plus rien à charger.
+ */
+export const listVideoFeed = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ offset: z.number().int().min(0).max(100000).default(0) }).parse(input ?? {}))
+  .handler(async ({ data }): Promise<{ posts: FeedPost[]; done: boolean }> => {
+    const client = createViewerServerClient();
+    const page = (mode: FeedMode) => client.rpc("list_posts", { _mode: mode, _kind: "video", _offset: data.offset, _limit: VIDEO_FEED_PAGE });
+    const [following, trending, recent] = await Promise.all([page("following"), page("trending"), page("recent")]);
+    if (recent.error) {
+      console.error(recent.error);
+      throw new Error("Impossible de charger les vidéos pour le moment.");
+    }
+    const rows = mixFeedLists([following.data ?? [], trending.data ?? [], recent.data ?? []]);
+    // Les vidéos récentes contiennent toutes les autres : leur dernière page termine le fil.
+    return { posts: await withPublicEngagement(await mapPostRows(rows)), done: !feedHasMore(recent.data?.length ?? 0, VIDEO_FEED_PAGE) };
   });
 
 /** Publications enregistrées par l'utilisateur connecté (les plus récentes d'abord). */

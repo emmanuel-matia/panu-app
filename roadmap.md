@@ -481,3 +481,13 @@
 - [ ] Musique : ElevenLabs en défaut de paiement, Gemini Lyria à quota zéro — attend le fondateur
 - [ ] OpenAI : compte sans crédit ; adaptateurs texte, analyse, image et voix prêts mais jamais réussis — attend une recharge
 - [ ] Hugging Face, Hedra, D-ID, Sync : clés enregistrées, non reliées (à décider)
+
+## Lecteur vidéo et fil continu (demande du 12 déc. 2026)
+- [x] Lecteur plein espace entre l'en-tête et la barre du bas, commandes à droite, badge certifié — vérifié à 412×915 et 360×640
+- [x] Rediffusions LIVE : aperçu tiré de la vidéo, plus d'affiche « EN DIRECT » — vérifié sur la rediffusion existante
+- [x] Fil continu : une vidéo ouverte est suivie des autres, chargement page par page, sans doublon — vérifié sur 5 vidéos
+- [x] Suivre (« + »), J'aime, Enregistrer : enregistrés puis retirés, vérifiés dans la base ; Commentaires, Cadeaux, Partage, Remix : écrans ouverts
+- [x] Économie de données manuelle uniquement — activée / désactivée vérifiées
+- [ ] Qualité vidéo réduite en économie de données : demande un service de conversion vidéo (aucun aujourd'hui) — à décider par le fondateur
+- [ ] Vidéo horizontale réelle, envoi d'un cadeau, publication d'un remix, nouveau direct enregistré : non essayés à l'écran
+- [ ] Essai sur un vrai téléphone Android après publication

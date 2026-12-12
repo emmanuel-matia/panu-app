@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
-/** Bouton S'abonner / Abonné pour une ligne de liste (état local, écriture réelle en base). */
+/** Bouton Suivre / Suivi pour une ligne de liste (état local, écriture réelle en base). */
 export function FollowToggle({ profileId, initial }: { profileId: string; initial: boolean }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -44,7 +44,7 @@ export function FollowToggle({ profileId, initial }: { profileId: string; initia
         following ? "border border-border text-muted-foreground" : "bg-brand text-primary-foreground",
       )}
     >
-      {following ? "Abonné" : "S'abonner"}
+      {following ? "Suivi" : "Suivre"}
     </button>
   );
 }

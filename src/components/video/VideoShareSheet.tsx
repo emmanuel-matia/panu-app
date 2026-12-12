@@ -149,6 +149,7 @@ export function VideoShareSheet({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {user ? (
             <section className="border-b border-share-sheet-border px-4 py-3">
+              <h3 className="mb-2 text-xs font-semibold text-share-sheet-muted-foreground">Amis PANU · envoi dans la messagerie PANU</h3>
               <label className="flex h-10 items-center gap-2 rounded-full bg-share-sheet-muted px-3 text-sm">
                 <Search className="size-4 shrink-0" />
                 <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un contact" aria-label="Rechercher un contact" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-share-sheet-muted-foreground" />
@@ -187,7 +188,7 @@ export function VideoShareSheet({
             {canReuse && user ? <ShareAction icon={Users} label="Duo" onClick={() => { onOpenChange(false); void navigate({ to: "/creer/remix", search: { source: post.id, mode: "collab" } }); }} /> : null}
           </section>
           {busy === "gif" ? <p role="status" className="px-5 pb-4 text-center text-xs text-share-sheet-muted-foreground">Création du GIF à partir de la vidéo…</p> : null}
-          <p className="px-5 pb-4 text-center text-[0.6875rem] text-share-sheet-muted-foreground"><MessageCircle className="mr-1 inline size-3" /> Messenger est disponible via « Autres applications » lorsqu’il est installé. L’application externe confirme l’envoi.</p>
+          <p className="px-5 pb-4 text-center text-[0.6875rem] text-share-sheet-muted-foreground"><MessageCircle className="mr-1 inline size-3" /> « Autres applications » ouvre le partage du téléphone (SMS, e-mail, autres messageries installées).</p>
         </div>
       </DialogContent>
     </Dialog>

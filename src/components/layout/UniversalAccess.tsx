@@ -7,7 +7,6 @@ import { useDataMode, useOnline } from "@/hooks/useDataMode";
 import { useSettings } from "@/hooks/useSettings";
 import { supabase } from "@/integrations/supabase/client";
 import { registerOfflineWorker } from "@/lib/app-worker";
-import { liteReasonText } from "@/lib/data-saver-rules";
 import { isNetworkFailure, readQueue, writeQueue, type QueuedAction } from "@/lib/offline-queue";
 import { publicInteraction } from "@/lib/public-interactions.functions";
 import { directionOfKey, pickNext, type Box, type Direction } from "@/lib/spatial-nav";
@@ -134,16 +133,10 @@ export function UniversalAccess() {
     void registerOfflineWorker().catch(() => undefined);
   }, []);
 
-  // Mode PANU Lite : interface allégée, annoncée une fois quand elle s'active d'elle-même.
+  // Économie de données : interface allégée, uniquement quand le membre l'a activée lui-même.
   useEffect(() => {
     document.documentElement.dataset["lite"] = lite ? "on" : "off";
-    // Tant que les réglages du compte ne sont pas lus, on n'annonce rien : le membre a peut-être choisi ce mode.
-    if (!lite || lite === "choice" || announced.current || (user && loading)) return;
-    announced.current = true;
-    toast("Mode PANU Lite activé", {
-      description: `Parce que ${liteReasonText(lite)} : les vidéos ne se lancent plus seules et les animations sont coupées.`,
-    });
-  }, [lite, user, loading]);
+  }, [lite]);
 
   // Retour d'Internet : envoi des J'aime, enregistrements et commentaires mis en attente.
   useEffect(() => {

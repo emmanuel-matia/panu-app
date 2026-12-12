@@ -4420,7 +4420,14 @@ export type Database = {
         }[]
       }
       list_posts: {
-        Args: { _author_id?: string; _mode?: string; _post_id?: string }
+        Args: {
+          _author_id?: string
+          _kind?: string
+          _limit?: number
+          _mode?: string
+          _offset?: number
+          _post_id?: string
+        }
         Returns: {
           allow_remix: boolean
           author_avatar_url: string
