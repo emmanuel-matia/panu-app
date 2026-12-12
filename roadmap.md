@@ -3,7 +3,7 @@
 ## Intervention minimale Google Play — 12 décembre 2026
 - [x] Politique publique /child-safety sans nouveau signalement ni modification du consentement.
 - [x] Adresse officielle remplacée dans les coordonnées et liens affichés.
-- [ ] Vérifier sans connexion sur mobile, publier et contrôler https://panu.site/child-safety.
+- [x] Politique et contact publiés sur https://panu.site/child-safety ; contrôlés sans connexion à 320, 390 et 1280 px (politique, accueil, suppression). 533 tests réussis. Aucun changement de données, connexion, paiements ou signalement.
 
 ## Contacts enregistrés et rediffusion des directs — 11 décembre 2026 (après-midi)
 - [x] Contacts importés enregistrés dans le compte (visibles par leur propriétaire seul), affichés sans réimport, invitation mémorisée, bouton pour tout effacer. Essai avec un répertoire simulé réussi.
