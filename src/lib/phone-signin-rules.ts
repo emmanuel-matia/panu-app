@@ -2,6 +2,12 @@ import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js"
 
 /** Règles de la connexion par numéro de téléphone (code reçu par SMS). */
 
+/**
+ * Passe à `true` seulement une fois le fournisseur SMS configuré par le fondateur et un vrai code reçu.
+ * Tant que c'est `false`, le bouton est masqué et aucun envoi n'est tenté (sinon chaque demande échoue côté serveur).
+ */
+export const PHONE_SIGNIN_AVAILABLE: boolean = false;
+
 export const SMS_CODE_LENGTH = 6;
 /** Délai avant de pouvoir redemander un code. */
 export const SMS_RESEND_SECONDS = 60;

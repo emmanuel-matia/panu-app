@@ -6,7 +6,7 @@ import { AuthShell } from "@/components/layout/AuthShell";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES, countryLabel } from "@/lib/countries";
-import { SMS_CODE_LENGTH, SMS_RESEND_SECONDS, isSmsCode, smsErrorText, toE164 } from "@/lib/phone-signin-rules";
+import { PHONE_SIGNIN_AVAILABLE, SMS_CODE_LENGTH, SMS_RESEND_SECONDS, isSmsCode, smsErrorText, toE164 } from "@/lib/phone-signin-rules";
 
 export const Route = createFileRoute("/connexion-telephone")({
   head: () => ({
@@ -73,6 +73,18 @@ function PhoneSignInPage() {
     setBusy(false);
     if (verifyError) { setError(smsErrorText(verifyError.message, "verify")); return; }
     void navigate({ to: "/", replace: true });
+  }
+
+  if (!PHONE_SIGNIN_AVAILABLE) {
+    return (
+      <AuthShell
+        title="Connexion par téléphone"
+        subtitle="La connexion par SMS n'est pas encore activée sur PANU."
+        footer={<Link to="/connexion" className="font-semibold text-accent underline">Autres moyens de connexion</Link>}
+      >
+        <p className="text-center text-sm text-muted-foreground">Utilisez Google ou votre e-mail en attendant.</p>
+      </AuthShell>
+    );
   }
 
   return (

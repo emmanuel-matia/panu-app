@@ -23,6 +23,7 @@
 ## Connexion par numéro et contacts — 11 décembre 2026
 - [x] Communication → Contacts : liste du répertoire façon WhatsApp (compteur, recherche, contacts PANU avec appel audio / vidéo par Internet, autres à inviter). Jamais de lien d'appel téléphonique.
 - [x] Connexion par numéro avec code SMS : bouton sur Bienvenue et Connexion, écran pays + numéro + code. Essai réel : le service répond « aucun fournisseur SMS », message clair affiché.
+- [x] 12 déc. : bouton « numéro de téléphone » masqué et envoi suspendu tant que le fournisseur SMS n'est pas complet (Twilio activé sans identifiant de compte → chaque envoi échouait).
 - [ ] Fournisseur SMS (Twilio, Twilio Verify, Vonage, MessageBird ou TextLocal) à créer et à saisir par le fondateur dans Plus → Utilisateurs → Réglages → Téléphone ; ensuite essai avec un vrai numéro.
 - [ ] Liste des contacts : à essayer dans l'application Android avec un vrai répertoire (testée ici avec un répertoire simulé) ; publier le site.
 
