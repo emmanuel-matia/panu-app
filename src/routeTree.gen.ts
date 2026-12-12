@@ -29,6 +29,7 @@ import { Route as LiveRouteImport } from './routes/live'
 import { Route as MarketplaceRouteImport } from './routes/marketplace'
 import { Route as MotDePasseOublieRouteImport } from './routes/mot-de-passe-oublie'
 import { Route as PolitiqueIaRouteImport } from './routes/politique-ia'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReglesCommunauteRouteImport } from './routes/regles-communaute'
 import { Route as ReinitialiserMotDePasseRouteImport } from './routes/reinitialiser-mot-de-passe'
 import { Route as SuppressionCompteRouteImport } from './routes/suppression-compte'
@@ -174,6 +175,11 @@ const MotDePasseOublieRoute = MotDePasseOublieRouteImport.update({
 const PolitiqueIaRoute = PolitiqueIaRouteImport.update({
   id: '/politique-ia',
   path: '/politique-ia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReglesCommunauteRoute = ReglesCommunauteRouteImport.update({
@@ -441,6 +447,7 @@ export interface FileRoutesByFullPath {
   '/marketplace': typeof MarketplaceRoute
   '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/politique-ia': typeof PolitiqueIaRoute
+  '/privacy': typeof PrivacyRoute
   '/regles-communaute': typeof ReglesCommunauteRoute
   '/reinitialiser-mot-de-passe': typeof ReinitialiserMotDePasseRoute
   '/suppression-compte': typeof SuppressionCompteRoute
@@ -508,6 +515,7 @@ export interface FileRoutesByTo {
   '/marketplace': typeof MarketplaceRoute
   '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/politique-ia': typeof PolitiqueIaRoute
+  '/privacy': typeof PrivacyRoute
   '/regles-communaute': typeof ReglesCommunauteRoute
   '/reinitialiser-mot-de-passe': typeof ReinitialiserMotDePasseRoute
   '/suppression-compte': typeof SuppressionCompteRoute
@@ -577,6 +585,7 @@ export interface FileRoutesById {
   '/marketplace': typeof MarketplaceRoute
   '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/politique-ia': typeof PolitiqueIaRoute
+  '/privacy': typeof PrivacyRoute
   '/regles-communaute': typeof ReglesCommunauteRoute
   '/reinitialiser-mot-de-passe': typeof ReinitialiserMotDePasseRoute
   '/suppression-compte': typeof SuppressionCompteRoute
@@ -646,6 +655,7 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/mot-de-passe-oublie'
     | '/politique-ia'
+    | '/privacy'
     | '/regles-communaute'
     | '/reinitialiser-mot-de-passe'
     | '/suppression-compte'
@@ -713,6 +723,7 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/mot-de-passe-oublie'
     | '/politique-ia'
+    | '/privacy'
     | '/regles-communaute'
     | '/reinitialiser-mot-de-passe'
     | '/suppression-compte'
@@ -781,6 +792,7 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/mot-de-passe-oublie'
     | '/politique-ia'
+    | '/privacy'
     | '/regles-communaute'
     | '/reinitialiser-mot-de-passe'
     | '/suppression-compte'
@@ -850,6 +862,7 @@ export interface RootRouteChildren {
   MarketplaceRoute: typeof MarketplaceRoute
   MotDePasseOublieRoute: typeof MotDePasseOublieRoute
   PolitiqueIaRoute: typeof PolitiqueIaRoute
+  PrivacyRoute: typeof PrivacyRoute
   ReglesCommunauteRoute: typeof ReglesCommunauteRoute
   ReinitialiserMotDePasseRoute: typeof ReinitialiserMotDePasseRoute
   SuppressionCompteRoute: typeof SuppressionCompteRoute
@@ -1012,6 +1025,13 @@ declare module '@tanstack/react-router' {
       path: '/politique-ia'
       fullPath: '/politique-ia'
       preLoaderRoute: typeof PolitiqueIaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/regles-communaute': {
@@ -1423,6 +1443,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketplaceRoute: MarketplaceRoute,
   MotDePasseOublieRoute: MotDePasseOublieRoute,
   PolitiqueIaRoute: PolitiqueIaRoute,
+  PrivacyRoute: PrivacyRoute,
   ReglesCommunauteRoute: ReglesCommunauteRoute,
   ReinitialiserMotDePasseRoute: ReinitialiserMotDePasseRoute,
   SuppressionCompteRoute: SuppressionCompteRoute,
