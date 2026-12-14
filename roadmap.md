@@ -1,5 +1,10 @@
 # PANU — Roadmap
 
+## Centre de création — 14 décembre 2026
+- [x] Page « Créer » recomposée : cartes Studio de montage, Caméra PANU, Studio IA, Marketplace Créateurs, Mes projets ; publication rapide ; Reprendre mes créations ; Tendances créatives (classements réels des modèles). Essai à l'écran 360 px et ordinateur.
+- [ ] Marketplace Créateurs : la carte ouvre les Modèles PANU ; aucun effet ou modèle publié par la communauté n'existe encore (choix du fondateur en attente).
+- [ ] Studio de montage : outils de la maquette non construits (effets, transitions, zoom/animations, filtres, bibliothèque musicale, calques, export 4K). Aujourd'hui : import, découpe, volume, texte, son personnel.
+
 ## Espace Fondateur (OWNER) — 12 décembre 2026
 - [x] Étapes 1 à 4 : tableau de bord blanc et bleu aux chiffres réels, gestion de toutes les vidéos et publications (recherche, filtres, aperçu, masquer / restaurer, suppression avec motif), commentaires, historique des suppressions, permissions cochées par administrateur. Essais : écran (fondateur) et accès refusés en base (membre, administrateur, administrateur suspendu), 541 tests.
 - [ ] Étape 5, utilisateurs : fiche de compte (pays, indicatif, activité, décisions), suspension / réactivation, statuts En attente → Suspendu, permission « suspendre ».

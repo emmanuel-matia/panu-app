@@ -1,0 +1,3 @@
+# src/components/create
+- Centre de création (`/creer`): five space cards link only to existing tools (montage `/creer/video`, camera, Studio IA, templates, projects); the page is wrapped in the `.welcome-night` scope and never repeats the app's bottom navigation — why: dark blue/violet creation hub requested by the founder, no decorative buttons.
+- « Mes projets » (`/creer?vue=projets`) and « Reprendre mes créations » read the device drafts of `create-drafts.ts` through `useCreationProjects`; thumbnails come from the draft's own files. « Tendances créatives » uses the real template rankings (`popularTemplates`, then `mostUsedTemplates`, then `newTemplates`, captioned as such) — why: no invented project or trend.
