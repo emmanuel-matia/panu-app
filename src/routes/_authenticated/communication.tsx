@@ -1,27 +1,33 @@
-import { createFileRoute,Link,useNavigate } from '@tanstack/react-router';
-import { useServerFn } from '@tanstack/react-start';
-import { useQuery,useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Phone,Video,MessageCircle,Mic,Contact } from 'lucide-react';
-import { toast } from 'sonner';
-import { AppShell } from '@/components/layout/AppShell';
-import { Button } from '@/components/ui/button';
-import { ProfileAvatar } from '@/components/profile/ProfileAvatar';
-import { listMessageContacts,listDirectConversations } from '@/lib/messages.functions';
-import { startCall,openConversation,listCalls } from '@/lib/communication.functions';
-import { callDuration } from '@/lib/communication-rules';
-import { useAuth } from '@/hooks/useAuth';
-import { PushEnableButton } from '@/features/communication/PushControls';
-import { PhoneContacts } from '@/features/communication/PhoneContacts';
-export const Route=createFileRoute('/_authenticated/communication')({validateSearch:(s:Record<string,unknown>)=>({mode: typeof s['mode']==='string'&&['audio','video','voice','contacts'].includes(s['mode'])?s['mode']:'audio'}),head:()=>({meta:[{title:'Communication — PANU'},{name:'description',content:'Appels privés, contacts et messages vocaux PANU.'},{property:'og:title',content:'Communication — PANU'},{property:'og:description',content:'Vos appels audio et vidéo privés et vos contacts PANU.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex'}]}),component:CommunicationPage});
-function CommunicationPage(){
- const {mode}=Route.useSearch();const {user}=useAuth();const nav=useNavigate(),qc=useQueryClient();const getContacts=useServerFn(listMessageContacts),getConversations=useServerFn(listDirectConversations),getCalls=useServerFn(listCalls),start=useServerFn(startCall),open=useServerFn(openConversation);
- const contacts=useQuery({queryKey:['message-contacts',user?.id],queryFn:()=>getContacts()});const conversations=useQuery({queryKey:['direct-conversations',user?.id],queryFn:()=>getConversations()});const calls=useQuery({queryKey:['private-calls',user?.id],queryFn:()=>getCalls()});
- const [busy,setBusy]=useState(false),[query,setQuery]=useState('');
- const people=[...new Map([...(contacts.data??[]),...(conversations.data??[])].map(p=>[p.id,p])).values()].filter(p=>`${p.displayName} ${p.username}`.toLowerCase().includes(query.toLowerCase()));
- async function contact(id:string,action:string){try{setBusy(true);if(action==='voice'||action==='message'){const c=await open({data:{recipient:id}});await qc.invalidateQueries({queryKey:['direct-conversations']});await nav({to:'/messages',search:{conversation:c}});}else{await start({data:{recipient:id,kind:action==='video'?'video':'audio'}});await qc.invalidateQueries({queryKey:['private-calls']});}}catch(e){toast.error(e instanceof Error?e.message:'Action impossible');}finally{setBusy(false);}}
- const statuses:Record<string,string>={ringing:'En cours',accepted:'Connexion',connected:'Connecté',declined:'Refusé',cancelled:'Annulé',ended:'Terminé',missed:'Manqué'};
- return <AppShell title="Communication" subtitle="PANU"><div className="px-3 py-3 space-y-4"><nav className="flex flex-wrap gap-2">{[{m:'audio',Icon:Phone,label:'Appel audio'},{m:'video',Icon:Video,label:'Appel vidéo'},{m:'voice',Icon:Mic,label:'Message vocal'},{m:'contacts',Icon:Contact,label:'Contacts'}].map(({m,Icon,label})=><Button key={m} variant={mode===m?'default':'outline'} onClick={()=>void nav({to:'/communication',search:{mode:m}})}><Icon className="size-4"/>{label}</Button>)}<Button asChild variant="outline"><Link to="/messages"><MessageCircle/>Messages écrits</Link></Button><PushEnableButton label="Alertes"/></nav>
- {mode==='contacts'?<>{user?<PhoneContacts userId={user.id} busy={busy} onAction={(id,action)=>void contact(id,action)}/>:null}</>:<><input className="w-full h-10 rounded-lg border border-border bg-surface px-3 text-sm" placeholder="Rechercher un contact" aria-label="Rechercher un contact" value={query} onChange={e=>setQuery(e.target.value)}/>{contacts.isError||conversations.isError?<p role="alert">Contacts indisponibles.</p>:people.map(p=><div key={p.id} className="flex items-center gap-3 border-b border-border py-3"><ProfileAvatar url={p.avatarUrl} alt="" size="sm"/><span className="flex-1 min-w-0"><span className="block truncate font-semibold text-sm">{p.displayName}</span><span className="block truncate text-xs text-muted-foreground">@{p.username}</span></span><Button disabled={busy} size="icon" variant="outline" aria-label={`${mode==='video'?'Appel vidéo à':mode==='voice'?'Message vocal à':'Appel audio à'} ${p.displayName}`} onClick={()=>void contact(p.id,mode)}>{mode==='video'?<Video/>:mode==='voice'?<Mic/>:<Phone/>}</Button></div>)}{!people.length&&!contacts.isPending?<p className="text-sm text-muted-foreground">Aucun contact. Retrouvez vos amis ou suivez un compte pour le contacter.</p>:null}<Button asChild variant="outline"><Link to="/personnes" search={{onglet:'decouvrir'}}>Retrouver des personnes</Link></Button><h2 className="font-semibold pt-2">Historique des appels</h2>{calls.data?.map(c=><div key={c.id} className="flex items-center gap-3 border-b border-border py-3"><ProfileAvatar url={c.avatar} alt="" size="sm"/><span className="flex-1 min-w-0"><span className="block truncate text-sm font-semibold">{c.name}</span><span className="text-xs text-muted-foreground">{c.caller_id===user?.id?'Sortant':'Entrant'} · {statuses[c.status]} · {new Date(c.created_at).toLocaleString('fr-FR')}{c.connected_at?` · ${callDuration(c.connected_at,c.ended_at,Date.now())} s`:''}</span></span><Button disabled={busy} size="icon" variant="outline" aria-label={`Rappeler ${c.name}`} onClick={()=>void contact(c.caller_id===user?.id?c.callee_id:c.caller_id,c.kind)}>{c.kind==='video'?<Video/>:<Phone/>}</Button></div>)}{!calls.data?.length?<p className="text-sm text-muted-foreground">Aucun appel enregistré.</p>:null}</>}
- </div></AppShell>;
+import { createFileRoute } from "@tanstack/react-router";
+
+import { AppShell } from "@/components/layout/AppShell";
+import { CommunicationHub } from "@/features/communication/CommunicationHub";
+import { hubMode, hubTab, type HubMode, type HubTab } from "@/lib/communication-hub-rules";
+
+export const Route = createFileRoute("/_authenticated/communication")({
+  validateSearch: (search: Record<string, unknown>): { onglet?: HubTab; mode?: HubMode } => {
+    const tab = hubTab(search["onglet"]), mode = hubMode(search["mode"]);
+    return { ...(tab === "tous" ? {} : { onglet: tab }), ...(mode ? { mode } : {}) };
+  },
+  head: () => ({
+    meta: [
+      { title: "PANU Communication — messages et appels" },
+      { name: "description", content: "Conversations privées, messages vocaux, appels audio et vidéo PANU." },
+      { property: "og:title", content: "PANU Communication" },
+      { property: "og:description", content: "Restez connecté avec votre réseau : messages et appels PANU." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: CommunicationPage,
+});
+
+function CommunicationPage() {
+  const { onglet, mode } = Route.useSearch();
+  return (
+    <AppShell title="PANU Communication" header={<span className="hidden" />}>
+      <CommunicationHub tab={onglet ?? "tous"} mode={mode} />
+    </AppShell>
+  );
 }

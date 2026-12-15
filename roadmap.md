@@ -1,3 +1,12 @@
+# Espace Communication façon WhatsApp (15 déc.)
+
+- [x] Étape 1 — Écran Communication : en-tête, onglets Tous / Messages / Appels / Groupes, quatre raccourcis, liste réelle des conversations (photo, nom, identifiant, présence, dernier message, heure, non lus), historique des appels avec rappel, recherche (conversations, appels, membres), bouton « + » à cinq actions, menu trois points, page Paramètres. Essayé à l'écran en 360 px avec le compte fondateur ; pas sur un vrai téléphone.
+- [ ] Étape 2 — Conversation : nouvel habillage, photos, vidéos, documents, réponses, réactions, transfert, suppression, états envoyé / lu, fiche du contact.
+- [ ] Étape 3 — Groupes (nom, image, membres, discussion) : nouvelles tables nécessaires.
+- [ ] Étape 4 — Paramètres propres à Communication (Appels, Appels vidéo, Discussions, Groupes), conversations archivées.
+- [ ] « Mes chaînes » : n'existe pas ; attend la réponse du fondateur.
+- [ ] Appels à plusieurs et état « livré » : non construits.
+
 # Studio de création professionnel (15 déc.)
 
 Demande en 25 parties. Construction par étapes, chacune soumise à validation.
