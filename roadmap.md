@@ -4,7 +4,7 @@
 - [ ] Étape 2 — Conversation : nouvel habillage, photos, vidéos, documents, réponses, réactions, transfert, suppression, états envoyé / lu, fiche du contact.
 - [ ] Étape 3 — Groupes (nom, image, membres, discussion) : nouvelles tables nécessaires.
 - [ ] Étape 4 — Paramètres propres à Communication (Appels, Appels vidéo, Discussions, Groupes), conversations archivées.
-- [ ] « Mes chaînes » : n'existe pas ; attend la réponse du fondateur.
+- [x] « Mes chaînes » : l'entrée reste et annonce que les chaînes ne sont pas ouvertes (choix du fondateur, 15 déc.).
 - [ ] Appels à plusieurs et état « livré » : non construits.
 
 # Studio de création professionnel (15 déc.)
