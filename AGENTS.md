@@ -40,6 +40,7 @@
 - `tsyringe` is aliased to `src/lib/tsyringe-entry.ts` (nitro alias in `vite.config.ts`, kept via `sideEffects`) — why: @simplewebauthn→x509→tsyringe crashed the Worker (all pages 500). Check new server deps with a worker build.
 - Sharing via `share-link.ts`; `/story/$storyId` via `get_story_share` (media for author/followers only). Feed autoplay muted, `cover_path` poster; data saving in `data-saver-rules.ts`/`useDataMode`, feed avatars 256px.
 - Android: only package `site.panu.app` (`mobile/AGENTS.md`).
+- Play Integrity: rules in `mobile/AGENTS.md`.
 - Video player, continuous feed, manual data mode and follow wording: rules in `src/components/video/AGENTS.md` — why: one player for every video.
 - LIVE media: one LiveKit room per stream (`livekit.server.ts`); publish grants server-side only, spectators subscribe-only, gift animations sent by server after `gift_send` — why: no forged rights/gifts.
 - Text posts are `posts.kind='text'` with `video_path` NULL (no generated image); titles are optional everywhere (empty string allowed, ≤100) — why: no fake media box, title never blocks publishing.

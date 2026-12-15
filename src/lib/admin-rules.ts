@@ -59,7 +59,7 @@ export type AdminTab =
   | "apercu" | "utilisateurs" | "certifications" | "administrateurs"
   | "videos" | "commentaires" | "signalements" | "suppressions"
   | "cadeaux" | "coins" | "paiements" | "abonnements"
-  | "ia" | "notifications" | "modeles" | "partage" | "journal";
+  | "ia" | "integrite" | "notifications" | "modeles" | "partage" | "journal";
 
 /** Qui ouvre une rubrique : le fondateur seul, toute l'équipe, ou une permission précise. */
 type TabAccess = "founder" | "staff" | AdminPermission;
@@ -87,6 +87,7 @@ export const ADMIN_GROUPS: { title: string; tabs: { id: AdminTab; label: string;
   ] },
   { title: "Paramètres système", tabs: [
     { id: "ia", label: "Fournisseurs IA", access: "founder" },
+    { id: "integrite", label: "Sécurité Android", access: "founder" },
     { id: "notifications", label: "Notifications", access: "staff" },
     { id: "modeles", label: "Modèles IA", access: "staff" },
     { id: "partage", label: "Partage", access: "staff" },

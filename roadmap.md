@@ -63,7 +63,7 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [ ] Sessions et appareils connectés : liste, révocation, alerte de connexion inhabituelle.
 - [x] Turnstile : refusé par le fondateur (11 déc.) ; aucun contrôle anti-robot ajouté.
 - [ ] Limitation de débit « maison » en base (accord du 11 déc.) : connexions, achats, cadeaux, retraits, signalements seulement.
-- [ ] Play Integrity (Android) : non intégré ; demande une liaison Play Console ↔ Google Cloud puis un nouvel AAB.
+- [ ] Play Integrity (Android) : serveur, sept catégories, rubrique fondateur « Sécurité Android » construits le 15 décembre ; liaison Google vérifiée réellement (jeton factice refusé par Google), 10 tests de règles. Reste : envoyer l'AAB code 9 sur Play Console et confirmer un premier verdict réel depuis un téléphone.
 - [ ] R8 / obfuscation Android : désactivé aujourd'hui (`minifyEnabled false`) ; à activer et compiler dans un prochain AAB.
 - [x] Modération IA (11 déc.) : publications, commentaires, stories, profils, messages de direct analysés chaque heure avec la clé OpenAI (serveur) ; alertes relues dans Espace fondateur → Signalements. 114 contenus existants analysés, aucune alerte.
 - [ ] Modération IA, suites : masquage automatique des cas graves, suppression d'un commentaire depuis l'alerte, analyse plus fréquente que l'heure (décision du fondateur), arnaques / liens malveillants / faux comptes (non couverts par le service), mention dans la politique de confidentialité (texte du fondateur).

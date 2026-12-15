@@ -18,6 +18,7 @@ import { NetworkBanner } from "../components/common/NetworkBanner";
 import { PrefsEffects } from "../components/layout/PrefsEffects";
 import { ConsentBanner } from "../components/layout/ConsentBanner";
 import { SuspendedGate } from "../components/layout/SuspendedGate";
+import { IntegrityBridge } from "../components/layout/IntegrityBridge";
 import { APPEARANCE_BOOT_SCRIPT } from "../lib/appearance";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { GiftNotificationBridge } from '../features/gifts/GiftNotificationBridge';
@@ -187,6 +188,7 @@ function RootComponent() {
         <PrefsEffects />
         <ConsentBanner />
         <SuspendedGate />
+        <IntegrityBridge />
         <UniversalAccess />
         <NetworkBanner />
         <Toaster position="top-center" />

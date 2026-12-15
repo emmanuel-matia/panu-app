@@ -11,6 +11,7 @@ import {
   ReportsPanel,
 } from "@/components/admin/AdminPanels";
 import { AiProvidersPanel } from "@/components/admin/AiProvidersPanel";
+import { IntegrityPanel } from "@/components/admin/IntegrityPanel";
 import { ModerationPanel } from "@/components/admin/ModerationPanel";
 import { TemplatesPanel } from "@/components/admin/TemplatesPanel";
 import { SharePanel } from "@/components/admin/SharePanel";
@@ -106,6 +107,7 @@ function AdminPage() {
       {current === "paiements" ? <PayoutsAdmin /> : null}
       {current === "abonnements" ? <PlansPanel /> : null}
       {current === "ia" ? <AiProvidersPanel /> : null}
+      {current === "integrite" ? <IntegrityPanel /> : null}
       {current === "notifications" ? <PushAdminPanel founder={founder} /> : null}
       {current === "modeles" ? <TemplatesPanel /> : null}
       {current === "partage" ? <SharePanel /> : null}

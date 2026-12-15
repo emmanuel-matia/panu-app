@@ -15,12 +15,12 @@ function keyResult() {
 function serviceAccount(): PlayServiceAccount | null { const r = keyResult(); return r.state === 'ok' ? r.account : null; }
 export function playKeyState(): PlayKeyState { return keyResult().state; }
 export function playServerConfigured(): boolean { return serviceAccount() !== null; }
-class PlayAccessError extends Error { constructor(readonly state: PlayAccessState, message: string) { super(message); } }
+export class PlayAccessError extends Error { constructor(readonly state: PlayAccessState, message: string) { super(message); } }
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const text = (value: string) => new TextEncoder().encode(value);
 
-export async function playAccessToken(): Promise<string> {
+export async function playAccessToken(scope = 'https://www.googleapis.com/auth/androidpublisher'): Promise<string> {
   const account = serviceAccount();
   if (!account) throw new PlayAccessError(playKeyState() === 'invalid' ? 'invalid' : 'missing', 'Accès Google Play non configuré');
   const pem = account.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
@@ -28,7 +28,7 @@ export async function playAccessToken(): Promise<string> {
   try { key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), (c) => c.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']); }
   catch { throw new PlayAccessError('invalid', 'Clé Google Play illisible'); }
   const now = Math.floor(Date.now() / 1000);
-  const unsigned = `${b64url(text(JSON.stringify({ alg: 'RS256', typ: 'JWT' })))}.${b64url(text(JSON.stringify({ iss: account.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 600 })))}`;
+  const unsigned = `${b64url(text(JSON.stringify({ alg: 'RS256', typ: 'JWT' })))}.${b64url(text(JSON.stringify({ iss: account.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 600 })))}`;
   const signature = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, text(unsigned)));
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

@@ -596,6 +596,13 @@
       "when": 1797119006833,
       "tag": "0084_owner_accounts_suspension_statuses",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797339527323,
+      "tag": "0085_play_integrity_challenges_verdicts",
+      "breakpoints": true
     }
   ]
 }

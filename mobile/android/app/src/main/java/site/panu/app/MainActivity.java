@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(PanuNativePlugin.class);
         registerPlugin(PanuBillingPlugin.class);
+        registerPlugin(PanuIntegrityPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         enablePasskeys();

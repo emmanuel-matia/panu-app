@@ -1462,6 +1462,84 @@ export type Database = {
           },
         ]
       }
+      integrity_challenges: {
+        Row: {
+          created_at: string
+          id: string
+          nonce: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          nonce: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nonce?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integrity_challenges_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integrity_verdicts: {
+        Row: {
+          created_at: string
+          detail: string | null
+          id: string
+          level: string | null
+          outcome: string
+          sdk_version: number | null
+          signals: NonNullable<Json>
+          user_id: string
+          version_code: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: string | null
+          id?: string
+          level?: string | null
+          outcome: string
+          sdk_version?: number | null
+          signals?: NonNullable<Json>
+          user_id: string
+          version_code?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string | null
+          id?: string
+          level?: string | null
+          outcome?: string
+          sdk_version?: number | null
+          signals?: NonNullable<Json>
+          user_id?: string
+          version_code?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integrity_verdicts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       legal_consents: {
         Row: {
           accepted_at: string
@@ -4426,6 +4504,14 @@ export type Database = {
           reason: string
           username: string
         }[]
+      }
+      integrity_admin_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      integrity_use_challenge: {
+        Args: { _nonce: string; _user: string }
+        Returns: boolean
       }
       is_blocked_between: { Args: { _a: string; _b: string }; Returns: boolean }
       is_founder: { Args: { _uid: string }; Returns: boolean }
