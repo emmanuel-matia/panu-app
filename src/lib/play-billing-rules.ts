@@ -165,9 +165,11 @@ export function parsePlayServiceAccount(raw: string | null | undefined): { state
   return { state: 'invalid' };
 }
 /** Result of the founder's live check of the server's Google Play access. */
-export type PlayAccessState = PlayKeyState | 'key_rejected' | 'no_play_permission' | 'app_not_found' | 'unreachable';
-export function playAccessFromStatus(status: number): PlayAccessState {
+export type PlayAccessState = PlayKeyState | 'key_rejected' | 'api_disabled' | 'no_play_permission' | 'app_not_found' | 'unreachable';
+/** Google answers 403 both when the Play Developer API is switched off in the Cloud project and when Play Console grants no access; only the body tells them apart. */
+export function playAccessFromStatus(status: number, body = ''): PlayAccessState {
   if (status >= 200 && status < 300) return 'ok';
+  if (status === 403 && /SERVICE_DISABLED|accessNotConfigured|has not been used in project|it is disabled/i.test(body)) return 'api_disabled';
   if (status === 401 || status === 403) return 'no_play_permission';
   if (status === 404) return 'app_not_found';
   return 'unreachable';
@@ -176,6 +178,7 @@ export const PLAY_ACCESS_LABELS: Record<PlayAccessState, string> = {
   missing: 'Clé du compte de service absente : enregistrez le fichier JSON complet dans le secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON.',
   invalid: 'Le secret enregistré n’est pas le fichier JSON de clé du compte de service (adresse du compte et clé privée introuvables).',
   key_rejected: 'Google a refusé cette clé : elle est révoquée, incomplète ou ne correspond plus au compte de service.',
+  api_disabled: 'Clé valide, mais l’API « Google Play Android Developer API » n’est pas activée dans le projet Google Cloud du compte de service. Activez-la dans Google Cloud (API et services → Bibliothèque), puis relancez ce contrôle.',
   no_play_permission: 'Clé valide, mais le compte de service n’a pas encore accès à PANU dans Play Console (Utilisateurs et autorisations).',
   app_not_found: 'Clé valide, mais Google Play ne connaît pas encore l’application site.panu.app.',
   unreachable: 'Google Play n’a pas répondu. Réessayez dans quelques minutes.',

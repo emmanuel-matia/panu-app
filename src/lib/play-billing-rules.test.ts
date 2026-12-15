@@ -75,6 +75,7 @@ describe('Clé du compte de service Google Play', () => {
   it('accepte le fichier JSON, tel quel ou en base64', () => { expect(parsePlayServiceAccount(file).state).toBe('ok'); expect(parsePlayServiceAccount(btoa(file)).state).toBe('ok'); });
   it('distingue autorisation manquante, application inconnue et panne', () => {
     expect(playAccessFromStatus(200)).toBe('ok'); expect(playAccessFromStatus(403)).toBe('no_play_permission'); expect(playAccessFromStatus(401)).toBe('no_play_permission');
+    expect(playAccessFromStatus(403, 'Google Play Android Developer API has not been used in project 1 before or it is disabled.')).toBe('api_disabled'); expect(playAccessFromStatus(403, 'The current user has insufficient permissions')).toBe('no_play_permission');
     expect(playAccessFromStatus(404)).toBe('app_not_found'); expect(playAccessFromStatus(503)).toBe('unreachable');
   });
 });

@@ -83,6 +83,6 @@ export async function checkGooglePlayAccess(): Promise<PlayAccessState> {
   try {
     const response = await fetch(`${API}/purchases/voidedpurchases?maxResults=1`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15_000) });
     if (!response.ok) console.error(`Contrôle Google Play refusé [${response.status}]`);
-    return playAccessFromStatus(response.status);
+    return playAccessFromStatus(response.status, response.ok ? '' : (await response.text()).slice(0, 2000));
   } catch { return 'unreachable'; }
 }
