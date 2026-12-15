@@ -1,5 +1,6 @@
-/** Device-only drafts. Files stay in IndexedDB, scoped to the signed-in account. */
-export type CreationDraft = { id: string; userId: string; kind: "photos" | "texte" | "video"; title: string; text: string; files: File[]; updatedAt: number };
+/** Device-only drafts. Files stay in IndexedDB, scoped to the signed-in account.
+ * A "montage" draft keeps the media files of an editable project and its `StoredMontage` JSON in `text`. */
+export type CreationDraft = { id: string; userId: string; kind: "photos" | "texte" | "video" | "montage"; title: string; text: string; files: File[]; updatedAt: number };
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("panu-creation-drafts", 1);

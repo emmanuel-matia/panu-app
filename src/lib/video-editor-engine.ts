@@ -1,70 +1,45 @@
-/** Moteur de lecture et d'export du montage (navigateur uniquement) : canvas 720×1280 + Web Audio. */
+/** Moteur de lecture et d'export du montage (navigateur uniquement) : canvas au format du projet + Web Audio. */
 import {
-  clipLength, coverRect, filterCss, locate, motionAt, overlayAlpha, pickRecorderMime, totalLength,
-  TRANSITION_SECONDS, type Clip,
+  clipLength, coverRect, filterCss, fitRect, FORMATS, locate, motionAt, overlayAlpha, pickRecorderMime, totalLength,
+  TRANSITION_SECONDS, type AudioTrack, type Clip, type Overlay, type Project, type VoiceEffect,
 } from "./editor-rules";
 
-export const OUT_W = 720;
-export const OUT_H = 1280;
+export type { AudioTrack, Overlay, Project, VoiceEffect };
 
-export type VoiceEffect = "aucun" | "grave" | "aigue" | "robot" | "echo" | "radio";
 export const VOICE_EFFECT_LABELS: Record<VoiceEffect, string> = {
   aucun: "Naturelle", grave: "Grave", aigue: "Aiguë", robot: "Robot", echo: "Écho", radio: "Radio",
 };
 
-export interface Overlay {
-  id: string;
-  kind: "texte" | "sous-titre" | "sticker";
-  content: string;
-  start: number;
-  end: number;
-  x: number; // 0…1
-  y: number;
-  size: number; // px sur 1280
-  color: string;
-  animated: boolean;
+interface Source {
+  el: CanvasImageSource;
+  w: number;
+  h: number;
 }
 
-export interface AudioTrack {
-  id: string;
-  kind: "musique" | "voix";
-  src: string;
-  name: string;
-  at: number; // début sur la timeline
-  volume: number;
-  effect: VoiceEffect;
-}
-
-export interface Project {
-  clips: Clip[];
-  overlays: Overlay[];
-  tracks: AudioTrack[];
-  originalVolume: number;
-}
-
-function drawOverlay(ctx: CanvasRenderingContext2D, o: Overlay, t: number) {
+function drawOverlay(ctx: CanvasRenderingContext2D, o: Overlay, t: number, W: number, H: number) {
   const alpha = overlayAlpha(t, o.start, o.end, o.animated);
   if (alpha <= 0) return;
   ctx.save();
   ctx.globalAlpha = alpha;
-  const x = o.x * OUT_W;
-  const y = o.y * OUT_H;
+  const size = o.size * (Math.min(W, H) / 720);
+  const x = o.x * W;
+  const y = o.y * H;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   if (o.kind === "sticker") {
-    ctx.font = `${o.size}px sans-serif`;
+    ctx.font = `${size}px sans-serif`;
     ctx.fillText(o.content, x, y);
   } else {
-    ctx.font = `${o.kind === "texte" ? 800 : 600} ${o.size}px system-ui, sans-serif`;
+    ctx.font = `${o.kind === "texte" ? 800 : 600} ${size}px system-ui, sans-serif`;
     const lines = o.content.split("\n");
     lines.forEach((line, i) => {
-      const ly = y + (i - (lines.length - 1) / 2) * o.size * 1.2;
+      const ly = y + (i - (lines.length - 1) / 2) * size * 1.2;
       if (o.kind === "sous-titre") {
-        const w = ctx.measureText(line).width + o.size;
+        const w = ctx.measureText(line).width + size;
         ctx.fillStyle = "rgba(0,0,0,0.6)";
-        ctx.fillRect(x - w / 2, ly - o.size * 0.65, w, o.size * 1.3);
+        ctx.fillRect(x - w / 2, ly - size * 0.65, w, size * 1.3);
       } else {
-        ctx.lineWidth = Math.max(3, o.size / 8);
+        ctx.lineWidth = Math.max(3, size / 8);
         ctx.strokeStyle = "rgba(0,0,0,0.75)";
         ctx.strokeText(line, x, ly);
       }
@@ -75,53 +50,90 @@ function drawOverlay(ctx: CanvasRenderingContext2D, o: Overlay, t: number) {
   ctx.restore();
 }
 
-function drawEffect(ctx: CanvasRenderingContext2D, effect: Clip["effect"], t: number) {
+function drawEffect(ctx: CanvasRenderingContext2D, effect: Clip["effect"], t: number, W: number, H: number) {
   if (effect === "vignette") {
-    const g = ctx.createRadialGradient(OUT_W / 2, OUT_H / 2, OUT_H * 0.25, OUT_W / 2, OUT_H / 2, OUT_H * 0.7);
+    const far = Math.max(W, H);
+    const g = ctx.createRadialGradient(W / 2, H / 2, far * 0.25, W / 2, H / 2, far * 0.7);
     g.addColorStop(0, "rgba(0,0,0,0)");
     g.addColorStop(1, "rgba(0,0,0,0.75)");
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, OUT_W, OUT_H);
+    ctx.fillRect(0, 0, W, H);
   } else if (effect === "lignes") {
     ctx.fillStyle = "rgba(0,0,0,0.22)";
-    for (let y = (t * 40) % 6; y < OUT_H; y += 6) ctx.fillRect(0, y, OUT_W, 2);
+    for (let y = (t * 40) % 6; y < H; y += 6) ctx.fillRect(0, y, W, 2);
   } else if (effect === "lueur") {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
-    const g = ctx.createLinearGradient(0, 0, OUT_W, OUT_H);
+    const g = ctx.createLinearGradient(0, 0, W, H);
     const k = 0.18 + 0.1 * Math.sin(t * 2);
     g.addColorStop(0, `rgba(255,140,60,${k})`);
     g.addColorStop(1, `rgba(120,80,255,${k})`);
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, OUT_W, OUT_H);
+    ctx.fillRect(0, 0, W, H);
     ctx.restore();
+  } else if (effect === "grain") {
+    for (let i = 0; i < 700; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.14)";
+      ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+    }
   }
 }
 
-/** Dessine une image de la timeline à partir de la vidéo du clip déjà positionnée. */
-export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, t: number, video: HTMLVideoElement | undefined, index: number, local: number) {
+/** Dessine une image de la timeline. `prev` est la dernière image de la séquence précédente (transitions). */
+export function drawFrame(
+  ctx: CanvasRenderingContext2D, project: Project, t: number, src: Source | undefined, index: number, local: number,
+  prev?: CanvasImageSource,
+) {
+  const { w: W, h: H } = FORMATS[project.format];
   ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, OUT_W, OUT_H);
+  ctx.fillRect(0, 0, W, H);
   const clip = project.clips[index];
-  if (clip && video && video.videoWidth) {
+  if (clip && src && src.w && src.h) {
     const len = clipLength(clip) || 1;
     const m = motionAt(clip, local / len);
-    const tr = index > 0 && local < TRANSITION_SECONDS ? local / TRANSITION_SECONDS : 1;
-    const zoom = m.zoom * (clip.transition === "zoom" ? 1 + 0.35 * (1 - tr) : 1);
-    const r = coverRect(video.videoWidth, video.videoHeight, OUT_W, OUT_H, zoom, m.pan);
+    const inTransition = Boolean(prev) && index > 0 && clip.transition !== "aucune" && local < TRANSITION_SECONDS;
+    const tr = inTransition ? local / TRANSITION_SECONDS : 1;
+    if (inTransition && prev) ctx.drawImage(prev, 0, 0, W, H);
+    ctx.save();
+    if (inTransition) {
+      if (clip.transition === "fondu" || clip.transition === "zoom" || clip.transition === "rotation") ctx.globalAlpha = tr;
+      if (clip.transition === "glissement") ctx.translate((1 - tr) * W, 0);
+      if (clip.transition === "glissement-haut") ctx.translate(0, (1 - tr) * H);
+      if (clip.transition === "rotation") {
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate((1 - tr) * -0.6);
+        ctx.scale(0.5 + 0.5 * tr, 0.5 + 0.5 * tr);
+        ctx.translate(-W / 2, -H / 2);
+      }
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (clip.effect === "secousse") ctx.translate(Math.sin(t * 47) * W * 0.012, Math.cos(t * 39) * H * 0.008);
+    const zoom = m.zoom * (inTransition && clip.transition === "zoom" ? 1 + 0.35 * (1 - tr) : 1) * (clip.effect === "secousse" ? 1.04 : 1);
+    if (project.fit === "arriere-plan") {
+      const b = coverRect(src.w, src.h, W, H, 1.2, 0);
+      ctx.save();
+      ctx.filter = "blur(26px) brightness(0.6)";
+      ctx.drawImage(src.el, b.x, b.y, b.w, b.h);
+      ctx.restore();
+    }
+    const r = fitRect(project.fit, src.w, src.h, W, H, zoom, m.pan);
     ctx.save();
     ctx.filter = filterCss(clip.filter, clip.adjust);
-    if (clip.transition === "fondu") ctx.globalAlpha = tr;
-    if (clip.transition === "glissement") ctx.translate((1 - tr) * OUT_W, 0);
     if (clip.effect === "miroir") {
-      ctx.translate(OUT_W, 0);
+      ctx.translate(W, 0);
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(video, r.x, r.y, r.w, r.h);
+    ctx.drawImage(src.el, r.x, r.y, r.w, r.h);
     ctx.restore();
-    drawEffect(ctx, clip.effect, t);
+    drawEffect(ctx, clip.effect, t, W, H);
+    ctx.restore();
+    if (inTransition && clip.transition === "flash") {
+      ctx.fillStyle = `rgba(255,255,255,${1 - tr})`;
+      ctx.fillRect(0, 0, W, H);
+    }
   }
-  for (const o of project.overlays) drawOverlay(ctx, o, t);
+  for (const o of project.overlays) drawOverlay(ctx, o, t, W, H);
 }
 
 function buildVoiceChain(ac: AudioContext, input: AudioNode, effect: VoiceEffect): AudioNode {
@@ -159,20 +171,40 @@ function buildVoiceChain(ac: AudioContext, input: AudioNode, effect: VoiceEffect
   return input;
 }
 
+export function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Cette image ne peut pas être lue par votre téléphone."));
+    img.src = src;
+  });
+}
+
 export class TimelineEngine {
   private videos = new Map<string, HTMLVideoElement>();
+  private images = new Map<string, Promise<HTMLImageElement>>();
   private audios = new Map<string, HTMLAudioElement>();
   private gains = new Map<string, GainNode>();
   private ac: AudioContext | null = null;
   private dest: MediaStreamAudioDestinationNode | null = null;
-  private raf = 0;
-  private running = false;
+  private token = 0;
   private ctx: CanvasRenderingContext2D;
+  private last: HTMLCanvasElement;
 
   constructor(private canvas: HTMLCanvasElement, private getProject: () => Project) {
-    canvas.width = OUT_W;
-    canvas.height = OUT_H;
     this.ctx = canvas.getContext("2d")!;
+    this.last = document.createElement("canvas");
+    this.resize();
+  }
+
+  private resize() {
+    const { w, h } = FORMATS[this.getProject().format];
+    for (const c of [this.canvas, this.last]) {
+      if (c.width !== w || c.height !== h) {
+        c.width = w;
+        c.height = h;
+      }
+    }
   }
 
   private video(clip: Clip): HTMLVideoElement {
@@ -185,6 +217,15 @@ export class TimelineEngine {
       this.videos.set(clip.src, v);
     }
     return v;
+  }
+
+  private image(clip: Clip): Promise<HTMLImageElement> {
+    let p = this.images.get(clip.src);
+    if (!p) {
+      p = loadImage(clip.src);
+      this.images.set(clip.src, p);
+    }
+    return p;
   }
 
   private audioCtx() {
@@ -236,36 +277,50 @@ export class TimelineEngine {
         v.currentTime = time;
       };
       if (v.readyState >= 1) go();
-      else v.addEventListener("loadedmetadata", go, { once: true });
+      else {
+        v.addEventListener("loadedmetadata", go, { once: true });
+        setTimeout(resolve, 4000);
+      }
     });
   }
 
-  /** Affiche l'image fixe au temps t. */
+  /** Affiche l'image fixe au temps t (sans transition : elle se voit à la lecture). */
   async preview(t: number) {
+    const mine = this.token;
     const p = this.getProject();
+    this.resize();
     const at = locate(p.clips, t);
     if (!at) return drawFrame(this.ctx, p, t, undefined, 0, 0);
     const clip = p.clips[at.index]!;
-    const v = this.video(clip);
-    await this.seekVideo(v, Math.min(clip.end - 0.05, clip.start + at.local * clip.speed));
-    drawFrame(this.ctx, p, t, v, at.index, at.local);
+    let src: Source | undefined;
+    if (clip.kind === "photo") {
+      const img = await this.image(clip).catch(() => null);
+      if (img) src = { el: img, w: img.naturalWidth, h: img.naturalHeight };
+    } else {
+      const v = this.video(clip);
+      await this.seekVideo(v, Math.min(clip.end - 0.05, clip.start + at.local * clip.speed));
+      src = { el: v, w: v.videoWidth, h: v.videoHeight };
+    }
+    if (mine !== this.token) return;
+    drawFrame(this.ctx, this.getProject(), t, src, at.index, at.local);
   }
 
   stop() {
-    this.running = false;
-    cancelAnimationFrame(this.raf);
+    this.token++;
     this.videos.forEach((v) => v.pause());
     this.audios.forEach((a) => a.pause());
   }
 
-  /** Lit la timeline depuis `from` ; avec `record`, renvoie le fichier exporté. */
+  /** Lit la timeline depuis `from` ; avec `record`, renvoie le fichier exporté (null si la lecture est interrompue). */
   async play(from: number, opts: { record?: boolean; onTime?: (t: number) => void } = {}): Promise<File | null> {
     this.stop();
+    const mine = this.token;
+    const alive = () => this.token === mine;
     const p = this.getProject();
     const total = totalLength(p.clips);
     if (!p.clips.length || total <= 0) return null;
+    this.resize();
     this.audioCtx();
-    this.running = true;
 
     let recorder: MediaRecorder | null = null;
     const chunks: Blob[] = [];
@@ -295,38 +350,76 @@ export class TimelineEngine {
     };
 
     let t = from;
-    let at = locate(p.clips, from)!;
-    for (let i = at.index; i < p.clips.length && this.running; i++) {
+    const first = locate(p.clips, from)!;
+    let hasPrev = false;
+    for (let i = first.index; i < p.clips.length && alive(); i++) {
       const clip = p.clips[i]!;
-      const offset = i === at.index ? at.offset : t;
-      const local = i === at.index ? at.local : 0;
-      const v = this.video(clip);
-      const g = this.route(`v:${clip.src}`, v);
-      g.gain.value = p.originalVolume;
-      await this.seekVideo(v, clip.start + local * clip.speed);
-      v.playbackRate = clip.speed;
-      await v.play().catch(() => {});
-      await new Promise<void>((resolve) => {
-        const tick = () => {
-          if (!this.running) return resolve();
-          const l = (v.currentTime - clip.start) / clip.speed;
-          t = offset + Math.min(l, clipLength(clip));
-          syncTracks(t);
-          drawFrame(this.ctx, p, t, v, i, Math.max(0, l));
-          opts.onTime?.(t);
-          if (v.currentTime >= clip.end - 0.04 || v.ended) {
-            v.pause();
-            t = offset + clipLength(clip);
-            return resolve();
-          }
-          this.raf = requestAnimationFrame(tick);
-        };
-        tick();
-      });
-      at = { index: -1, offset: 0, local: 0 };
+      const offset = i === first.index ? first.offset : t;
+      const local0 = i === first.index ? first.local : 0;
+      const len = clipLength(clip);
+      const prev = hasPrev ? this.last : undefined;
+      const paint = (src: Source, l: number) => {
+        t = offset + Math.min(l, len);
+        syncTracks(t);
+        drawFrame(this.ctx, p, t, src, i, Math.max(0, l), prev);
+        opts.onTime?.(t);
+      };
+
+      if (clip.kind === "photo") {
+        const img = await this.image(clip).catch(() => null);
+        if (!alive()) break;
+        const src: Source | undefined = img ? { el: img, w: img.naturalWidth, h: img.naturalHeight } : undefined;
+        const began = performance.now();
+        await new Promise<void>((resolve) => {
+          const tick = () => {
+            if (!alive()) return resolve();
+            const l = local0 + (performance.now() - began) / 1000;
+            if (src) paint(src, l);
+            if (l >= len) return resolve();
+            requestAnimationFrame(tick);
+          };
+          tick();
+        });
+      } else {
+        const v = this.video(clip);
+        const g = this.route(`v:${clip.src}`, v);
+        g.gain.value = p.originalVolume * clip.volume;
+        await this.seekVideo(v, clip.start + local0 * clip.speed);
+        if (!alive()) break;
+        v.playbackRate = clip.speed;
+        await v.play().catch(() => {});
+        await new Promise<void>((resolve) => {
+          let stalledSince = 0;
+          let lastTime = -1;
+          const tick = () => {
+            if (!alive()) return resolve();
+            const l = (v.currentTime - clip.start) / clip.speed;
+            paint({ el: v, w: v.videoWidth, h: v.videoHeight }, l);
+            // Un fichier illisible ne doit pas bloquer tout le montage.
+            const now = performance.now();
+            if (v.currentTime !== lastTime) {
+              lastTime = v.currentTime;
+              stalledSince = now;
+            }
+            if (v.currentTime >= clip.end - 0.04 || v.ended || now - stalledSince > 5000) {
+              v.pause();
+              return resolve();
+            }
+            requestAnimationFrame(tick);
+          };
+          tick();
+        });
+      }
+      if (!alive()) break;
+      t = offset + len;
+      this.last.getContext("2d")!.drawImage(this.canvas, 0, 0);
+      hasPrev = true;
     }
-    const finished = this.running;
-    this.stop();
+    const finished = alive();
+    if (finished) {
+      opts.onTime?.(total);
+      this.stop();
+    }
     if (!recorder) return null;
     await new Promise<void>((r) => {
       recorder!.onstop = () => r();
@@ -357,6 +450,34 @@ export function readVideoDuration(src: string): Promise<number> {
         v.ontimeupdate = null;
         resolve(v.duration);
       };
+    };
+    v.src = src;
+  });
+}
+
+/** Petite vignette d'une vidéo pour la timeline (null si le téléphone ne peut pas la lire). */
+export function videoThumb(src: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    const giveUp = setTimeout(() => resolve(null), 5000);
+    v.onerror = () => resolve(null);
+    v.onloadeddata = () => {
+      v.currentTime = Math.min(0.2, (v.duration || 1) / 2);
+    };
+    v.onseeked = () => {
+      clearTimeout(giveUp);
+      const c = document.createElement("canvas");
+      c.width = 96;
+      c.height = Math.max(1, Math.round((96 * v.videoHeight) / (v.videoWidth || 96)));
+      c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+      try {
+        resolve(c.toDataURL("image/jpeg", 0.6));
+      } catch {
+        resolve(null);
+      }
     };
     v.src = src;
   });

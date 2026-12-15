@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   captionWithHashtags, clampClipTrim, clipLength, locate, moveClip, newClip, normalizeHashtags,
-  pickRecorderMime, splitAt, totalLength, aspectSize, overlayAlpha,
+  pickRecorderMime, splitAt, totalLength, aspectSize, overlayAlpha, commit, undo, redo, duplicateClip, removeClip,
+  emptyProject, exportBlocker, fitRect, packMontage, unpackMontage, MAX_MONTAGE_SECONDS, type History,
 } from "./editor-rules";
 
 const a = newClip("a", "blob:a", "a.mp4", 10);
@@ -52,5 +53,56 @@ describe("photo", () => {
   it("recadre au format choisi", () => {
     expect(aspectSize("9:16", 4000, 3000, 1920)).toEqual({ w: 1080, h: 1920 });
     expect(aspectSize("original", 4000, 3000, 2000)).toEqual({ w: 2000, h: 1500 });
+  });
+});
+
+describe("studio de montage", () => {
+  it("une photo dure 4 secondes par défaut et se règle jusqu'à 15", () => {
+    const photo = newClip("p", "blob:p", "p.jpg", 0, "photo");
+    expect(clipLength(photo)).toBe(4);
+    expect(photo.duration).toBe(15);
+  });
+  it("ajuster et arrière-plan montrent le média entier sans le déformer", () => {
+    const r = fitRect("ajuster", 1920, 1080, 720, 1280, 1, 0);
+    expect(r.w).toBe(720);
+    expect(r.w / r.h).toBeCloseTo(1920 / 1080);
+    const cover = fitRect("remplir", 1920, 1080, 720, 1280, 1, 0);
+    expect(cover.h).toBe(1280);
+    expect(cover.w / cover.h).toBeCloseTo(1920 / 1080);
+  });
+  it("dupliquer et supprimer ; la première séquence perd sa transition", () => {
+    const withTransition = { ...b, transition: "fondu" as const };
+    expect(duplicateClip([a, b], 0, "a2").map((c) => c.id)).toEqual(["a", "a2", "b"]);
+    const left = removeClip([a, withTransition], 0);
+    expect(left).toHaveLength(1);
+    expect(left[0]?.transition).toBe("aucune");
+  });
+  it("annuler et rétablir ; un curseur glissé ne compte qu'une étape", () => {
+    let h: History<number> = { past: [], present: 0, future: [] };
+    h = commit(h, 1);
+    h = commit(h, 2, "vol", 1000);
+    h = commit(h, 3, "vol", 1500);
+    expect(h.past).toEqual([0, 1]);
+    h = undo(h);
+    expect(h.present).toBe(1);
+    h = redo(h);
+    expect(h.present).toBe(3);
+    expect(undo({ past: [], present: 5, future: [] }).present).toBe(5);
+  });
+  it("refuse l'export d'un montage vide ou de plus de 2 min 30", () => {
+    expect(exportBlocker(emptyProject())).toMatch(/Ajoutez/);
+    const long = { ...emptyProject(), clips: [newClip("l", "blob:l", "l.mp4", MAX_MONTAGE_SECONDS + 1)] };
+    expect(exportBlocker(long)).toMatch(/trop long/);
+    expect(exportBlocker({ ...emptyProject(), clips: [a] })).toBeNull();
+  });
+  it("un projet enregistré se relit à l'identique, sans les médias disparus", () => {
+    const p = { ...emptyProject("16:9", "arriere-plan"), clips: [a, { ...b, src: "blob:a" }, { ...b, id: "c", src: "blob:c" }] };
+    const { stored, sources } = packMontage(p);
+    expect(sources).toEqual(["blob:a", "blob:c"]);
+    const back = unpackMontage(JSON.stringify(stored), (i) => sources[i] ?? null);
+    expect(back).toEqual(p);
+    const partial = unpackMontage(JSON.stringify(stored), (i) => (i === 0 ? "blob:x" : null));
+    expect(partial?.clips.map((c) => c.id)).toEqual(["a", "b"]);
+    expect(unpackMontage("pas du json", () => null)).toBeNull();
   });
 });

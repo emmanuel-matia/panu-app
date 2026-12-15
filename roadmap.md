@@ -1,3 +1,14 @@
+# Studio de création professionnel (15 déc.)
+
+Demande en 25 parties. Construction par étapes, chacune soumise à validation.
+
+- [x] Étape 1 — Studio de montage `/creer/montage` : plusieurs vidéos et photos, formats 9:16 / 16:9 / 1:1 / 3:4 / 4:3, Remplir / Ajuster / Arrière-plan, scinder, dupliquer, déplacer, supprimer, découpe, vitesse, volume, zooms et panoramiques, 6 transitions, 6 effets, 7 filtres + 3 réglages, textes déplaçables, sons importés, annuler / rétablir, mode simple / avancé, sauvegarde et reprise sur l'appareil, export vers la publication. Essayé à l'écran (412 px) ; pas sur un vrai téléphone Android.
+- [ ] Étape 2 — Droits d'auteur et licences (partie 22) : déclaration à la publication, 7 licences, attribution, suivi des réutilisations, réclamations examinées par l'équipe. Nouvelles tables autorisées par le fondateur le 15 déc. Attend la validation de l'étape 1.
+- [ ] Étape 3 — Collage, superposition (vidéo dans la vidéo), pistes multiples, images clés, glisser-déposer sur la timeline.
+- [ ] Étape 4 — Éditeur de couverture, styles de texte animés, enregistrement de voix, recherche et favoris d'outils.
+- [ ] Étape 5 — Effets et modèles créés par les membres, Marketplace, suivi des réutilisations. La rémunération attend les règles du fondateur (commission, seuils, retraits).
+- [ ] Dépend d'un service externe, coût à annoncer avant : suppression d'arrière-plan, suivi de visage, sous-titres automatiques, bibliothèque musicale sous licence, export 1080p / 4K (l'export actuel est fait par le téléphone en 720p, MP4 ou WebM selon l'appareil).
+
 # PANU — Roadmap
 
 ## Centre de création — 14 décembre 2026

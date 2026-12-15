@@ -41,11 +41,11 @@ export function useCreationProjects() {
 }
 
 export function projectKindLabel(kind: CreationDraft["kind"]): string {
-  return kind === "video" ? "Montage vidéo" : kind === "photos" ? "Photos" : "Texte";
+  return kind === "montage" ? "Montage à reprendre" : kind === "video" ? "Vidéo à publier" : kind === "photos" ? "Photos" : "Texte";
 }
 
 function projectTitle(draft: CreationDraft): string {
-  return draft.title.trim() || (draft.kind === "video" ? "Vidéo sans titre" : "Publication sans titre");
+  return draft.title.trim() || (draft.kind === "montage" ? "Montage sans titre" : draft.kind === "video" ? "Vidéo sans titre" : "Publication sans titre");
 }
 
 function projectDate(updatedAt: number): string {
@@ -96,6 +96,13 @@ function ProjectThumb({ draft, className }: { draft: CreationDraft; className?: 
 }
 
 function ProjectLink({ draft, className, children }: { draft: CreationDraft; className?: string; children: React.ReactNode }) {
+  if (draft.kind === "montage") {
+    return (
+      <Link to="/creer/montage" search={{ projet: draft.id }} className={className}>
+        {children}
+      </Link>
+    );
+  }
   return draft.kind === "video" ? (
     <Link to="/creer/video" search={{ draft: draft.id }} className={className}>
       {children}
@@ -116,7 +123,7 @@ export function RecentProjects({ rows, loading, error }: { rows: CreationDraft[]
       <div className="flex items-center gap-3 rounded-xl border border-dashed border-border p-3">
         <FolderOpen className="size-6 shrink-0 text-muted-foreground" strokeWidth={1.5} />
         <p className="min-w-0 flex-1 text-sm text-muted-foreground">Aucun projet en cours sur cet appareil.</p>
-        <Link to="/creer/video" className="shrink-0 text-sm font-semibold text-accent">
+        <Link to="/creer/montage" className="shrink-0 text-sm font-semibold text-accent">
           Commencer
         </Link>
       </div>
@@ -136,6 +143,8 @@ export function RecentProjects({ rows, loading, error }: { rows: CreationDraft[]
     </ul>
   );
 }
+
+const isMontage = (kind: CreationDraft["kind"]) => kind === "video" || kind === "montage";
 
 const FILTERS = [
   { id: "tous", label: "Tous" },
@@ -157,7 +166,7 @@ export function ProjectsList({
   onRemove: (id: string) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("tous");
-  const shown = rows.filter((row) => (filter === "tous" ? true : filter === "montages" ? row.kind === "video" : row.kind !== "video"));
+  const shown = rows.filter((row) => (filter === "tous" ? true : filter === "montages" ? isMontage(row.kind) : !isMontage(row.kind)));
   return (
     <section aria-label="Mes projets" className="space-y-4">
       <div role="tablist" aria-label="Type de projet" className="flex gap-2">
@@ -207,7 +216,7 @@ export function ProjectsList({
         </ul>
       )}
       <Link
-        to="/creer/video"
+        to="/creer/montage"
         className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground"
       >
         <Plus className="size-5" /> Nouveau projet

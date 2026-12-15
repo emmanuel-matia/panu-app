@@ -216,14 +216,14 @@ function CreerPage() {
           </header>
 
           <section aria-label="Espaces de création" className="grid grid-cols-2 gap-3">
-            <Link to="/creer/video" className="col-span-2 block">
+            <Link to="/creer/montage" className="col-span-2 block">
               <SpaceCard
                 wide
                 tone="montage"
                 icon={Clapperboard}
                 chip="Studio professionnel"
                 title="Studio de montage"
-                detail="Importez, coupez, réglez le son et publiez vos vidéos."
+                detail="Assemblez vidéos et photos : formats, transitions, zooms, textes, musique."
               />
             </Link>
             <Link to="/creer/camera" className="block">
