@@ -38,7 +38,7 @@ export function TemplateCover({
 }
 
 /** Carte d'un modèle : illustration, titre, type, coût et compteur réel d'utilisations. */
-export function TemplateTile({ template, size = "md" }: { template: TemplateCard; size?: "sm" | "md" }) {
+export function TemplateTile({ template, size = "md" }: { template: TemplateCard; size?: "sm" | "md" | "compact" }) {
   const Icon = KIND_ICON[template.kind];
   return (
     <Link
@@ -46,13 +46,13 @@ export function TemplateTile({ template, size = "md" }: { template: TemplateCard
       params={{ slug: template.slug }}
       className={cn(
         "group relative block shrink-0 overflow-hidden rounded-2xl border border-border bg-surface",
-        size === "sm" ? "w-36" : "w-full",
+        size === "compact" ? "w-28 snap-start" : size === "sm" ? "w-36" : "w-full",
       )}
     >
-      <div className="relative aspect-[4/5]">
+      <div className={cn("relative", size === "compact" ? "aspect-square" : "aspect-[4/5]")}>
         <TemplateCover template={template} className="absolute inset-0 size-full transition-transform group-hover:scale-105" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent" />
-        <span className="absolute top-2 left-2 flex items-center gap-1 rounded-full bg-background/75 px-2 py-0.5 text-[0.625rem] font-semibold text-foreground backdrop-blur">
+        <span className={cn("absolute top-2 left-2 flex items-center gap-1 rounded-full bg-background/75 px-2 py-0.5 text-[0.625rem] font-semibold text-foreground backdrop-blur", size === "compact" && "hidden")}>
           {template.inputKind === "photo" ? (
             <>
               <Camera className="size-3" /> Photo
@@ -66,8 +66,8 @@ export function TemplateTile({ template, size = "md" }: { template: TemplateCard
         <span className="absolute top-2 right-2 rounded-full bg-background/75 px-2 py-0.5 text-[0.625rem] font-semibold text-gold backdrop-blur">
           {costLabel(template.creditCost)}
         </span>
-        <div className="absolute inset-x-0 bottom-0 p-2.5">
-          <p className="line-clamp-2 text-sm leading-tight font-semibold text-foreground">{template.title}</p>
+        <div className={cn("absolute inset-x-0 bottom-0", size === "compact" ? "p-2" : "p-2.5")}>
+          <p className={cn("line-clamp-2 leading-tight font-semibold text-foreground", size === "compact" ? "text-xs" : "text-sm")}>{template.title}</p>
           <p className="mt-0.5 truncate text-[0.6875rem] text-muted-foreground">{usesLabel(template.usesTotal)}</p>
         </div>
       </div>

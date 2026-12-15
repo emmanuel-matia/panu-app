@@ -120,23 +120,25 @@ export function RecentProjects({ rows, loading, error }: { rows: CreationDraft[]
   if (loading) return <p className="text-sm text-muted-foreground">Chargement…</p>;
   if (!rows.length) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-dashed border-border p-3">
-        <FolderOpen className="size-6 shrink-0 text-muted-foreground" strokeWidth={1.5} />
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">Aucun projet en cours sur cet appareil.</p>
-        <Link to="/creer/montage" className="shrink-0 text-sm font-semibold text-accent">
+      <div className="flex items-center gap-2 rounded-lg border border-dashed border-border px-2.5 py-1">
+        <FolderOpen className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">Aucun projet en cours</p>
+        <Link to="/creer/montage" className="flex min-h-11 shrink-0 items-center rounded-lg px-2 text-xs font-semibold text-accent">
           Commencer
         </Link>
       </div>
     );
   }
   return (
-    <ul className="grid grid-cols-3 gap-2">
+    <ul className="flex gap-2 overflow-x-auto pb-1">
       {rows.slice(0, 3).map((draft) => (
-        <li key={draft.id} className="min-w-0">
-          <ProjectLink draft={draft} className="block">
-            <ProjectThumb draft={draft} className="aspect-[4/5] w-full" />
-            <span className="mt-1.5 block truncate text-xs font-semibold text-foreground">{projectTitle(draft)}</span>
-            <span className="block truncate text-[0.6875rem] text-muted-foreground">{projectKindLabel(draft.kind)}</span>
+        <li key={draft.id} className="w-52 min-w-0 shrink-0">
+          <ProjectLink draft={draft} className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-2">
+            <ProjectThumb draft={draft} className="size-11 shrink-0" />
+            <span className="min-w-0">
+              <span className="block truncate text-xs font-semibold text-foreground">{projectTitle(draft)}</span>
+              <span className="block truncate text-[0.6875rem] text-muted-foreground">{projectKindLabel(draft.kind)}</span>
+            </span>
           </ProjectLink>
         </li>
       ))}

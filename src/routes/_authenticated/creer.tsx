@@ -81,34 +81,34 @@ function SpaceCard({
     <span
       data-tone={tone}
       className={cn(
-        "create-card flex h-full min-w-0 rounded-2xl p-4",
-        wide ? "items-center gap-4" : "flex-col gap-3",
+        "create-card relative flex h-full min-w-0 rounded-xl p-3",
+        wide ? "items-center gap-3" : "flex-col gap-1.5",
       )}
     >
       <span
         className={cn(
-          "create-card-chip flex shrink-0 items-center justify-center rounded-2xl",
-          wide ? "size-16" : "size-12",
+          "create-card-chip flex shrink-0 items-center justify-center rounded-xl",
+          wide ? "size-10" : "size-8",
         )}
       >
-        <Icon className={wide ? "size-9" : "size-7"} strokeWidth={1.6} />
+        <Icon className={wide ? "size-6" : "size-4.5"} strokeWidth={1.6} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="create-card-chip inline-block max-w-full truncate rounded-full px-2 py-0.5 text-[0.625rem] font-semibold tracking-wide uppercase">
+        <span className={cn("create-card-chip max-w-full truncate rounded-full px-1.5 py-0.5 text-[0.5625rem] font-semibold tracking-wide uppercase", wide ? "inline-block" : "absolute top-3 right-3 max-w-[calc(100%-3.75rem)]")}>
           {chip}
         </span>
-        <span className={cn("mt-1 block leading-tight font-bold", wide ? "text-xl" : "text-base")}>
+        <span className={cn("mt-1 block leading-tight font-bold", wide ? "text-base" : "text-[0.8125rem]")}>
           {title}
         </span>
-        <span className="mt-0.5 block text-xs leading-snug opacity-90">{detail}</span>
+        <span className="mt-1 block text-[0.6875rem] leading-snug opacity-90">{detail}</span>
       </span>
       <span
         className={cn(
-          "create-card-arrow flex size-8 shrink-0 items-center justify-center rounded-full",
-          wide ? "" : "mt-auto self-end",
+          "create-card-arrow flex size-6 shrink-0 items-center justify-center rounded-full",
+          wide ? "" : "hidden",
         )}
       >
-        <ArrowRight className="size-4" strokeWidth={2.5} />
+        <ArrowRight className="size-3.5" strokeWidth={2.5} />
       </span>
     </span>
   );
@@ -125,16 +125,16 @@ function QuickIcon({
 }) {
   return (
     <>
-      <span className={cn("flex size-14 items-center justify-center rounded-full", className)}>
-        <Icon className="size-6" strokeWidth={1.9} />
+      <span className={cn("flex size-9 items-center justify-center rounded-xl", className)}>
+        <Icon className="size-5" strokeWidth={1.9} />
       </span>
-      <span className="text-xs font-semibold text-foreground">{label}</span>
+      <span className="whitespace-nowrap text-[0.6875rem] font-semibold text-foreground">{label}</span>
     </>
   );
 }
 
-const quick = "flex min-h-11 min-w-0 flex-col items-center gap-2 rounded-xl py-1 text-center";
-const panel = "rounded-2xl border border-border bg-surface p-4";
+const quick = "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-center";
+const panel = "rounded-xl border border-border bg-surface p-3";
 
 function SectionTitle({
   icon: Icon,
@@ -146,9 +146,9 @@ function SectionTitle({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-      <h2 className="flex min-w-0 items-center gap-2 text-[0.9375rem] leading-tight font-bold">
-        <Icon className="size-5 shrink-0 text-accent" />
+    <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+      <h2 className="flex min-w-0 items-center gap-2 text-[0.8125rem] leading-tight font-bold">
+        <Icon className="size-4 shrink-0 text-accent" />
         <span className="min-w-0">{children}</span>
       </h2>
       {action}
@@ -205,17 +205,17 @@ function CreerPage() {
   return (
     <AppShell title="Créer">
       <div className={night}>
-        <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-5">
+        <div className="mx-auto w-full max-w-3xl space-y-3 px-3 py-3 sm:px-4 sm:py-4">
           <header>
-            <h1 className="text-2xl leading-tight font-extrabold">
+            <h1 className="text-xl leading-tight font-extrabold">
               Centre de <span className="text-brand">création</span>
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Créez. Montez. Transformez. Partagez.
             </p>
           </header>
 
-          <section aria-label="Espaces de création" className="grid grid-cols-2 gap-3">
+          <section aria-label="Espaces de création" className="grid grid-cols-2 gap-2">
             <Link to="/creer/montage" className="col-span-2 block">
               <SpaceCard
                 wide
@@ -223,7 +223,7 @@ function CreerPage() {
                 icon={Clapperboard}
                 chip="Studio professionnel"
                 title="Studio de montage"
-                detail="Assemblez vidéos et photos : formats, transitions, zooms, textes, musique."
+                detail="Vidéos, photos, transitions et musique."
               />
             </Link>
             <Link to="/creer/camera" className="block">
@@ -232,7 +232,7 @@ function CreerPage() {
                 icon={Camera}
                 chip="Caméra"
                 title="Caméra PANU"
-                detail="Prenez des photos et des vidéos."
+                detail="Capturez photos et vidéos."
               />
             </Link>
             <Link to="/creer/video" search={{ mode: "ai" }} className="block">
@@ -241,7 +241,7 @@ function CreerPage() {
                 icon={Sparkles}
                 chip="IA"
                 title="Studio IA"
-                detail="Vidéos, images, musiques, chansons et voix."
+                detail="Images, vidéos, musique et voix."
               />
             </Link>
             <Link to="/modeles" className="block">
@@ -250,7 +250,7 @@ function CreerPage() {
                 icon={Store}
                 chip="Marketplace"
                 title="Marketplace Créateurs"
-                detail="Découvrez et réutilisez les modèles PANU."
+                detail="Réutilisez les modèles PANU."
               />
             </Link>
             <Link to="/creer" search={{ vue: "projets" }} className="block">
@@ -259,13 +259,13 @@ function CreerPage() {
                 icon={FolderOpen}
                 chip={projects.rows.length ? `${projects.rows.length} en cours` : "Brouillons"}
                 title="Mes projets"
-                detail="Brouillons et montages en cours."
+                detail="Vos brouillons et montages."
               />
             </Link>
           </section>
 
           <section aria-label="Publier un contenu rapidement" className={panel}>
-            <SectionTitle icon={Rocket}>Publier un contenu rapidement</SectionTitle>
+            <SectionTitle icon={Rocket}>Publier rapidement</SectionTitle>
             <div className="grid grid-cols-4 gap-1">
               <Link to="/creer/video" className={quick}>
                 <QuickIcon
@@ -294,7 +294,7 @@ function CreerPage() {
             </div>
           </section>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid items-start gap-3 md:grid-cols-2">
             <section aria-label="Reprendre mes créations" className={panel}>
               <SectionTitle
                 icon={History}
@@ -333,9 +333,9 @@ function CreerPage() {
               ) : trends.items.length ? (
                 <>
                   <p className="mb-2 text-xs text-muted-foreground">{trends.caption}</p>
-                  <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+                  <div className="flex snap-x gap-2 overflow-x-auto pb-1">
                     {trends.items.map((template) => (
-                      <TemplateTile key={template.id} template={template} size="sm" />
+                      <TemplateTile key={template.id} template={template} size="compact" />
                     ))}
                   </div>
                 </>
@@ -345,21 +345,21 @@ function CreerPage() {
             </section>
           </div>
 
-          <section aria-label="Autres outils" className="grid grid-cols-2 gap-3">
+          <section aria-label="Autres outils" className="grid grid-cols-2 gap-2">
             <Link
               to="/assistant"
-              className={cn(panel, "flex min-h-14 min-w-0 items-center gap-3 py-3")}
+              className={cn(panel, "flex min-h-11 min-w-0 items-center gap-2 px-2.5 py-2")}
             >
-              <Bot className="size-6 shrink-0 text-accent" />
-              <span className="min-w-0 truncate text-sm font-semibold">Assistant IA</span>
+              <Bot className="size-4 shrink-0 text-accent" />
+              <span className="min-w-0 text-xs leading-tight font-semibold">Assistant IA</span>
             </Link>
             <Link
               to="/creer/video"
               search={{ audio: true }}
-              className={cn(panel, "flex min-h-14 min-w-0 items-center gap-3 py-3")}
+              className={cn(panel, "flex min-h-11 min-w-0 items-center gap-2 px-2.5 py-2")}
             >
-              <Music className="size-6 shrink-0 text-accent" />
-              <span className="min-w-0 truncate text-sm font-semibold">Importer un son</span>
+              <Music className="size-4 shrink-0 text-accent" />
+              <span className="min-w-0 text-xs leading-tight font-semibold">Importer une musique</span>
             </Link>
           </section>
         </div>

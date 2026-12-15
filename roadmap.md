@@ -12,6 +12,7 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 # PANU — Roadmap
 
 ## Centre de création — 14 décembre 2026
+- [x] Optimisation visuelle du 15 décembre : cartes compactes, quatre actions sur une ligne, projets horizontaux, modèles réduits. Vérifiée à 320 / 360 / 412 / 1280 px ; quatre écrans de publication, démarrage du Studio et reprise d’un brouillon local ouverts. Navigation inchangée. Téléphone Android physique non disponible.
 - [x] Page « Créer » recomposée : cartes Studio de montage, Caméra PANU, Studio IA, Marketplace Créateurs, Mes projets ; publication rapide ; Reprendre mes créations ; Tendances créatives (classements réels des modèles). Essai à l'écran 360 px et ordinateur.
 - [ ] Marketplace Créateurs : la carte ouvre les Modèles PANU ; aucun effet ou modèle publié par la communauté n'existe encore (choix du fondateur en attente).
 - [ ] Studio de montage : outils de la maquette non construits (effets, transitions, zoom/animations, filtres, bibliothèque musicale, calques, export 4K). Aujourd'hui : import, découpe, volume, texte, son personnel.
