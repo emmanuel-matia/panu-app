@@ -603,6 +603,13 @@
       "when": 1797339527323,
       "tag": "0085_play_integrity_challenges_verdicts",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797497006618,
+      "tag": "0086_sport_matches_cache_quota",
+      "breakpoints": true
     }
   ]
 }

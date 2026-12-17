@@ -3439,6 +3439,150 @@ export type Database = {
         }
         Relationships: []
       }
+      sport_api_usage: {
+        Row: {
+          day: string
+          detail_requests: number
+          list_requests: number
+          provider_used: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          detail_requests?: number
+          list_requests?: number
+          provider_used?: number
+        }
+        Update: {
+          day?: string
+          detail_requests?: number
+          list_requests?: number
+          provider_used?: number
+        }
+        Relationships: []
+      }
+      sport_matches: {
+        Row: {
+          away_goals: number | null
+          away_id: number | null
+          away_logo: string | null
+          away_name: string
+          details: Json | null
+          details_synced_at: string | null
+          elapsed: number | null
+          extra: number | null
+          home_goals: number | null
+          home_id: number | null
+          home_logo: string | null
+          home_name: string
+          id: number
+          kickoff: string
+          league_country: string | null
+          league_id: number
+          league_logo: string | null
+          league_name: string
+          league_round: string | null
+          match_date: string
+          provider: string
+          referee: string | null
+          score: NonNullable<Json>
+          season: number | null
+          sport: string
+          status_short: string
+          updated_at: string
+          venue: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          away_goals?: number | null
+          away_id?: number | null
+          away_logo?: string | null
+          away_name: string
+          details?: Json | null
+          details_synced_at?: string | null
+          elapsed?: number | null
+          extra?: number | null
+          home_goals?: number | null
+          home_id?: number | null
+          home_logo?: string | null
+          home_name: string
+          id: number
+          kickoff: string
+          league_country?: string | null
+          league_id: number
+          league_logo?: string | null
+          league_name: string
+          league_round?: string | null
+          match_date: string
+          provider?: string
+          referee?: string | null
+          score?: NonNullable<Json>
+          season?: number | null
+          sport?: string
+          status_short: string
+          updated_at?: string
+          venue?: string | null
+        }
+        Update: {
+          away_goals?: number | null
+          away_id?: number | null
+          away_logo?: string | null
+          away_name?: string
+          details?: Json | null
+          details_synced_at?: string | null
+          elapsed?: number | null
+          extra?: number | null
+          home_goals?: number | null
+          home_id?: number | null
+          home_logo?: string | null
+          home_name?: string
+          id?: number
+          kickoff?: string
+          league_country?: string | null
+          league_id?: number
+          league_logo?: string | null
+          league_name?: string
+          league_round?: string | null
+          match_date?: string
+          provider?: string
+          referee?: string | null
+          score?: NonNullable<Json>
+          season?: number | null
+          sport?: string
+          status_short?: string
+          updated_at?: string
+          venue?: string | null
+        }
+        Relationships: []
+      }
+      sport_sync_state: {
+        Row: {
+          attempted_at: string
+          error: string | null
+          key: string
+          ok: boolean | null
+          results: number | null
+          synced_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempted_at?: string
+          error?: string | null
+          key: string
+          ok?: boolean | null
+          results?: number | null
+          synced_at?: string | null
+        }
+        Update: {
+          attempted_at?: string
+          error?: string | null
+          key?: string
+          ok?: boolean | null
+          results?: number | null
+          synced_at?: string | null
+        }
+        Relationships: []
+      }
       step_up_events: {
         Row: {
           id: string
@@ -5051,6 +5195,16 @@ export type Database = {
       spend_credits: {
         Args: { _amount: number; _reason: string }
         Returns: number
+      }
+      sport_claim_sync: {
+        Args: {
+          p_key: string
+          p_kind: string
+          p_kind_cap: number
+          p_min_seconds: number
+          p_total_cap: number
+        }
+        Returns: boolean
       }
       start_private_call: {
         Args: { _kind: string; _recipient: string }
