@@ -36,6 +36,7 @@ import { Route as SuppressionCompteRouteImport } from './routes/suppression-comp
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAmisRouteImport } from './routes/_authenticated/amis'
 import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
+import { Route as AuthenticatedBoosterRouteImport } from './routes/_authenticated/booster'
 import { Route as AuthenticatedCadeauxRouteImport } from './routes/_authenticated/cadeaux'
 import { Route as AuthenticatedCoinsRouteImport } from './routes/_authenticated/coins'
 import { Route as AuthenticatedCommunicationRouteImport } from './routes/_authenticated/communication'
@@ -73,6 +74,7 @@ import { Route as AuthenticatedCreerModeleSlugRouteImport } from './routes/_auth
 import { Route as ApiPublicCoinsPlayRefundsRouteImport } from './routes/api/public/coins/play-refunds'
 import { Route as ApiPublicModerationRunRouteImport } from './routes/api/public/moderation/run'
 import { Route as ApiPublicOgPostIdRouteImport } from './routes/api/public/og.$postId'
+import { Route as ApiPublicPaymentsOptgatewayRouteImport } from './routes/api/public/payments/optgateway'
 import { Route as ApiPublicPushCallActionRouteImport } from './routes/api/public/push/call-action'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api/public/push/dispatch'
 import { Route as ApiPublicPushReceiptRouteImport } from './routes/api/public/push/receipt'
@@ -214,6 +216,11 @@ const AuthenticatedAmisRoute = AuthenticatedAmisRouteImport.update({
 const AuthenticatedAssistantRoute = AuthenticatedAssistantRouteImport.update({
   id: '/assistant',
   path: '/assistant',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedBoosterRoute = AuthenticatedBoosterRouteImport.update({
+  id: '/booster',
+  path: '/booster',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedCadeauxRoute = AuthenticatedCadeauxRouteImport.update({
@@ -415,6 +422,12 @@ const ApiPublicOgPostIdRoute = ApiPublicOgPostIdRouteImport.update({
   path: '/api/public/og/$postId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPaymentsOptgatewayRoute =
+  ApiPublicPaymentsOptgatewayRouteImport.update({
+    id: '/api/public/payments/optgateway',
+    path: '/api/public/payments/optgateway',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPushCallActionRoute = ApiPublicPushCallActionRouteImport.update({
   id: '/api/public/push/call-action',
   path: '/api/public/push/call-action',
@@ -480,6 +493,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/amis': typeof AuthenticatedAmisRoute
   '/assistant': typeof AuthenticatedAssistantRoute
+  '/booster': typeof AuthenticatedBoosterRoute
   '/cadeaux': typeof AuthenticatedCadeauxRoute
   '/coins': typeof AuthenticatedCoinsRoute
   '/communication': typeof AuthenticatedCommunicationRoute
@@ -517,6 +531,7 @@ export interface FileRoutesByFullPath {
   '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
+  '/api/public/payments/optgateway': typeof ApiPublicPaymentsOptgatewayRoute
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
@@ -552,6 +567,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/amis': typeof AuthenticatedAmisRoute
   '/assistant': typeof AuthenticatedAssistantRoute
+  '/booster': typeof AuthenticatedBoosterRoute
   '/cadeaux': typeof AuthenticatedCadeauxRoute
   '/coins': typeof AuthenticatedCoinsRoute
   '/communication': typeof AuthenticatedCommunicationRoute
@@ -589,6 +605,7 @@ export interface FileRoutesByTo {
   '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
+  '/api/public/payments/optgateway': typeof ApiPublicPaymentsOptgatewayRoute
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
@@ -626,6 +643,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/amis': typeof AuthenticatedAmisRoute
   '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
+  '/_authenticated/booster': typeof AuthenticatedBoosterRoute
   '/_authenticated/cadeaux': typeof AuthenticatedCadeauxRoute
   '/_authenticated/coins': typeof AuthenticatedCoinsRoute
   '/_authenticated/communication': typeof AuthenticatedCommunicationRoute
@@ -663,6 +681,7 @@ export interface FileRoutesById {
   '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
+  '/api/public/payments/optgateway': typeof ApiPublicPaymentsOptgatewayRoute
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
@@ -700,6 +719,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/amis'
     | '/assistant'
+    | '/booster'
     | '/cadeaux'
     | '/coins'
     | '/communication'
@@ -737,6 +757,7 @@ export interface FileRouteTypes {
     | '/api/public/coins/play-refunds'
     | '/api/public/moderation/run'
     | '/api/public/og/$postId'
+    | '/api/public/payments/optgateway'
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
@@ -772,6 +793,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/amis'
     | '/assistant'
+    | '/booster'
     | '/cadeaux'
     | '/coins'
     | '/communication'
@@ -809,6 +831,7 @@ export interface FileRouteTypes {
     | '/api/public/coins/play-refunds'
     | '/api/public/moderation/run'
     | '/api/public/og/$postId'
+    | '/api/public/payments/optgateway'
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
@@ -845,6 +868,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/amis'
     | '/_authenticated/assistant'
+    | '/_authenticated/booster'
     | '/_authenticated/cadeaux'
     | '/_authenticated/coins'
     | '/_authenticated/communication'
@@ -882,6 +906,7 @@ export interface FileRouteTypes {
     | '/api/public/coins/play-refunds'
     | '/api/public/moderation/run'
     | '/api/public/og/$postId'
+    | '/api/public/payments/optgateway'
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
@@ -928,6 +953,7 @@ export interface RootRouteChildren {
   ApiPublicCoinsPlayRefundsRoute: typeof ApiPublicCoinsPlayRefundsRoute
   ApiPublicModerationRunRoute: typeof ApiPublicModerationRunRoute
   ApiPublicOgPostIdRoute: typeof ApiPublicOgPostIdRoute
+  ApiPublicPaymentsOptgatewayRoute: typeof ApiPublicPaymentsOptgatewayRoute
   ApiPublicPushCallActionRoute: typeof ApiPublicPushCallActionRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicPushReceiptRoute: typeof ApiPublicPushReceiptRoute
@@ -1126,6 +1152,13 @@ declare module '@tanstack/react-router' {
       path: '/assistant'
       fullPath: '/assistant'
       preLoaderRoute: typeof AuthenticatedAssistantRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/booster': {
+      id: '/_authenticated/booster'
+      path: '/booster'
+      fullPath: '/booster'
+      preLoaderRoute: typeof AuthenticatedBoosterRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/cadeaux': {
@@ -1387,6 +1420,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOgPostIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/payments/optgateway': {
+      id: '/api/public/payments/optgateway'
+      path: '/api/public/payments/optgateway'
+      fullPath: '/api/public/payments/optgateway'
+      preLoaderRoute: typeof ApiPublicPaymentsOptgatewayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/push/call-action': {
       id: '/api/public/push/call-action'
       path: '/api/public/push/call-action'
@@ -1443,6 +1483,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAmisRoute: typeof AuthenticatedAmisRoute
   AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
+  AuthenticatedBoosterRoute: typeof AuthenticatedBoosterRoute
   AuthenticatedCadeauxRoute: typeof AuthenticatedCadeauxRoute
   AuthenticatedCoinsRoute: typeof AuthenticatedCoinsRoute
   AuthenticatedCommunicationRoute: typeof AuthenticatedCommunicationRoute
@@ -1474,6 +1515,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAmisRoute: AuthenticatedAmisRoute,
   AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,
+  AuthenticatedBoosterRoute: AuthenticatedBoosterRoute,
   AuthenticatedCadeauxRoute: AuthenticatedCadeauxRoute,
   AuthenticatedCoinsRoute: AuthenticatedCoinsRoute,
   AuthenticatedCommunicationRoute: AuthenticatedCommunicationRoute,
@@ -1544,6 +1586,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCoinsPlayRefundsRoute: ApiPublicCoinsPlayRefundsRoute,
   ApiPublicModerationRunRoute: ApiPublicModerationRunRoute,
   ApiPublicOgPostIdRoute: ApiPublicOgPostIdRoute,
+  ApiPublicPaymentsOptgatewayRoute: ApiPublicPaymentsOptgatewayRoute,
   ApiPublicPushCallActionRoute: ApiPublicPushCallActionRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicPushReceiptRoute: ApiPublicPushReceiptRoute,

@@ -450,6 +450,91 @@ export type Database = {
           },
         ]
       }
+      boost_campaigns: {
+        Row: {
+          amount_minor: number
+          audience_country: string | null
+          checkout_url: string | null
+          created_at: string
+          currency: string
+          days: number
+          ends_at: string | null
+          exponent: number
+          external_reference: string | null
+          id: string
+          paid_at: string | null
+          post_id: string
+          provider: string
+          request_id: string
+          session_id: string | null
+          starts_at: string | null
+          status: string
+          test: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          audience_country?: string | null
+          checkout_url?: string | null
+          created_at?: string
+          currency: string
+          days: number
+          ends_at?: string | null
+          exponent?: number
+          external_reference?: string | null
+          id?: string
+          paid_at?: string | null
+          post_id: string
+          provider: string
+          request_id: string
+          session_id?: string | null
+          starts_at?: string | null
+          status?: string
+          test: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_minor?: number
+          audience_country?: string | null
+          checkout_url?: string | null
+          created_at?: string
+          currency?: string
+          days?: number
+          ends_at?: string | null
+          exponent?: number
+          external_reference?: string | null
+          id?: string
+          paid_at?: string | null
+          post_id?: string
+          provider?: string
+          request_id?: string
+          session_id?: string | null
+          starts_at?: string | null
+          status?: string
+          test?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boost_campaigns_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boost_campaigns_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       coin_channels: {
         Row: {
           channel: string
@@ -4389,6 +4474,40 @@ export type Database = {
       }
       ai_admin_state: { Args: Record<PropertyKey, never>; Returns: Json }
       assert_step_up: { Args: Record<PropertyKey, never>; Returns: undefined }
+      boost_create: {
+        Args: {
+          _amount_minor: number
+          _country: string
+          _currency: string
+          _days: number
+          _post: string
+          _provider: string
+          _request: string
+          _test: boolean
+          _user: string
+        }
+        Returns: Json
+      }
+      boost_settle: {
+        Args: {
+          _amount_minor: number
+          _currency: string
+          _id: string
+          _provider: string
+          _reference: string
+        }
+        Returns: boolean
+      }
+      boost_state: {
+        Args: {
+          _id: string
+          _provider: string
+          _session?: string
+          _state: string
+          _url?: string
+        }
+        Returns: undefined
+      }
       can_join_live: { Args: { _id: string }; Returns: boolean }
       can_view_post: {
         Args: {

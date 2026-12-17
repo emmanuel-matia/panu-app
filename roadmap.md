@@ -536,7 +536,10 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 ## Refonte globale de l'interface (demande du 17 déc. 2026)
 - [x] Accueil : stories, accès rapides compacts (Studio IA dedans), fil multiformat, tendances après deux publications ; vidéo en carte ouvrant le lecteur immersif.
 - [x] Lecteur : colonne Profil +, J'aime, Commentaires, Enregistrer, Remixer, Partager, Ce son, Cadeau ; boutons en double retirés.
-- [ ] Booster (audience, budget, durée, paiement réel, suivi, statistiques) — paiement direct Mobile Money ou carte choisi ; attend un prestataire de paiement sous contrat choisi par le fondateur (Lovable Payments indisponible en RDC).
+- [x] OPTGateway relié en mode test (clé de test, fondateur seul) : achat de PANU Coins et paiement d'une campagne Booster essayés (réussi, refusé, annulé) le 17 déc. 2026.
+- [ ] OPTGateway : secret `OPTGATEWAY_WEBHOOK_SECRET` et adresse de confirmation à enregistrer dans l'espace marchand, puis essai d'une confirmation automatique — attend le fondateur.
+- [ ] Booster : diffusion des publications boostées dans le fil, statistiques réelles, bouton sur les publications, limites de budget à confirmer — non construits.
+- [ ] OPTGateway en production (clé live, ouverture aux membres) — uniquement sur demande du fondateur.
 - [x] Bouton Cadeau du lecteur : gardé en bas de la colonne (confirmé).
 - [ ] Albums / carrousels photo et publications mixtes (une publication ne porte aujourd'hui qu'un seul fichier).
 - [ ] Recommandations selon les intérêts et la diversité des créateurs (le fil vidéo mélange aujourd'hui suivis, populaires et récents).

@@ -610,6 +610,13 @@
       "when": 1797497006618,
       "tag": "0086_sport_matches_cache_quota",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797523847941,
+      "tag": "0087_optgateway_test_channel_boost_campaigns",
+      "breakpoints": true
     }
   ]
 }
