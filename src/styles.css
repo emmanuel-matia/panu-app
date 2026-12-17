@@ -342,22 +342,19 @@
 .immersive-video .post-actions button { color: var(--color-on-media); }
 .immersive-video .post-shade { background: linear-gradient(to bottom, var(--color-media-scrim), transparent); }
 .immersive-video .post-shade + .post-shade { background: linear-gradient(to top, var(--color-media-scrim), transparent); }
-.immersive-video .post-caption { bottom: 4.75rem; padding: 0 5rem .5rem 1rem; }
-.immersive-video .post-actions { bottom: 9rem; gap: .85rem; }
+.immersive-video .post-caption { bottom: 1rem; padding: 0 5rem .5rem 1rem; }
+.immersive-video .post-actions { bottom: 1.5rem; gap: .8rem; }
 .immersive-video .post-actions > span { font-size: .625rem; }
-.immersive-video .post-playback-controls { bottom: 4.75rem; }
+.immersive-video .post-playback-controls { top: 4rem; bottom: auto; left: .75rem; right: auto; }
 .immersive-video .post-playback-controls button { color: var(--color-on-media); background: var(--color-media-scrim); }
 .immersive-video .post-playback-controls span { color: var(--color-on-media); }
 .immersive-video .post-seek { bottom: .35rem; }
-.immersive-video .post-bottom-actions { bottom: 1.1rem; }
 .post-media-box:fullscreen { width: 100vw; height: 100dvh; background: var(--background); }
 .post-media-box:fullscreen .post-media { object-fit: contain !important; }
 
 @media (max-height: 700px) {
-  .immersive-video .post-actions { gap: .45rem; bottom: 7.5rem; }
+  .immersive-video .post-actions { gap: .4rem; bottom: 1.25rem; }
   .immersive-video .post-actions button svg { width: 1.5rem; height: 1.5rem; }
-  .immersive-video .post-caption { bottom: 4.35rem; }
-  .immersive-video .post-replay-top { display: none; }
 }
 
 /* LIVE plein écran : la vidéo occupe tout l'écran, les commandes flottent par-dessus sans encadré. */

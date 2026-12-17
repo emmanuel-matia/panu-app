@@ -532,3 +532,12 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [x] Mémoire des matchs, récupération API-Football sous quota, page à cinq onglets, fiche de match, actualisation automatique et manuelle, raccourci de l’accueil (essayé à 360 px et 1280 px).
 - [ ] Rubrique de gestion du sport dans l’espace Fondateur (en attente de la demande du fondateur).
 - [ ] Classements et statistiques avancées (indisponibles sur l’offre gratuite du fournisseur).
+
+## Refonte globale de l'interface (demande du 17 déc. 2026)
+- [x] Accueil : stories, accès rapides compacts (Studio IA dedans), fil multiformat, tendances après deux publications ; vidéo en carte ouvrant le lecteur immersif.
+- [x] Lecteur : colonne Profil +, J'aime, Commentaires, Enregistrer, Remixer, Partager, Ce son, Cadeau ; boutons en double retirés.
+- [ ] Booster (audience, budget, durée, paiement réel, suivi, statistiques) — attend le choix du moyen de paiement par le fondateur.
+- [ ] Bouton Cadeau du lecteur — attend la réponse du fondateur (gardé en bas en attendant).
+- [ ] Albums / carrousels photo et publications mixtes (une publication ne porte aujourd'hui qu'un seul fichier).
+- [ ] Recommandations selon les intérêts et la diversité des créateurs (le fil vidéo mélange aujourd'hui suivis, populaires et récents).
+- [ ] Audit de compatibilité Android / iOS / tablettes et nouvel AAB (site.panu.app) ; essais sur appareils physiques à faire par le fondateur.

@@ -8,7 +8,6 @@ import { HomeShortcuts } from "@/components/home/HomeShortcuts";
 import { LiveNowRow } from "@/components/home/LiveNowRow";
 import { StoriesRow } from "@/components/home/StoriesRow";
 import { HomeSportBanner, HomeTrends } from "@/components/home/HomeEditorial";
-import { StudioIaBar } from "@/components/home/StudioIaBar";
 import { AppShell } from "@/components/layout/AppShell";
 import { VideoPostList } from "@/components/video/VideoPostList";
 import { useAuth } from "@/hooks/useAuth";
@@ -56,12 +55,10 @@ function AccueilPage() {
         <StoriesRow />
         <LiveNowRow />
         <HomeShortcuts trending={trending} />
-        <StudioIaBar />
-        <HomeSportBanner />
-        <HomeTrends />
       </div>
       <VideoPostList
         social
+        interlude={<div className="py-1"><HomeTrends /><HomeSportBanner /></div>}
         mode={trending ? "trending" : "recent"}
         emptyTitle={trending ? "Aucune tendance pour le moment" : "Aucun contenu pour le moment"}
         emptyDescription={
