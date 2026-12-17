@@ -537,7 +537,8 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [x] Accueil : stories, accès rapides compacts (Studio IA dedans), fil multiformat, tendances après deux publications ; vidéo en carte ouvrant le lecteur immersif.
 - [x] Lecteur : colonne Profil +, J'aime, Commentaires, Enregistrer, Remixer, Partager, Ce son, Cadeau ; boutons en double retirés.
 - [x] OPTGateway relié en mode test (clé de test, fondateur seul) : achat de PANU Coins et paiement d'une campagne Booster essayés (réussi, refusé, annulé) le 17 déc. 2026.
-- [ ] OPTGateway : secret `OPTGATEWAY_WEBHOOK_SECRET` et adresse de confirmation à enregistrer dans l'espace marchand, puis essai d'une confirmation automatique — attend le fondateur.
+- [x] OPTGateway : secret de signature enregistré, adresse de confirmation ajoutée par le fondateur et test marchand reçu sur le site publié (POST du 17 déc. 2026 à 16:42:16 UTC → 200).
+- [ ] OPTGateway : vérifier un nouvel achat Sandbox confirmé automatiquement, sans retour marchand ni bouton « Vérifier le paiement », puis une campagne test — attend un paiement test du fondateur ; le test marchand seul ne prouve pas le règlement d'un achat.
 - [ ] Booster : diffusion des publications boostées dans le fil, statistiques réelles, bouton sur les publications, limites de budget à confirmer — non construits.
 - [ ] OPTGateway en production (clé live, ouverture aux membres) — uniquement sur demande du fondateur.
 - [x] Bouton Cadeau du lecteur : gardé en bas de la colonne (confirmé).
