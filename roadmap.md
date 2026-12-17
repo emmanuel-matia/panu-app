@@ -536,8 +536,8 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 ## Refonte globale de l'interface (demande du 17 déc. 2026)
 - [x] Accueil : stories, accès rapides compacts (Studio IA dedans), fil multiformat, tendances après deux publications ; vidéo en carte ouvrant le lecteur immersif.
 - [x] Lecteur : colonne Profil +, J'aime, Commentaires, Enregistrer, Remixer, Partager, Ce son, Cadeau ; boutons en double retirés.
-- [ ] Booster (audience, budget, durée, paiement réel, suivi, statistiques) — attend le choix du moyen de paiement par le fondateur.
-- [ ] Bouton Cadeau du lecteur — attend la réponse du fondateur (gardé en bas en attendant).
+- [ ] Booster (audience, budget, durée, paiement réel, suivi, statistiques) — paiement direct Mobile Money ou carte choisi ; attend un prestataire de paiement sous contrat choisi par le fondateur (Lovable Payments indisponible en RDC).
+- [x] Bouton Cadeau du lecteur : gardé en bas de la colonne (confirmé).
 - [ ] Albums / carrousels photo et publications mixtes (une publication ne porte aujourd'hui qu'un seul fichier).
 - [ ] Recommandations selon les intérêts et la diversité des créateurs (le fil vidéo mélange aujourd'hui suivis, populaires et récents).
 - [ ] Audit de compatibilité Android / iOS / tablettes et nouvel AAB (site.panu.app) ; essais sur appareils physiques à faire par le fondateur.
