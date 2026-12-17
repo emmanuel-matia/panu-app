@@ -22,6 +22,11 @@ export const Route = createFileRoute("/api/public/payments/optgateway")({
         if (!data) return Response.json({ received: true, handled: false });
         const { syncCoinOrder } = await import("@/lib/coin-settlement.server");
         await syncCoinOrder(coinOrderSchema.parse(data));
+      } else if (target.kind === "plan") {
+        const { loadPlan, syncPlan } = await import("@/lib/plans.server");
+        const subscription = await loadPlan(target.id);
+        if (!subscription) return Response.json({ received: true, handled: false });
+        await syncPlan(subscription);
       } else {
         const { loadBoost, syncBoost } = await import("@/lib/boost.server");
         const campaign = await loadBoost(target.id);

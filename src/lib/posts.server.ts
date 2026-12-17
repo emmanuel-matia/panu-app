@@ -1,5 +1,6 @@
 import type { Database } from "@/integrations/supabase/types";
 
+import { premiumState } from "./plan-rules";
 import type { FeedPost } from "./posts.functions";
 import { AVATAR_THUMB_PX, signStoragePaths,createViewerServerClient } from "./supabase-public.server";
 
@@ -13,10 +14,15 @@ export async function mapPostRows(rows: PostRow[]): Promise<FeedPost[]> {
   // Badge Panu Verified : décidé par le serveur uniquement.
   const {data:badges}=await createViewerServerClient().rpc('verified_badges',{_ids:[...new Set(rows.map(r=>r.author_id))]});
   const verified=new Set((badges??[]) as string[]);
+  // Contenu réservé : la base dit quelles publications le sont et si ce visiteur en est exclu ; sans réponse, rien n'est signé.
+  const {data:premiumRows,error:premiumError}=await createViewerServerClient().rpc('post_premium',{_ids:rows.map(r=>r.id)});
+  if(premiumError)throw new Error('Publications indisponibles pour le moment.');
+  const premium=(id:string)=>premiumState(id,premiumRows??[]);
+  const open=rows.filter(r=>!premium(r.id).locked);
   const [media, avatars] = await Promise.all([
     signStoragePaths(
       "videos",
-      rows.flatMap((r) => [
+      open.flatMap((r) => [
         { path: r.media_path as string | null, ownerId: r.author_id },
         { path: r.cover_path, ownerId: r.author_id },
       ]),
@@ -39,10 +45,11 @@ export async function mapPostRows(rows: PostRow[]): Promise<FeedPost[]> {
     authorVerified: verified.has(r.author_id),
     title: r.title,
     caption: r.caption,
-    mediaPath: (r.media_path as string | null) ?? null,
-    mediaUrl: r.media_path ? (media.get(r.media_path) ?? null) : null,
-    coverPath: r.cover_path,
-    coverUrl: r.cover_path ? (media.get(r.cover_path) ?? null) : null,
+    ...premium(r.id),
+    mediaPath: premium(r.id).locked ? null : ((r.media_path as string | null) ?? null),
+    mediaUrl: r.media_path && !premium(r.id).locked ? (media.get(r.media_path) ?? null) : null,
+    coverPath: premium(r.id).locked ? null : r.cover_path,
+    coverUrl: r.cover_path && !premium(r.id).locked ? (media.get(r.cover_path) ?? null) : null,
     mediaDuration: r.media_duration,
     category: r.category,
     trimStart: r.trim_start,

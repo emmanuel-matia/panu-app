@@ -2524,6 +2524,33 @@ export type Database = {
           },
         ]
       }
+      payment_testers: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_testers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payout_minimums: {
         Row: {
           currency: string
@@ -2725,6 +2752,81 @@ export type Database = {
             foreignKeyName: "phone_lookup_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plan_subscriptions: {
+        Row: {
+          amount_minor: number
+          checkout_url: string | null
+          created_at: string
+          currency: string
+          days: number
+          ends_at: string | null
+          exponent: number
+          external_reference: string | null
+          id: string
+          paid_at: string | null
+          plan: string
+          provider: string
+          request_id: string
+          session_id: string | null
+          starts_at: string | null
+          status: string
+          test: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          checkout_url?: string | null
+          created_at?: string
+          currency: string
+          days: number
+          ends_at?: string | null
+          exponent?: number
+          external_reference?: string | null
+          id?: string
+          paid_at?: string | null
+          plan: string
+          provider: string
+          request_id: string
+          session_id?: string | null
+          starts_at?: string | null
+          status?: string
+          test: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_minor?: number
+          checkout_url?: string | null
+          created_at?: string
+          currency?: string
+          days?: number
+          ends_at?: string | null
+          exponent?: number
+          external_reference?: string | null
+          id?: string
+          paid_at?: string | null
+          plan?: string
+          provider?: string
+          request_id?: string
+          session_id?: string | null
+          starts_at?: string | null
+          status?: string
+          test?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -3005,6 +3107,7 @@ export type Database = {
           kind: string
           media_duration: number | null
           overlay_text: string | null
+          premium_only: boolean
           remix_of: string | null
           source: string
           title: string
@@ -3030,6 +3133,7 @@ export type Database = {
           kind?: string
           media_duration?: number | null
           overlay_text?: string | null
+          premium_only?: boolean
           remix_of?: string | null
           source?: string
           title?: string
@@ -3054,6 +3158,7 @@ export type Database = {
           kind?: string
           media_duration?: number | null
           overlay_text?: string | null
+          premium_only?: boolean
           remix_of?: string | null
           source?: string
           title?: string
@@ -5139,6 +5244,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      my_payment_access: { Args: Record<PropertyKey, never>; Returns: Json }
       my_push_devices: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -5156,6 +5262,20 @@ export type Database = {
         Returns: string
       }
       owner_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
+      payment_test_access: { Args: { _uid: string }; Returns: boolean }
+      payment_tester_list: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          display_name: string
+          user_id: string
+          username: string
+        }[]
+      }
+      payment_tester_set: {
+        Args: { _on: boolean; _username: string }
+        Returns: undefined
+      }
       payout_admin_decide: {
         Args: {
           _action: string
@@ -5197,6 +5317,51 @@ export type Database = {
       }
       payout_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       phone_key: { Args: { _raw: string }; Returns: string }
+      plan_create: {
+        Args: {
+          _amount_minor: number
+          _currency: string
+          _days: number
+          _plan: string
+          _provider: string
+          _request: string
+          _test: boolean
+          _user: string
+        }
+        Returns: Json
+      }
+      plan_current: { Args: { _uid: string }; Returns: string }
+      plan_settle: {
+        Args: {
+          _amount_minor: number
+          _currency: string
+          _id: string
+          _provider: string
+          _reference: string
+        }
+        Returns: boolean
+      }
+      plan_state: {
+        Args: {
+          _id: string
+          _provider: string
+          _session?: string
+          _state: string
+          _url?: string
+        }
+        Returns: undefined
+      }
+      post_premium: {
+        Args: { _ids: string[] }
+        Returns: {
+          locked: boolean
+          post_id: string
+        }[]
+      }
+      post_set_premium: {
+        Args: { _on: boolean; _post: string }
+        Returns: undefined
+      }
       post_view_counts: {
         Args: { _ids: string[] }
         Returns: {

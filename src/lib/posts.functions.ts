@@ -16,6 +16,9 @@ export type FeedPost = {
   authorDisplayName: string;
   authorAvatarUrl: string | null;
   authorLocation: string | null;
+  /** Réservée aux abonnés Premium / Pro ; `locked` : ce visiteur n'y a pas accès (aucun lien de média n'est alors fourni). */
+  premiumOnly: boolean;
+  locked: boolean;
   /** Compte certifié Panu Verified (décidé par le serveur). */
   authorVerified: boolean;
   title: string;

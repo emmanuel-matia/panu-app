@@ -3,9 +3,12 @@ import { BoostPage } from "@/features/boost/BoostPage";
 
 export const Route = createFileRoute("/_authenticated/booster")({
   // `campagne`: campaign to check when the payer comes back from the payment page.
-  validateSearch: (search: Record<string, unknown>): { campagne?: string } => {
-    const id = search["campagne"];
-    return typeof id === "string" && /^[0-9a-f-]{36}$/.test(id) ? { campagne: id } : {};
+  // `publication`: post preselected when the author taps Booster on it.
+  validateSearch: (search: Record<string, unknown>): { campagne?: string; publication?: string } => {
+    const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/.test(v) ? v : undefined);
+    const campagne = uuid(search["campagne"]);
+    const publication = uuid(search["publication"]);
+    return { ...(campagne ? { campagne } : {}), ...(publication ? { publication } : {}) };
   },
   head: () => ({ meta: [
     { title: "Booster — Promouvoir une publication sur PANU" },

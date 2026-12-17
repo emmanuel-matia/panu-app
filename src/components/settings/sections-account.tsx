@@ -291,14 +291,15 @@ export function SubscriptionsSection() {
           </div>
           <div className="rounded-xl border border-border p-3">
             <p className="text-sm font-semibold text-foreground">Premium</p>
-            <p className="text-xs text-muted-foreground">Pas encore disponible : avantages et tarifs publiés à l'ouverture.</p>
+            <p className="text-xs text-muted-foreground">En mode test : réservé pour l'instant au fondateur et à ses testeurs.</p>
           </div>
           <div className="rounded-xl border border-border p-3">
             <p className="text-sm font-semibold text-foreground">Pro</p>
-            <p className="text-xs text-muted-foreground">Pas encore disponible : avantages et tarifs publiés à l'ouverture.</p>
+            <p className="text-xs text-muted-foreground">En mode test : réservé pour l'instant au fondateur et à ses testeurs.</p>
           </div>
         </div>
-        <Note>Aucun système de paiement n'est actif : aucune souscription, renouvellement ni résiliation n'est possible pour l'instant.</Note>
+        <Link to="/abonnement" className="block text-sm font-medium text-accent underline">Voir Premium et Pro, et mes paiements d'abonnement</Link>
+        <Note>Les abonnements sont en mode test : aucun argent réel n'est débité et il n'y a pas de renouvellement automatique.</Note>
       </Card>
       <Card title="Historique des crédits">
         {d && d.tx.length > 0 ? (
@@ -315,7 +316,7 @@ export function SubscriptionsSection() {
         )}
       </Card>
       <Card title="Historique des abonnements et des paiements">
-        <Note>Aucun abonnement payant ni paiement enregistré.</Note>
+        <Link to="/abonnement" className="block text-sm font-medium text-accent underline">Voir mes paiements d'abonnement</Link>
       </Card>
     </>
   );

@@ -33,6 +33,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReglesCommunauteRouteImport } from './routes/regles-communaute'
 import { Route as ReinitialiserMotDePasseRouteImport } from './routes/reinitialiser-mot-de-passe'
 import { Route as SuppressionCompteRouteImport } from './routes/suppression-compte'
+import { Route as AuthenticatedAbonnementRouteImport } from './routes/_authenticated/abonnement'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAmisRouteImport } from './routes/_authenticated/amis'
 import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
@@ -202,6 +203,11 @@ const SuppressionCompteRoute = SuppressionCompteRouteImport.update({
   id: '/suppression-compte',
   path: '/suppression-compte',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAbonnementRoute = AuthenticatedAbonnementRouteImport.update({
+  id: '/abonnement',
+  path: '/abonnement',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
@@ -490,6 +496,7 @@ export interface FileRoutesByFullPath {
   '/regles-communaute': typeof ReglesCommunauteRoute
   '/reinitialiser-mot-de-passe': typeof ReinitialiserMotDePasseRoute
   '/suppression-compte': typeof SuppressionCompteRoute
+  '/abonnement': typeof AuthenticatedAbonnementRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/amis': typeof AuthenticatedAmisRoute
   '/assistant': typeof AuthenticatedAssistantRoute
@@ -564,6 +571,7 @@ export interface FileRoutesByTo {
   '/regles-communaute': typeof ReglesCommunauteRoute
   '/reinitialiser-mot-de-passe': typeof ReinitialiserMotDePasseRoute
   '/suppression-compte': typeof SuppressionCompteRoute
+  '/abonnement': typeof AuthenticatedAbonnementRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/amis': typeof AuthenticatedAmisRoute
   '/assistant': typeof AuthenticatedAssistantRoute
@@ -640,6 +648,7 @@ export interface FileRoutesById {
   '/regles-communaute': typeof ReglesCommunauteRoute
   '/reinitialiser-mot-de-passe': typeof ReinitialiserMotDePasseRoute
   '/suppression-compte': typeof SuppressionCompteRoute
+  '/_authenticated/abonnement': typeof AuthenticatedAbonnementRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/amis': typeof AuthenticatedAmisRoute
   '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
@@ -716,6 +725,7 @@ export interface FileRouteTypes {
     | '/regles-communaute'
     | '/reinitialiser-mot-de-passe'
     | '/suppression-compte'
+    | '/abonnement'
     | '/admin'
     | '/amis'
     | '/assistant'
@@ -790,6 +800,7 @@ export interface FileRouteTypes {
     | '/regles-communaute'
     | '/reinitialiser-mot-de-passe'
     | '/suppression-compte'
+    | '/abonnement'
     | '/admin'
     | '/amis'
     | '/assistant'
@@ -865,6 +876,7 @@ export interface FileRouteTypes {
     | '/regles-communaute'
     | '/reinitialiser-mot-de-passe'
     | '/suppression-compte'
+    | '/_authenticated/abonnement'
     | '/_authenticated/admin'
     | '/_authenticated/amis'
     | '/_authenticated/assistant'
@@ -1132,6 +1144,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/suppression-compte'
       preLoaderRoute: typeof SuppressionCompteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/abonnement': {
+      id: '/_authenticated/abonnement'
+      path: '/abonnement'
+      fullPath: '/abonnement'
+      preLoaderRoute: typeof AuthenticatedAbonnementRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin': {
       id: '/_authenticated/admin'
@@ -1480,6 +1499,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAbonnementRoute: typeof AuthenticatedAbonnementRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAmisRoute: typeof AuthenticatedAmisRoute
   AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
@@ -1512,6 +1532,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAbonnementRoute: AuthenticatedAbonnementRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAmisRoute: AuthenticatedAmisRoute,
   AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,

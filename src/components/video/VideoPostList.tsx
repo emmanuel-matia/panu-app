@@ -8,6 +8,8 @@ import {
   Flag,
   Gauge,
   Gift,
+  Lock,
+  Rocket,
   Heart,
   Loader2,
   MapPin,
@@ -35,6 +37,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { FollowButton } from "@/components/profile/FollowButton";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { useAuth } from "@/hooks/useAuth";
+import { usePaymentAccess } from "@/hooks/usePaymentAccess";
 import { useSettings } from "@/hooks/useSettings";
 import { uploadVideoThumbnail } from "@/lib/video-thumbnail";
 import { supabase } from "@/integrations/supabase/client";
@@ -156,6 +159,9 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
   const [showComments, setShowComments] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [gifting, setGifting] = useState(false);
+  const [reserving, setReserving] = useState(false);
+  const access = usePaymentAccess();
+  const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const [liked, setLiked] = useState(post.likedByMe);
   const [likes, setLikes] = useState(post.likesCount);
@@ -445,6 +451,15 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
     void navigate({ to: "/creer/remix", search: { source: post.id, mode } });
   }
 
+  async function togglePremium() {
+    setMenuOpen(false);
+    setReserving(true);
+    const { error: failure } = await supabase.rpc("post_set_premium", { _post: post.id, _on: !post.premiumOnly });
+    setReserving(false);
+    if (failure) { toast.error(failure.message); return; }
+    toast.success(post.premiumOnly ? "Publication ouverte à tous" : "Publication réservée aux abonnés Premium");
+    await queryClient.invalidateQueries({ queryKey: ["posts"] });
+  }
   async function handleDelete() {
     setMenuOpen(false);
     if (!window.confirm("Supprimer définitivement cette publication ?")) return;
@@ -472,7 +487,13 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
           data-fit={isVideo ? fit : undefined}
           style={ratio ? ({ "--media-ar": String(ratio) } as React.CSSProperties) : undefined}
         >
-        {preview ? (
+        {post.locked ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface-gradient px-6 text-center">
+            <span className="flex size-14 items-center justify-center rounded-full bg-media-scrim text-gold"><Lock className="size-7" aria-hidden /></span>
+            <p className="text-sm font-semibold text-foreground">{isImage ? "Photo réservée" : "Vidéo réservée"} aux abonnés Premium</p>
+            <Link to="/abonnement" className="rounded-full bg-gold px-4 py-2 text-sm font-semibold text-gold-foreground">Voir les offres</Link>
+          </div>
+        ) : preview ? (
           <Link to="/p/$postId" params={{ postId: post.id }} aria-label={`Regarder la vidéo${post.title ? ` « ${post.title} »` : ""} de ${post.authorDisplayName}`} className="absolute inset-0 block">
             {post.coverUrl ? (
               <img src={post.coverUrl} alt="" loading="lazy" decoding="async" className="post-media absolute inset-0 size-full object-cover" />
@@ -676,6 +697,16 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
                   >
                     <PencilLine className="size-4" /> Modifier
                   </button>
+                  {access.test ? (
+                    <Link to="/booster" search={{ publication: post.id }} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-foreground hover:bg-muted">
+                      <Rocket className="size-4" /> Booster
+                    </Link>
+                  ) : null}
+                  {(access.test || post.premiumOnly) && (post.kind === "video" || isImage) ? (
+                    <button type="button" disabled={reserving} onClick={() => void togglePremium()} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-foreground hover:bg-muted">
+                      <Lock className="size-4 shrink-0" /> {post.premiumOnly ? "Ouvrir à tous" : "Réserver aux abonnés"}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     disabled={deleting}
@@ -693,6 +724,7 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
         {/* Titre + légende + son */}
         <div className="post-caption absolute inset-x-0 bottom-0 space-y-1.5 pr-20 pb-6 pl-4">
           {isLiveReplay(post.category) ? <span className="inline-flex items-center gap-1 rounded-full bg-live-red px-2.5 py-0.5 text-xs font-semibold text-on-media"><Radio className="size-3.5" aria-hidden />{LIVE_REPLAY_BADGE}</span> : null}
+          {post.premiumOnly ? <span className="mr-1 inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-0.5 text-xs font-semibold text-gold-foreground"><Lock className="size-3.5" aria-hidden />Abonnés Premium</span> : null}
           {post.title ? <h3 className="text-base font-bold break-words text-foreground drop-shadow-md">{post.title}</h3> : null}
           {post.caption ? (
             <p
@@ -765,14 +797,15 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
             solid={isVideo}
             onClick={() => void toggleSave()}
           />
-          {isVideo && (post.allowRemix || isOwner) ? <RailButton icon={Repeat2} label="Remixer" onClick={() => handleRemix()} /> : null}
+          {isVideo && !post.locked && (post.allowRemix || isOwner) ? <RailButton icon={Repeat2} label="Remixer" onClick={() => handleRemix()} /> : null}
+          {isOwner && access.test ? <RailButton icon={Rocket} label="Booster" ariaLabel="Booster cette publication" solid={isVideo} onClick={() => void navigate({ to: "/booster", search: { publication: post.id } })} /> : null}
           <RailButton
             icon={Share2}
             label="Partager"
             solid={isVideo}
             onClick={handleShare}
           />
-          {isVideo && (post.allowRemix || isOwner) ? <RailButton icon={Music2} label="Ce son" ariaLabel="Utiliser ce son" onClick={() => handleRemix("audio")} /> : null}
+          {isVideo && !post.locked && (post.allowRemix || isOwner) ? <RailButton icon={Music2} label="Ce son" ariaLabel="Utiliser ce son" onClick={() => handleRemix("audio")} /> : null}
           {!isOwner ? (
             <RailButton
               icon={Gift}

@@ -19,14 +19,14 @@ const ALL = "tous";
 
 /** Booster : une campagne n’existe comme active qu’après la confirmation du paiement par le prestataire. */
 export function BoostPage() {
-  const { campagne } = route.useSearch();
+  const { campagne, publication } = route.useSearch();
   const navigate = route.useNavigate();
   const fetchBoost = useServerFn(getBoost);
   const start = useServerFn(startBoost);
   const check = useServerFn(verifyBoost);
   const cache = useQueryClient();
   const q = useQuery({ queryKey: ["boost"], queryFn: () => fetchBoost() });
-  const [postId, setPostId] = useState("");
+  const [postId, setPostId] = useState(publication ?? "");
   const [country, setCountry] = useState(ALL);
   const [days, setDays] = useState("3");
   const [budget, setBudget] = useState("");
@@ -63,7 +63,7 @@ export function BoostPage() {
       <Button asChild variant="link" className="h-auto p-0"><Link to="/parametres/$section" params={{ section: "paiements" }}><ArrowLeft />Paiements</Link></Button>
       {q.isPending ? <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-accent" aria-label="Chargement de Booster" /></div> : q.isError || !data ? <p role="alert" className="py-8 text-destructive">Booster n’a pas pu être chargé.</p> : <>
         {data.open ? <section aria-labelledby="boost-new" className="space-y-4">
-          <p role="status" className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-xs leading-relaxed text-foreground">Mode test OPTGateway, réservé au fondateur : aucun argent réel n’est débité. Une campagne payée en test est enregistrée comme « test » et n’est pas encore diffusée dans le fil.</p>
+          <p role="status" className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-xs leading-relaxed text-foreground">Mode test OPTGateway, réservé au fondateur et aux testeurs qu’il a désignés : aucun argent réel n’est débité. Une campagne payée en test est enregistrée comme « test » et n’est pas encore diffusée dans le fil.</p>
           <h2 id="boost-new" className="text-lg font-semibold tracking-normal">Nouvelle campagne</h2>
           {data.posts.length ? <>
             <CoinSelect label="Publication à booster" value={postId} onChange={setPostId} options={data.posts.map((p) => ({ value: p.id, label: `${p.label} · ${new Date(p.date).toLocaleDateString("fr-FR")}` }))} />

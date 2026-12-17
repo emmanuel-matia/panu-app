@@ -617,6 +617,13 @@
       "when": 1797523847941,
       "tag": "0087_optgateway_test_channel_boost_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797527049242,
+      "tag": "0088_payment_testers_plans_premium_posts",
+      "breakpoints": true
     }
   ]
 }

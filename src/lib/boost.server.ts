@@ -26,12 +26,13 @@ export async function loadBoost(id: string, userId?: string): Promise<BoostCampa
   if (error) throw new Error(error.message);
   return data ? boostCampaignSchema.parse(data) : null;
 }
-/** While the key is a sandbox key no money moves, so Booster is open to the founder only. */
-export async function boostOpenFor(userId: string): Promise<boolean> {
+/** While the key is a sandbox key no money moves: test payments are open to the founder and the testers he named, never to all members. */
+export async function paymentTestAccess(userId: string): Promise<boolean> {
   const { optMode } = await import("./optgateway.server");
   if (optMode() !== "test") return false;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.rpc("is_founder", { _uid: userId });
+  const { data, error } = await supabaseAdmin.rpc("payment_test_access", { _uid: userId });
   if (error) throw new Error(error.message);
   return data === true;
 }
+export const boostOpenFor = paymentTestAccess;
