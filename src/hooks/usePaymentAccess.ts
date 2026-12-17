@@ -14,7 +14,8 @@ export function usePaymentAccess(): { test: boolean; plan: "free" | "premium" | 
       const { data, error } = await supabase.rpc("my_payment_access");
       if (error) throw error;
       const value = (data ?? {}) as { test?: unknown; plan?: unknown };
-      return { test: value.test === true, plan: value.plan === "pro" || value.plan === "premium" ? value.plan : ("free" as const) };
+      const plan: "free" | "premium" | "pro" = value.plan === "pro" ? "pro" : value.plan === "premium" ? "premium" : "free";
+      return { test: value.test === true, plan };
     },
   });
   return q.data ?? { test: false, plan: "free" };

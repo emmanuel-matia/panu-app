@@ -161,7 +161,6 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
   const [gifting, setGifting] = useState(false);
   const [reserving, setReserving] = useState(false);
   const access = usePaymentAccess();
-  const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const [liked, setLiked] = useState(post.likedByMe);
   const [likes, setLikes] = useState(post.likesCount);
