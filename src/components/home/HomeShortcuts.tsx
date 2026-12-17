@@ -23,7 +23,7 @@ export function HomeShortcuts({ trending }: { trending: boolean }) {
       </div>
       <div className="grid grid-cols-5 gap-2">
         <Button disabled className={tile} title="PANU TV n’est pas encore disponible"><Tv className="size-6 text-electric" /><span className="text-[0.625rem] sm:text-xs">PANU TV</span><span className="text-[0.5625rem] text-muted-foreground">Bientôt</span></Button>
-        <Button asChild className={tile}><Link to="/decouvrir" search={{ categorie: "Sport" }}><Trophy className="size-6 text-gold" /><span className="text-[0.625rem] sm:text-xs">PANU Sport</span></Link></Button>
+        <Button asChild className={tile}><Link to="/sport"><Trophy className="size-6 text-gold" /><span className="text-[0.625rem] sm:text-xs">PANU Sport</span></Link></Button>
         <Button asChild className={tile}><Link to="/live"><Radio className="size-6 text-destructive" /><span className="text-[0.625rem] sm:text-xs">PANU Live</span></Link></Button>
         <Button disabled className={tile} title="Emploi n’est pas encore disponible"><Briefcase className="size-6 text-electric" /><span className="text-[0.625rem] sm:text-xs">Emploi</span><span className="text-[0.5625rem] text-muted-foreground">Bientôt</span></Button>
         <DropdownMenu>

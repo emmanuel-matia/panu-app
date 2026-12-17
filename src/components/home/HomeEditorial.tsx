@@ -34,7 +34,7 @@ export function HomeSportBanner() {
           <div className="min-w-0 space-y-0.5"><h2 className="flex items-center gap-2 text-lg font-bold"><Trophy className="size-5 text-gold" /> PANU SPORT</h2>
             <p className="text-sm text-muted-foreground">{query.isError ? "Les publications sportives sont indisponibles pour le moment." : query.isPending ? "Chargement des publications sportives…" : "Aucune publication sportive disponible."}</p>
           </div>
-          <Button asChild variant="outline" size="icon" className="shrink-0 rounded-full"><Link to="/decouvrir" search={{ categorie: "Sport" }} aria-label="Découvrir le sport"><ArrowRight /></Link></Button>
+          <Button asChild variant="outline" size="icon" className="shrink-0 rounded-full"><Link to="/sport" aria-label="Ouvrir PANU SPORT"><ArrowRight /></Link></Button>
         </div>
       )}
     </section>

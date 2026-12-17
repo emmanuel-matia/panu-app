@@ -264,3 +264,25 @@ export function statShare(home: string, away: string): number | null {
 }
 
 export type SportFreshness = { syncedAt: string | null; providerError: boolean; quotaReached: boolean };
+export type SportLeague = { id: number; name: string; country: string | null; logo: string | null; total: number; live: number };
+export type SportBoard = { matches: SportMatch[]; leagues: SportLeague[]; freshness: SportFreshness };
+export type SportMatchPage = {
+  match: SportMatch; venue: string | null; referee: string | null;
+  details: SportDetails | null; detailsSyncedAt: string | null; freshness: SportFreshness;
+};
+
+/** Regroupe les matchs par compétition en gardant l'ordre d'apparition. */
+export function groupByLeague(matches: SportMatch[]): { league: SportMatch["league"]; matches: SportMatch[] }[] {
+  const groups = new Map<number, { league: SportMatch["league"]; matches: SportMatch[] }>();
+  for (const match of matches) {
+    const group = groups.get(match.league.id);
+    if (group) group.matches.push(match);
+    else groups.set(match.league.id, { league: match.league, matches: [match] });
+  }
+  return [...groups.values()];
+}
+
+/** Rythme de relecture de l'écran (ms) : rapide seulement quand un match est en cours. */
+export function boardRefetchMs(tab: SportTab, matches: SportMatch[]): number {
+  return tab === "direct" || matches.some((m) => m.phase === "live") ? 60_000 : 300_000;
+}

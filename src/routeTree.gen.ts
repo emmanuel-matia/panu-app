@@ -54,6 +54,8 @@ import { Route as ModelesIndexRouteImport } from './routes/modeles.index'
 import { Route as ModelesSlugRouteImport } from './routes/modeles.$slug'
 import { Route as ModelesMusiqueRouteImport } from './routes/modeles.musique'
 import { Route as PPostIdRouteImport } from './routes/p.$postId'
+import { Route as SportIndexRouteImport } from './routes/sport.index'
+import { Route as SportMatchIdRouteImport } from './routes/sport.$matchId'
 import { Route as StoryStoryIdRouteImport } from './routes/story.$storyId'
 import { Route as AuthenticatedCommunicationParametresRouteImport } from './routes/_authenticated/communication_.parametres'
 import { Route as AuthenticatedCreerCameraRouteImport } from './routes/_authenticated/creer_.camera'
@@ -308,6 +310,16 @@ const PPostIdRoute = PPostIdRouteImport.update({
   path: '/p/$postId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SportIndexRoute = SportIndexRouteImport.update({
+  id: '/sport/',
+  path: '/sport/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SportMatchIdRoute = SportMatchIdRouteImport.update({
+  id: '/sport/$matchId',
+  path: '/sport/$matchId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StoryStoryIdRoute = StoryStoryIdRouteImport.update({
   id: '/story/$storyId',
   path: '/story/$storyId',
@@ -485,8 +497,10 @@ export interface FileRoutesByFullPath {
   '/modeles/$slug': typeof ModelesSlugRoute
   '/modeles/musique': typeof ModelesMusiqueRoute
   '/p/$postId': typeof PPostIdRoute
+  '/sport/$matchId': typeof SportMatchIdRoute
   '/story/$storyId': typeof StoryStoryIdRoute
   '/modeles/': typeof ModelesIndexRoute
+  '/sport/': typeof SportIndexRoute
   '/communication/parametres': typeof AuthenticatedCommunicationParametresRoute
   '/creer/camera': typeof AuthenticatedCreerCameraRoute
   '/creer/montage': typeof AuthenticatedCreerMontageRoute
@@ -555,8 +569,10 @@ export interface FileRoutesByTo {
   '/modeles/$slug': typeof ModelesSlugRoute
   '/modeles/musique': typeof ModelesMusiqueRoute
   '/p/$postId': typeof PPostIdRoute
+  '/sport/$matchId': typeof SportMatchIdRoute
   '/story/$storyId': typeof StoryStoryIdRoute
   '/modeles': typeof ModelesIndexRoute
+  '/sport': typeof SportIndexRoute
   '/communication/parametres': typeof AuthenticatedCommunicationParametresRoute
   '/creer/camera': typeof AuthenticatedCreerCameraRoute
   '/creer/montage': typeof AuthenticatedCreerMontageRoute
@@ -627,8 +643,10 @@ export interface FileRoutesById {
   '/modeles/$slug': typeof ModelesSlugRoute
   '/modeles/musique': typeof ModelesMusiqueRoute
   '/p/$postId': typeof PPostIdRoute
+  '/sport/$matchId': typeof SportMatchIdRoute
   '/story/$storyId': typeof StoryStoryIdRoute
   '/modeles/': typeof ModelesIndexRoute
+  '/sport/': typeof SportIndexRoute
   '/_authenticated/communication_/parametres': typeof AuthenticatedCommunicationParametresRoute
   '/_authenticated/creer_/camera': typeof AuthenticatedCreerCameraRoute
   '/_authenticated/creer_/montage': typeof AuthenticatedCreerMontageRoute
@@ -699,8 +717,10 @@ export interface FileRouteTypes {
     | '/modeles/$slug'
     | '/modeles/musique'
     | '/p/$postId'
+    | '/sport/$matchId'
     | '/story/$storyId'
     | '/modeles/'
+    | '/sport/'
     | '/communication/parametres'
     | '/creer/camera'
     | '/creer/montage'
@@ -769,8 +789,10 @@ export interface FileRouteTypes {
     | '/modeles/$slug'
     | '/modeles/musique'
     | '/p/$postId'
+    | '/sport/$matchId'
     | '/story/$storyId'
     | '/modeles'
+    | '/sport'
     | '/communication/parametres'
     | '/creer/camera'
     | '/creer/montage'
@@ -840,8 +862,10 @@ export interface FileRouteTypes {
     | '/modeles/$slug'
     | '/modeles/musique'
     | '/p/$postId'
+    | '/sport/$matchId'
     | '/story/$storyId'
     | '/modeles/'
+    | '/sport/'
     | '/_authenticated/communication_/parametres'
     | '/_authenticated/creer_/camera'
     | '/_authenticated/creer_/montage'
@@ -896,8 +920,10 @@ export interface RootRouteChildren {
   ModelesSlugRoute: typeof ModelesSlugRoute
   ModelesMusiqueRoute: typeof ModelesMusiqueRoute
   PPostIdRoute: typeof PPostIdRoute
+  SportMatchIdRoute: typeof SportMatchIdRoute
   StoryStoryIdRoute: typeof StoryStoryIdRoute
   ModelesIndexRoute: typeof ModelesIndexRoute
+  SportIndexRoute: typeof SportIndexRoute
   ApiPublicLiveLeaveRoute: typeof ApiPublicLiveLeaveRoute
   ApiPublicCoinsPlayRefundsRoute: typeof ApiPublicCoinsPlayRefundsRoute
   ApiPublicModerationRunRoute: typeof ApiPublicModerationRunRoute
@@ -1228,6 +1254,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PPostIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sport/': {
+      id: '/sport/'
+      path: '/sport'
+      fullPath: '/sport/'
+      preLoaderRoute: typeof SportIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sport/$matchId': {
+      id: '/sport/$matchId'
+      path: '/sport/$matchId'
+      fullPath: '/sport/$matchId'
+      preLoaderRoute: typeof SportMatchIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/story/$storyId': {
       id: '/story/$storyId'
       path: '/story/$storyId'
@@ -1496,8 +1536,10 @@ const rootRouteChildren: RootRouteChildren = {
   ModelesSlugRoute: ModelesSlugRoute,
   ModelesMusiqueRoute: ModelesMusiqueRoute,
   PPostIdRoute: PPostIdRoute,
+  SportMatchIdRoute: SportMatchIdRoute,
   StoryStoryIdRoute: StoryStoryIdRoute,
   ModelesIndexRoute: ModelesIndexRoute,
+  SportIndexRoute: SportIndexRoute,
   ApiPublicLiveLeaveRoute: ApiPublicLiveLeaveRoute,
   ApiPublicCoinsPlayRefundsRoute: ApiPublicCoinsPlayRefundsRoute,
   ApiPublicModerationRunRoute: ApiPublicModerationRunRoute,

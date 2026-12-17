@@ -527,3 +527,8 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [ ] Qualité vidéo réduite en économie de données : demande un service de conversion vidéo (aucun aujourd'hui) — à décider par le fondateur
 - [ ] Vidéo horizontale réelle, envoi d'un cadeau, publication d'un remix, nouveau direct enregistré : non essayés à l'écran
 - [ ] Essai sur un vrai téléphone Android après publication
+
+## PANU SPORT
+- [x] Mémoire des matchs, récupération API-Football sous quota, page à cinq onglets, fiche de match, actualisation automatique et manuelle, raccourci de l’accueil (essayé à 360 px et 1280 px).
+- [ ] Rubrique de gestion du sport dans l’espace Fondateur (en attente de la demande du fondateur).
+- [ ] Classements et statistiques avancées (indisponibles sur l’offre gratuite du fournisseur).

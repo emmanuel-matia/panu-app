@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   detailSyncSeconds, fixtureSchema, fixtureToDetails, fixtureToRow, isActiveMatch, listSyncSeconds, localDayRange,
-  rowToMatch, SPORT_DAILY_LIMIT, SPORT_DETAIL_CAP, SPORT_LIST_CAP, SPORT_TOTAL_CAP, sportMinute, sportPhase, sportStatusLabel, sportTab, statShare,
+  boardRefetchMs, groupByLeague, rowToMatch, SPORT_DAILY_LIMIT, SPORT_DETAIL_CAP, SPORT_LIST_CAP, SPORT_TOTAL_CAP, sportMinute, sportPhase, sportStatusLabel, sportTab, statShare,
 } from "./sport-rules";
 
 const fixture = {
@@ -90,5 +90,22 @@ describe("PANU SPORT", () => {
     expect(new Date(localDayRange(now, 60).start).toISOString()).toBe("2026-12-17T23:00:00.000Z");
     expect(statShare("60%", "40%")).toBe(60);
     expect(statShare("–", "3")).toBeNull();
+  });
+});
+
+describe("affichage du tableau", () => {
+  const match = (id: number, leagueId: number, status: string) => rowToMatch({
+    id, kickoff: "2026-12-17T15:00:00.000Z", status_short: status, elapsed: null, extra: null,
+    league_id: leagueId, league_name: `L${leagueId}`, league_country: null, league_logo: null, league_round: null,
+    home_name: "A", home_logo: null, away_name: "B", away_logo: null, home_goals: null, away_goals: null, score: {},
+  });
+  it("regroupe par compétition sans changer l'ordre", () => {
+    const groups = groupByLeague([match(1, 5, "NS"), match(2, 9, "NS"), match(3, 5, "NS")]);
+    expect(groups.map((g) => [g.league.id, g.matches.map((m) => m.id)])).toEqual([[5, [1, 3]], [9, [2]]]);
+  });
+  it("relit l'écran chaque minute seulement quand un match est en cours", () => {
+    expect(boardRefetchMs("aujourdhui", [match(1, 5, "NS")])).toBe(300_000);
+    expect(boardRefetchMs("aujourdhui", [match(1, 5, "2H")])).toBe(60_000);
+    expect(boardRefetchMs("direct", [])).toBe(60_000);
   });
 });

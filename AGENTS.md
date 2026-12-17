@@ -39,8 +39,7 @@
 - AI templates (`ai_templates`, music studio, browser-rendered clips): rules in `src/components/templates/AGENTS.md`.
 - `tsyringe` is aliased to `src/lib/tsyringe-entry.ts` (nitro alias in `vite.config.ts`, kept via `sideEffects`) — why: @simplewebauthn→x509→tsyringe crashed the Worker (all pages 500). Check new server deps with a worker build.
 - Sharing via `share-link.ts`; `/story/$storyId` via `get_story_share` (media for author/followers only). Feed autoplay muted, `cover_path` poster; data saving in `data-saver-rules.ts`/`useDataMode`, feed avatars 256px.
-- Android: only package `site.panu.app` (`mobile/AGENTS.md`).
-- Play Integrity: rules in `mobile/AGENTS.md`.
+- Android: only package `site.panu.app`; Play Integrity rules too (`mobile/AGENTS.md`).
 - Video player, continuous feed, manual data mode and follow wording: rules in `src/components/video/AGENTS.md` — why: one player for every video.
 - LIVE media: one LiveKit room per stream (`livekit.server.ts`); publish grants server-side only, spectators subscribe-only, gift animations sent by server after `gift_send` — why: no forged rights/gifts.
 - Text posts are `posts.kind='text'` with `video_path` NULL (no generated image); titles are optional everywhere (empty string allowed, ≤100) — why: no fake media box, title never blocks publishing.
@@ -52,3 +51,4 @@
 - AI engine: every generation goes through `runRouted(capability, …)` in `ai-router.server.ts`; provider on/off and per-capability order live in `ai_provider_settings` / `ai_routing` (founder-only `ai_admin_*` RPCs, panel `AiProvidersPanel`), rules in `ai-routing-rules.ts`, one adapter function per provider, attempts logged in `ai_provider_events` (users never see provider error details). Fal.ai and PixVerse are optional and off by default; polling of already-started video jobs ignores the switch. Assistant IA (`assistant.functions.ts`, `/assistant`) stores conversations in `assistant_*` tables written by the server only; attachments are never stored — why: no single provider or key may block PANU, and priorities change without code.
 - Phone sign-in is gated by `PHONE_SIGNIN_AVAILABLE` in `phone-signin-rules.ts` (button hidden, no OTP request while false); flip it only after a real SMS code was received — why: an unconfigured SMS provider made every send fail with a server error.
 - `/bienvenue` is always night-blue via the `.welcome-night` scope in `styles.css` (re-declares the dark tokens); universes not yet open carry `soon` in `WelcomeShowcase.tsx`; its motion toggle stops both decor and carousel — why: theme-independent landing, no promise of unopened modules.
+- PANU SPORT: rules in `src/features/sport/AGENTS.md`.
