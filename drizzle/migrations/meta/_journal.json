@@ -631,6 +631,13 @@
       "when": 1797591966864,
       "tag": "0089_payment_gateway_mode_live_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1797593113590,
+      "tag": "0090_test_coins_reversal",
+      "breakpoints": true
     }
   ]
 }
