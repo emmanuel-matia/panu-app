@@ -1,12 +1,14 @@
-import { optReference } from "./optgateway-rules";
+import { optProviderMode, optReference } from "./optgateway-rules";
 import { planSubscriptionSchema, type PlanSubscription } from "./plan-rules";
 
 /** Reads OPTGateway's own answer for one subscription payment: the period opens only for a succeeded payment of the exact price. */
 export async function syncPlan(row: PlanSubscription): Promise<{ state: string; lastAttemptFailed: boolean }> {
   if (!["pending", "processing"].includes(row.status)) return { state: row.status, lastAttemptFailed: false };
   if (!row.session_id) throw new Error("Ce paiement n’a pas été démarré chez OPTGateway");
+  const mode = optProviderMode(row.provider);
+  if (!mode) throw new Error("Prestataire de paiement inconnu");
   const { readOptOutcome } = await import("./optgateway.server");
-  const outcome = await readOptOutcome(row.session_id, { reference: optReference("plan", row.id), amountMinor: row.amount_minor, exponent: row.exponent, currency: row.currency });
+  const outcome = await readOptOutcome(row.session_id, { mode, reference: optReference("plan", row.id), amountMinor: row.amount_minor, exponent: row.exponent, currency: row.currency });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   if (outcome.state === "succeeded") {
     if (!outcome.paymentId) throw new Error("Paiement confirmé sans référence");

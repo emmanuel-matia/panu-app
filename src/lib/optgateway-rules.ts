@@ -5,14 +5,31 @@ export const OPT_BASE = "https://pay.optgateway.com";
 export const OPT_TEST_PROVIDER = "optgateway_test";
 /** Secret names that may hold the OPTGateway server key; the first one set is used. Never sent to the browser. */
 export const OPT_KEY_ENV = ["OPTGATEWAY_KEY", "Site_panu_production"] as const;
-export const OPT_WEBHOOK_ENV = "OPTGATEWAY_WEBHOOK_SECRET";
+/** Provider code of real payments. A row's provider code alone decides which key reads it: test and live never cross. */
+export const OPT_LIVE_PROVIDER = "optgateway";
+/** Secret names that may hold the live key. It is used only for rows carrying the live provider code. */
+export const OPT_LIVE_KEY_ENV = ["OPTGATEWAY_LIVE_SECRET_KEY"] as const;
+/** Webhook signing secrets: the merchant space may issue one per mode, so a message is accepted when any of them signs it. */
+export const OPT_WEBHOOK_ENVS = ["OPTGATEWAY_WEBHOOK_SECRET", "OPTGATEWAY_LIVE_WEBHOOK_SECRET"] as const;
+export type OptMode = "test" | "live";
+export function optProvider(mode: OptMode): string { return mode === "live" ? OPT_LIVE_PROVIDER : OPT_TEST_PROVIDER; }
+export function optProviderMode(provider: string): OptMode | null { return provider === OPT_LIVE_PROVIDER ? "live" : provider === OPT_TEST_PROVIDER ? "test" : null; }
+/** What the founder's panel announces: Production only when he authorised real payments AND the live key is on the server. */
+export function gatewayMode(input: { liveEnabled: boolean; liveKey: boolean }): "production" | "test" { return input.liveEnabled && input.liveKey ? "production" : "test"; }
+/** Real payments can be authorised only with the live key and a webhook secret in place; turning them off is always possible. */
+export function liveSwitchBlocker(input: { live: boolean; liveKey: boolean; webhook: boolean }): string | null {
+  if (!input.live) return null;
+  if (!input.liveKey) return "La clé de production OPTGateway (OPTGATEWAY_LIVE_SECRET_KEY) n’est pas enregistrée";
+  if (!input.webhook) return "Le secret de confirmation OPTGateway (OPTGATEWAY_WEBHOOK_SECRET) n’est pas enregistré";
+  return null;
+}
 export const OPT_METHODS = ["mobile_money", "illicocash", "card"] as const;
 export type OptKeyMode = "missing" | "test" | "live";
-/** Only a `sk_test_` key opens payments: a live key stays locked until the founder asks for production. */
+/** A key counts only for the mode its prefix names; anything else is treated as absent. */
 export function optKeyMode(key: string | undefined): OptKeyMode {
   const value = key?.trim();
   if (!value) return "missing";
-  return value.startsWith("sk_test_") ? "test" : "live";
+  return value.startsWith("sk_test_") ? "test" : value.startsWith("sk_live_") ? "live" : "missing";
 }
 
 export type OptKind = "coin" | "boost" | "plan";
@@ -22,8 +39,8 @@ export function parseOptReference(reference: unknown): { kind: OptKind; id: stri
   const match = typeof reference === "string" ? new RegExp(`^PANU-(COIN|BOOST|PLAN)-(${UUID})$`).exec(reference) : null;
   return match?.[1] && match[2] ? { kind: match[1].toLowerCase() as OptKind, id: match[2] } : null;
 }
-export function sessionIdFromUrl(url: string | null | undefined): string | null {
-  const match = /^https:\/\/pay\.optgateway\.com\/pay\/(cs_test_[A-Za-z0-9_-]{8,120})$/.exec(url ?? "");
+export function sessionIdFromUrl(url: string | null | undefined, mode: OptMode = "test"): string | null {
+  const match = new RegExp(`^https://pay\\.optgateway\\.com/pay/(cs_${mode}_[A-Za-z0-9_-]{8,120})$`).exec(url ?? "");
   return match?.[1] ?? null;
 }
 /** Where OPTGateway sends the payer back: PANU's own addresses only. */
@@ -50,22 +67,23 @@ export const optPaymentSchema = z.object({
   id: z.string().min(1).max(160), status: z.string(), mode: z.string(), amount: z.string(), currency: z.string(), reference: z.string(),
   converted_from: z.object({ amount: z.string(), currency: z.string() }).partial().nullable().optional(),
   metadata: z.record(z.unknown()).nullable().optional(),
+  fees: z.string().nullable().optional(), operator_fees: z.string().nullable().optional(), fees_paid_by: z.string().nullable().optional(),
 });
 export type OptSession = z.infer<typeof optSessionSchema>;
 export type OptPayment = z.infer<typeof optPaymentSchema>;
-export type OptExpected = { reference: string; amountMinor: string; exponent: number; currency: string };
+export type OptExpected = { mode: OptMode; reference: string; amountMinor: string; exponent: number; currency: string };
 export type OptOutcome = { state: "pending" | "processing" | "succeeded" | "failed" | "cancelled"; paymentId: string | null; lastAttemptFailed: boolean };
 
 function sameMoney(amount: string | undefined, currency: string | undefined, expected: OptExpected): boolean {
   return amount !== undefined && currency === expected.currency && decimalToMinor(amount, expected.exponent) === BigInt(expected.amountMinor).toString();
 }
 /**
- * What PANU may conclude from what OPTGateway answers. `succeeded` needs a completed test session AND its succeeded payment,
- * both for the exact reference, amount and currency. A refused attempt on a session still open is not final: the payer may retry.
+ * What PANU may conclude from what OPTGateway answers. `succeeded` needs a completed session AND its succeeded payment,
+ * both in the expected mode and for the exact reference, amount and currency. A refused attempt on a session still open is not final: the payer may retry.
  */
 export function optOutcome(expected: OptExpected, session: OptSession, payment: OptPayment | null): OptOutcome {
-  if (session.mode !== "test" || session.reference !== expected.reference || !sameMoney(session.amount, session.currency, expected)) throw new Error("Le paiement ne correspond pas à cette demande");
-  const linked = payment !== null && payment.id === session.payment_id && payment.mode === "test" && payment.reference === expected.reference;
+  if (session.mode !== expected.mode || session.reference !== expected.reference || !sameMoney(session.amount, session.currency, expected)) throw new Error("Le paiement ne correspond pas à cette demande");
+  const linked = payment !== null && payment.id === session.payment_id && payment.mode === expected.mode && payment.reference === expected.reference;
   const paid = linked && payment.status === "succeeded" && (sameMoney(payment.amount, payment.currency, expected) || sameMoney(payment.converted_from?.amount, payment.converted_from?.currency, expected));
   const refused = linked && ["failed", "expired", "cancelled"].includes(payment.status);
   const paymentId = linked ? payment.id : null;
@@ -74,6 +92,17 @@ export function optOutcome(expected: OptExpected, session: OptSession, payment: 
   if (session.status === "expired") return { state: "failed", paymentId, lastAttemptFailed: refused };
   if (linked && payment.status === "processing") return { state: "processing", paymentId, lastAttemptFailed: false };
   return { state: "pending", paymentId, lastAttemptFailed: refused };
+}
+
+/**
+ * Net proof of a live payment, only in the one case the provider's fields leave no doubt: fees paid by the customer and no operator fee
+ * withheld, so the merchant receives exactly the price. Any other case returns null and the earnings stay pending.
+ */
+export function optNetProof(payment: OptPayment, expected: OptExpected): { feeMinor: string; netMinor: string } | null {
+  if (expected.mode !== "live" || payment.mode !== "live" || payment.status !== "succeeded" || payment.reference !== expected.reference) return null;
+  if (!sameMoney(payment.amount, payment.currency, expected) || payment.fees_paid_by !== "customer") return null;
+  if (typeof payment.operator_fees !== "string" || decimalToMinor(payment.operator_fees, expected.exponent) !== "0") return null;
+  return { feeMinor: "0", netMinor: BigInt(expected.amountMinor).toString() };
 }
 
 /** OPTGateway-Signature: `t=TIMESTAMP,v1=HEX`, HMAC-SHA256 of `TIMESTAMP.RAW_BODY`, refused after five minutes. */
@@ -92,6 +121,11 @@ export async function verifyOptSignature(header: string | null, rawBody: string,
 }
 
 export const optEventSchema = z.object({ id: z.string().optional(), type: z.string(), data: z.object({ reference: z.string().optional() }).passthrough() });
+/** True when one of the configured secrets signed the message. */
+export async function verifyOptSignatureAny(header: string | null, rawBody: string, secrets: readonly string[], nowSeconds: number): Promise<boolean> {
+  for (const secret of secrets) if (await verifyOptSignature(header, rawBody, secret, nowSeconds)) return true;
+  return false;
+}
 /** What the payer is told after a status check. */
 export function paymentCheckMessage(state: string, lastAttemptFailed: boolean): { tone: "success" | "error" | "info"; text: string } {
   if (state === "succeeded" || state === "active") return { tone: "success", text: "Paiement réussi et confirmé." };

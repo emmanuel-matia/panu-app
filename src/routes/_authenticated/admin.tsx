@@ -17,6 +17,7 @@ import { TemplatesPanel } from "@/components/admin/TemplatesPanel";
 import { SharePanel } from "@/components/admin/SharePanel";
 import { CoinsAdmin } from "@/features/wallet/CoinsAdmin";
 import { PayoutsAdmin } from "@/features/wallet/PayoutsAdmin";
+import { PaymentGatewayAdmin, PaymentModeBanner } from "@/features/wallet/PaymentGatewayAdmin";
 import { VerificationsAdmin } from "@/features/verification/VerificationsAdmin";
 import { GiftsAdmin } from "@/features/gifts/GiftsAdmin";
 import { CommentsPanel, ContentHistoryPanel, ContentPanel } from "@/components/admin/ContentPanel";
@@ -94,7 +95,7 @@ function AdminPage() {
         </Link>
       ) : null}
       {current !== "apercu" ? <h2 className="font-display text-lg font-bold text-foreground">{tabLabel(current)}</h2> : null}
-      {current === "apercu" ? (founder ? <OwnerOverview /> : <OverviewPanel role={role.data} />) : null}
+      {current === "apercu" ? (founder ? <><PaymentModeBanner /><OwnerOverview /></> : <OverviewPanel role={role.data} />) : null}
       {current === "utilisateurs" ? <AccountsPanel role={role.data} permissions={permissions.data ?? []} /> : null}
       {current === "certifications" ? <VerificationsAdmin /> : null}
       {current === "administrateurs" ? <><AdminsPanel /><PermissionsPanel /></> : null}
@@ -104,6 +105,7 @@ function AdminPage() {
       {current === "suppressions" ? <ContentHistoryPanel /> : null}
       {current === "cadeaux" ? <GiftsAdmin /> : null}
       {current === "coins" ? <CoinsAdmin /> : null}
+      {current === "passerelle" ? <PaymentGatewayAdmin /> : null}
       {current === "paiements" ? <PayoutsAdmin /> : null}
       {current === "abonnements" ? <PlansPanel /> : null}
       {current === "ia" ? <AiProvidersPanel /> : null}

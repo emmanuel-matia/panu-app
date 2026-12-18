@@ -1,6 +1,7 @@
 import type { CoinOrder } from "./coins-data";
 import { assertMatchingProof, providerProofSchema } from "./coins-rules";
 import { providerNetProofSchema } from "./gifts-data";
+import { optProviderMode, optReference } from "./optgateway-rules";
 
 /**
  * Reads the provider's own answer for one order and applies it: Coins only for a succeeded payment, once.
@@ -31,4 +32,20 @@ export async function syncCoinOrder(order: CoinOrder): Promise<{ state: string; 
     if (stateError) throw new Error(stateError.message);
   }
   return { state: proof.state, lastAttemptFailed: raw.lastAttemptFailed === true }; // No Coins credited for pending, failed, or cancelled provider responses.
+}
+
+/** A refund is a provider fact: Coins are withdrawn once, only when OPTGateway itself reports the confirmed payment as refunded. */
+export async function syncCoinRefund(order: CoinOrder): Promise<boolean> {
+  const mode = optProviderMode(order.provider);
+  if (!mode || order.status !== "succeeded") return false;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("coin_receipts").select("external_reference").eq("order_id", order.id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return false;
+  const { readOptPayment } = await import("./optgateway.server");
+  const payment = await readOptPayment(mode, data.external_reference);
+  if (payment.id !== data.external_reference || payment.mode !== mode || payment.reference !== optReference("coin", order.id) || payment.status !== "refunded") return false;
+  const { data: done, error: refundError } = await supabaseAdmin.rpc("coin_refund_verified", { _order: order.id, _provider: order.provider, _reference: payment.id, _event: `refund:${payment.id}`, _source: "optgateway", _reason: "payment.refunded", _voided_at: new Date().toISOString() });
+  if (refundError) throw new Error(refundError.message);
+  return done === true;
 }

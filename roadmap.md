@@ -540,7 +540,11 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [x] OPTGateway : secret de signature enregistré, adresse de confirmation ajoutée par le fondateur et test marchand reçu sur le site publié (POST du 17 déc. 2026 à 16:42:16 UTC → 200).
 - [ ] OPTGateway : vérifier un nouvel achat Sandbox confirmé automatiquement, sans retour marchand ni bouton « Vérifier le paiement », puis une campagne test — attend un paiement test du fondateur ; le test marchand seul ne prouve pas le règlement d'un achat.
 - [ ] Booster : diffusion des publications boostées dans le fil, statistiques réelles, bouton sur les publications, limites de budget à confirmer — non construits.
-- [ ] OPTGateway en production (clé live, ouverture aux membres) — uniquement sur demande du fondateur.
+- [x] OPTGateway : confirmation automatique vérifiée le 18 déc. 2026 (achat de test payé sans retour sur PANU : crédité 1 s après le message d'OPTGateway, une seule ligne au portefeuille ; message rejoué, non signé, ancien ; paiement refusé puis annulé).
+- [x] Séparation Test / Production (18 déc. 2026) : clés et historiques distincts, réglage réservé au fondateur avec confirmation de sécurité, panneau « Paiements · Test / Production », testeurs, remboursements OPTGateway. Essai à blanc en base (annulé) et 596 tests.
+- [ ] Paiements réels : attendent l'autorisation du fondateur (étape 1 : son compte seul ; étape 2 : membres). Avant l'étape 1 : publier, vérifier dans l'espace marchand que l'adresse de confirmation est aussi enregistrée en mode live avec le même secret, décider du sort des Coins de test (300 crédités sur le compte fondateur).
+- [ ] Jamais essayé : un paiement réel, un remboursement réel, le net encaissé d'un paiement réel (enregistré seulement si les frais sont payés par le client).
+- [ ] Booster et Premium / Pro : restent en mode test ; paiements non rejoués le 18 déc. (écrans ouverts seulement).
 - [x] Bouton Cadeau du lecteur : gardé en bas de la colonne (confirmé).
 - [ ] Albums / carrousels photo et publications mixtes (une publication ne porte aujourd'hui qu'un seul fichier).
 - [ ] Recommandations selon les intérêts et la diversité des créateurs (le fil vidéo mélange aujourd'hui suivis, populaires et récents).

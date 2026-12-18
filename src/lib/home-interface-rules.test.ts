@@ -8,7 +8,7 @@ const post = (id: string, title: string, category: string): FeedPost => ({
   mediaUrl: null, coverPath: null, coverUrl: null, mediaDuration: null, trimStart: 0, trimEnd: null,
   volume: 1, overlayText: null, source: "upload", allowRemix: false, remixOf: null,
   remixOfUsername: null, remixOfTitle: null, createdAt: "2026-12-02", likesCount: 0, commentsCount: 0,
-  sharesCount: 0, viewsCount: 0, uniqueViewersCount: 0, savesCount: 0, likedByMe: false, savedByMe: false, score: 0,
+  sharesCount: 0, viewsCount: 0, uniqueViewersCount: 0, savesCount: 0, likedByMe: false, savedByMe: false, score: 0, premiumOnly: false, locked: false,
 });
 
 describe("official home rules", () => {

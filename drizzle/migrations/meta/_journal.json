@@ -624,6 +624,13 @@
       "when": 1797527049242,
       "tag": "0088_payment_testers_plans_premium_posts",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797591966864,
+      "tag": "0089_payment_gateway_mode_live_channel",
+      "breakpoints": true
     }
   ]
 }

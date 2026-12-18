@@ -2473,6 +2473,31 @@ export type Database = {
           },
         ]
       }
+      payment_gateway_settings: {
+        Row: {
+          id: boolean
+          live_enabled: boolean
+          live_public: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          live_enabled?: boolean
+          live_public?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          live_enabled?: boolean
+          live_public?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       payment_methods: {
         Row: {
           account_identifier: string
@@ -5262,6 +5287,13 @@ export type Database = {
         Returns: string
       }
       owner_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
+      payment_access: { Args: { _uid: string }; Returns: string }
+      payment_gateway_admin: { Args: Record<PropertyKey, never>; Returns: Json }
+      payment_gateway_set: {
+        Args: { _live: boolean; _public: boolean }
+        Returns: Json
+      }
+      payment_gateway_state: { Args: Record<PropertyKey, never>; Returns: Json }
       payment_test_access: { Args: { _uid: string }; Returns: boolean }
       payment_tester_list: {
         Args: Record<PropertyKey, never>

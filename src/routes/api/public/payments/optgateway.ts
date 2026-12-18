@@ -3,12 +3,12 @@ import { createFileRoute } from "@tanstack/react-router";
 // OPTGateway webhook. The signed message only rings: PANU then reads the payment from OPTGateway itself before crediting or activating anything.
 export const Route = createFileRoute("/api/public/payments/optgateway")({
   server: { handlers: { POST: async ({ request }) => {
-    const { optWebhookSecret } = await import("@/lib/optgateway.server");
-    const { optEventSchema, parseOptReference, verifyOptSignature } = await import("@/lib/optgateway-rules");
-    const secret = optWebhookSecret();
-    if (!secret) return new Response("Webhook not configured", { status: 503 });
+    const { optWebhookSecrets } = await import("@/lib/optgateway.server");
+    const { optEventSchema, parseOptReference, verifyOptSignatureAny } = await import("@/lib/optgateway-rules");
+    const secrets = optWebhookSecrets();
+    if (!secrets.length) return new Response("Webhook not configured", { status: 503 });
     const body = await request.text();
-    if (!(await verifyOptSignature(request.headers.get("optgateway-signature"), body, secret, Date.now() / 1000))) return new Response("Invalid signature", { status: 400 });
+    if (!(await verifyOptSignatureAny(request.headers.get("optgateway-signature"), body, secrets, Date.now() / 1000))) return new Response("Invalid signature", { status: 400 });
     let event;
     try { event = optEventSchema.parse(JSON.parse(body)); } catch { return new Response("Invalid event", { status: 400 }); }
     const target = parseOptReference(event.data.reference);
@@ -20,8 +20,10 @@ export const Route = createFileRoute("/api/public/payments/optgateway")({
         const { data, error } = await supabaseAdmin.from("coin_orders").select("*").eq("id", target.id).maybeSingle();
         if (error) throw new Error(error.message);
         if (!data) return Response.json({ received: true, handled: false });
-        const { syncCoinOrder } = await import("@/lib/coin-settlement.server");
-        await syncCoinOrder(coinOrderSchema.parse(data));
+        const { syncCoinOrder, syncCoinRefund } = await import("@/lib/coin-settlement.server");
+        // A repeated or replayed message is harmless: both paths re-read OPTGateway and the database credits or withdraws once per order.
+        if (event.type === "payment.refunded") await syncCoinRefund(coinOrderSchema.parse(data));
+        else await syncCoinOrder(coinOrderSchema.parse(data));
       } else if (target.kind === "plan") {
         const { loadPlan, syncPlan } = await import("@/lib/plans.server");
         const subscription = await loadPlan(target.id);

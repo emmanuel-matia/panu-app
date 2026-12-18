@@ -31,7 +31,7 @@ export const startPlan = createServerFn({ method: "POST" }).middleware([requireS
     if (subscription.status !== "pending") return { id: subscription.id, url: null };
     const { createOptSession } = await import("./optgateway.server");
     const { getRequestHeader } = await import("@tanstack/react-start/server");
-    const session = await createOptSession({ kind: "plan", id: subscription.id, amountMinor: subscription.amount_minor, exponent: subscription.exponent, currency: subscription.currency, description: `PANU ${offer.label} · ${subscription.days} jours`, returnUrl: `${safeReturnOrigin(getRequestHeader("origin"))}/abonnement?paiement=${subscription.id}` });
+    const session = await createOptSession({ mode: "test", kind: "plan", id: subscription.id, amountMinor: subscription.amount_minor, exponent: subscription.exponent, currency: subscription.currency, description: `PANU ${offer.label} · ${subscription.days} jours`, returnUrl: `${safeReturnOrigin(getRequestHeader("origin"))}/abonnement?paiement=${subscription.id}` });
     const { error: stateError } = await supabaseAdmin.rpc("plan_state", { _id: subscription.id, _provider: subscription.provider, _state: "pending", _session: session.id, _url: session.url });
     if (stateError) throw new Error(stateError.message);
     return { id: subscription.id, url: session.url };

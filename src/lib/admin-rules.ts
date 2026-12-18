@@ -58,7 +58,7 @@ export function accountStatusLabel(value: string): string {
 export type AdminTab =
   | "apercu" | "utilisateurs" | "certifications" | "administrateurs"
   | "videos" | "commentaires" | "signalements" | "suppressions"
-  | "cadeaux" | "coins" | "paiements" | "abonnements"
+  | "cadeaux" | "coins" | "passerelle" | "paiements" | "abonnements"
   | "ia" | "integrite" | "notifications" | "modeles" | "partage" | "journal";
 
 /** Qui ouvre une rubrique : le fondateur seul, toute l'équipe, ou une permission précise. */
@@ -82,6 +82,7 @@ export const ADMIN_GROUPS: { title: string; tabs: { id: AdminTab; label: string;
     { id: "coins", label: "Gestion des Coins", access: "founder" },
   ] },
   { title: "Monétisation", tabs: [
+    { id: "passerelle", label: "Paiements · Test / Production", access: "founder" },
     { id: "paiements", label: "Revenus et retraits", access: "founder" },
     { id: "abonnements", label: "Offres des comptes", access: "founder" },
   ] },

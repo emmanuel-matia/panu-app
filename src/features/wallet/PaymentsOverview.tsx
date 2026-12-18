@@ -7,7 +7,6 @@ import { getCoins } from "@/lib/coins.functions";
 import { getGiftSummary } from "@/lib/gifts.functions";
 import { formatGiftMoney } from "@/lib/gifts-data";
 import { PayoutPanel } from "./PayoutPanel";
-import { OPT_TEST_PROVIDER } from "@/lib/optgateway-rules";
 import { playPurchaseStage, PLAY_STAGE_LABELS } from "@/lib/play-billing-rules";
 
 function State({ label, state, tone, children }: { label: string; state: string; tone: "on" | "wait" | "off"; children: string }) {
@@ -31,8 +30,10 @@ export function PaymentsOverview() {
         <p className="text-sm text-muted-foreground">Solde : <b className="text-foreground">{BigInt(coins.data.wallet.balance).toLocaleString("fr-FR")} Coins</b> · {confirmed} recharge{confirmed > 1 ? "s" : ""} confirmée{confirmed > 1 ? "s" : ""}</p>
         {stage ? <State label="Achat dans l’application Android (Google Play)" state={PLAY_STAGE_LABELS[stage].state} tone={stage === "open" ? "on" : stage === "awaiting_validation" ? "wait" : "off"}>{PLAY_STAGE_LABELS[stage].detail}</State> : null}
         <State label="iPhone, navigateur et ordinateur" state="Achat non connecté" tone="off">Votre solde, vos cadeaux et votre historique sont les mêmes sur tous vos appareils. Aucun moyen d’achat n’y est encore connecté : la recharge se fait depuis l’application Android.</State>
-        {coins.data.adapters.includes(OPT_TEST_PROVIDER) ? <>
-          <State label="Mobile Money, illicocash et carte (OPTGateway)" state="Mode test" tone="wait">OPTGateway est relié avec une clé de test : aucun argent réel ne circule et les essais sont réservés au fondateur et aux testeurs qu’il a désignés. Les autres membres ne voient pas ce moyen de paiement.</State>
+        {coins.data.optMode ? <>
+          {coins.data.optMode === "live"
+            ? <State label="Mobile Money, illicocash et carte (OPTGateway)" state="Production" tone="on">Paiements réels : le montant du pack est débité, et les Coins ne sont crédités qu’après la confirmation d’OPTGateway.</State>
+            : <State label="Mobile Money, illicocash et carte (OPTGateway)" state="Mode test" tone="wait">OPTGateway est relié avec une clé de test : aucun argent réel ne circule et les essais sont réservés au fondateur et aux testeurs qu’il a désignés. Les autres membres ne voient pas ce moyen de paiement.</State>}
           <State label="Confirmation automatique d’OPTGateway" state={coins.data.optWebhook ? "Configurée" : "Secret manquant"} tone={coins.data.optWebhook ? "on" : "off"}>{coins.data.optWebhook ? "PANU vérifie la signature de chaque message d’OPTGateway, puis relit le paiement chez le prestataire." : "Sans le secret OPTGATEWAY_WEBHOOK_SECRET, un paiement n’est confirmé qu’au retour sur PANU ou avec « Vérifier le paiement »."}</State>
           <Button asChild variant="outline"><Link to="/booster">Booster une publication (mode test)</Link></Button>
         </> : <State label="Mobile Money, carte bancaire et virement" state="Non connecté" tone="off">Aucun prestataire n’est relié à PANU pour ces moyens. Aucun paiement n’est accepté ni simulé par ce biais.</State>}

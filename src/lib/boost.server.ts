@@ -1,12 +1,14 @@
 import { boostCampaignSchema, type BoostCampaign } from "./boost-rules";
-import { optReference } from "./optgateway-rules";
+import { optProviderMode, optReference } from "./optgateway-rules";
 
 /** Reads OPTGateway's own answer for one campaign: it becomes active only for a succeeded payment of the exact budget. */
 export async function syncBoost(row: BoostCampaign): Promise<{ state: string; lastAttemptFailed: boolean }> {
   if (!["pending", "processing"].includes(row.status)) return { state: row.status, lastAttemptFailed: false };
   if (!row.session_id) throw new Error("Ce paiement n’a pas été démarré chez OPTGateway");
+  const mode = optProviderMode(row.provider);
+  if (!mode) throw new Error("Prestataire de paiement inconnu");
   const { readOptOutcome } = await import("./optgateway.server");
-  const outcome = await readOptOutcome(row.session_id, { reference: optReference("boost", row.id), amountMinor: row.amount_minor, exponent: row.exponent, currency: row.currency });
+  const outcome = await readOptOutcome(row.session_id, { mode, reference: optReference("boost", row.id), amountMinor: row.amount_minor, exponent: row.exponent, currency: row.currency });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   if (outcome.state === "succeeded") {
     if (!outcome.paymentId) throw new Error("Paiement confirmé sans référence");
@@ -26,10 +28,10 @@ export async function loadBoost(id: string, userId?: string): Promise<BoostCampa
   if (error) throw new Error(error.message);
   return data ? boostCampaignSchema.parse(data) : null;
 }
-/** While the key is a sandbox key no money moves: test payments are open to the founder and the testers he named, never to all members. */
+/** Booster and Premium / Pro are paid in the sandbox only (no money moves): open to the founder and the testers he named, never to all members. */
 export async function paymentTestAccess(userId: string): Promise<boolean> {
-  const { optMode } = await import("./optgateway.server");
-  if (optMode() !== "test") return false;
+  const { optKeyReady } = await import("./optgateway.server");
+  if (!optKeyReady("test")) return false;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.rpc("payment_test_access", { _uid: userId });
   if (error) throw new Error(error.message);

@@ -34,7 +34,7 @@ export const startBoost = createServerFn({ method: "POST" }).middleware([require
     if (campaign.status !== "pending") return { id: campaign.id, url: null };
     const { createOptSession } = await import("./optgateway.server");
     const { getRequestHeader } = await import("@tanstack/react-start/server");
-    const session = await createOptSession({ kind: "boost", id: campaign.id, amountMinor: campaign.amount_minor, exponent: campaign.exponent, currency: campaign.currency, description: `Booster PANU · ${campaign.days} jour${campaign.days > 1 ? "s" : ""}`, returnUrl: `${safeReturnOrigin(getRequestHeader("origin"))}/booster?campagne=${campaign.id}` });
+    const session = await createOptSession({ mode: "test", kind: "boost", id: campaign.id, amountMinor: campaign.amount_minor, exponent: campaign.exponent, currency: campaign.currency, description: `Booster PANU · ${campaign.days} jour${campaign.days > 1 ? "s" : ""}`, returnUrl: `${safeReturnOrigin(getRequestHeader("origin"))}/booster?campagne=${campaign.id}` });
     const { error: stateError } = await supabaseAdmin.rpc("boost_state", { _id: campaign.id, _provider: campaign.provider, _state: "pending", _session: session.id, _url: session.url });
     if (stateError) throw new Error(stateError.message);
     return { id: campaign.id, url: session.url };
