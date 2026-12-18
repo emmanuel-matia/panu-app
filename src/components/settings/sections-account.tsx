@@ -17,6 +17,9 @@ import { referralLink } from "@/lib/prefs";
 
 import { Card, inputClass, Note } from "./controls";
 import { PaymentsOverview } from "@/features/wallet/PaymentsOverview";
+import { usePaymentAccess } from "@/hooks/usePaymentAccess";
+import { formatCoinPrice } from "@/lib/coins-rules";
+import { PLAN_OFFERS, PLAN_TERMS } from "@/lib/plan-rules";
 
 export function Unavailable({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -275,7 +278,9 @@ export function SubscriptionsSection() {
     },
   });
   const d = credits.data;
-  const plan = d?.plan ?? "free";
+  const access = usePaymentAccess();
+  // A paid period confirmed by the provider counts as the current offer, like a plan granted on the credits row.
+  const plan = access.plan !== "free" ? access.plan : d?.plan ?? "free";
   return (
     <>
       <Card title="Offre actuelle">
@@ -291,15 +296,15 @@ export function SubscriptionsSection() {
           </div>
           <div className="rounded-xl border border-border p-3">
             <p className="text-sm font-semibold text-foreground">Premium</p>
-            <p className="text-xs text-muted-foreground">En mode test : réservé pour l'instant au fondateur et à ses testeurs.</p>
+            <p className="text-xs text-muted-foreground">{access.plansLive ? `${formatCoinPrice(PLAN_OFFERS.premium.amountMinor, PLAN_TERMS.exponent, PLAN_TERMS.currency)} pour ${PLAN_TERMS.days} jours. ${PLAN_OFFERS.premium.benefit}` : access.test ? "En mode test : réservé pour l'instant au fondateur et à ses testeurs." : "Pas encore ouvert au paiement."}</p>
           </div>
           <div className="rounded-xl border border-border p-3">
             <p className="text-sm font-semibold text-foreground">Pro</p>
-            <p className="text-xs text-muted-foreground">En mode test : réservé pour l'instant au fondateur et à ses testeurs.</p>
+            <p className="text-xs text-muted-foreground">{access.plansLive ? `${formatCoinPrice(PLAN_OFFERS.pro.amountMinor, PLAN_TERMS.exponent, PLAN_TERMS.currency)} pour ${PLAN_TERMS.days} jours. ${PLAN_OFFERS.pro.benefit}` : access.test ? "En mode test : réservé pour l'instant au fondateur et à ses testeurs." : "Pas encore ouvert au paiement."}</p>
           </div>
         </div>
-        <Link to="/abonnement" className="block text-sm font-medium text-accent underline">Voir Premium et Pro, et mes paiements d'abonnement</Link>
-        <Note>Les abonnements sont en mode test : aucun argent réel n'est débité et il n'y a pas de renouvellement automatique.</Note>
+        <Link to="/abonnement" className="block text-sm font-medium text-accent underline">Voir Premium et Pro, et l'historique des paiements</Link>
+        <Note>{access.plansLive ? "Paiement sécurisé par OPTGateway. Chaque paiement ouvre une période de 30 jours : il n'y a pas de renouvellement automatique." : access.test ? "Les abonnements sont en mode test : aucun argent réel n'est débité et il n'y a pas de renouvellement automatique." : "Aucun paiement d'abonnement n'est accepté pour l'instant."}</Note>
       </Card>
       <Card title="Historique des crédits">
         {d && d.tx.length > 0 ? (

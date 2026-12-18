@@ -549,3 +549,12 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [ ] Albums / carrousels photo et publications mixtes (une publication ne porte aujourd'hui qu'un seul fichier).
 - [ ] Recommandations selon les intérêts et la diversité des créateurs (le fil vidéo mélange aujourd'hui suivis, populaires et récents).
 - [ ] Audit de compatibilité Android / iOS / tablettes et nouvel AAB (site.panu.app) ; essais sur appareils physiques à faire par le fondateur.
+
+## Paiements réels pour tous — 18 décembre 2026
+- [x] Premium (2 USD) et Pro (5 USD) payables en réel par OPTGateway, avec les Coins ; un interrupteur par produit et choix des moyens de paiement, réservés au fondateur (confirmation de sécurité, journal).
+- [x] Panneau du fondateur : trois états (désactivés / vérification sur son compte / activés pour tous), montants payés, remboursements, liste des transactions par statut, paiements réels sans confirmation.
+- [x] Mentions de test retirées des écrans des membres en production ; remboursement d'un abonnement confirmé par OPTGateway.
+- [x] Essai à blanc en base (annulé) et essai à l'écran du panneau ; aucun paiement réel créé.
+- [ ] Attend le fondateur : autoriser sur son compte dans l'Espace Fondateur, faire un premier achat réel (100 Coins, 1 USD), puis activer pour tous.
+- [ ] Après ce premier achat : vérifier la confirmation automatique en production, le crédit unique et le montant net.
+- [ ] Décision du fondateur : avantages réels de Premium et de Pro (aujourd'hui : accès aux publications réservées, que seuls le fondateur et ses testeurs peuvent créer ; Pro n'ajoute rien à Premium).

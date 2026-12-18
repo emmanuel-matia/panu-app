@@ -24,6 +24,17 @@ export function liveSwitchBlocker(input: { live: boolean; liveKey: boolean; webh
   return null;
 }
 export const OPT_METHODS = ["mobile_money", "illicocash", "card"] as const;
+export type OptMethod = (typeof OPT_METHODS)[number];
+const METHOD_NAMES: Record<OptMethod, string> = { mobile_money: "Mobile Money", illicocash: "illicocash", card: "carte" };
+/** The payment means the founder left on, in OPTGateway's order; anything unknown is dropped and an empty choice falls back to all of them. */
+export function optMethods(value: unknown): OptMethod[] {
+  const chosen = Array.isArray(value) ? OPT_METHODS.filter((m) => value.includes(m)) : [];
+  return chosen.length ? chosen : [...OPT_METHODS];
+}
+export function optMethodsLabel(methods: readonly OptMethod[]): string {
+  const names = methods.map((m) => METHOD_NAMES[m]);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} ou ${names[names.length - 1] ?? ""}` : names[0] ?? "";
+}
 export type OptKeyMode = "missing" | "test" | "live";
 /** A key counts only for the mode its prefix names; anything else is treated as absent. */
 export function optKeyMode(key: string | undefined): OptKeyMode {
@@ -128,7 +139,7 @@ export async function verifyOptSignatureAny(header: string | null, rawBody: stri
 }
 /** What the payer is told after a status check. */
 export function paymentCheckMessage(state: string, lastAttemptFailed: boolean): { tone: "success" | "error" | "info"; text: string } {
-  if (state === "succeeded" || state === "active") return { tone: "success", text: "Paiement réussi et confirmé." };
+  if (state === "succeeded" || state === "active") return { tone: "success", text: "Paiement confirmé." };
   if (state === "failed") return { tone: "error", text: "Paiement échoué : rien n’a été crédité ni activé." };
   if (state === "cancelled") return { tone: "info", text: "Paiement annulé : rien n’a été crédité ni activé." };
   if (state === "refunded") return { tone: "info", text: "Paiement remboursé." };

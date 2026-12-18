@@ -1,5 +1,5 @@
 import { optProviderMode, optReference } from "./optgateway-rules";
-import { planSubscriptionSchema, type PlanSubscription } from "./plan-rules";
+import { planPayMode, planSubscriptionSchema, type PlanSubscription } from "./plan-rules";
 
 /** Reads OPTGateway's own answer for one subscription payment: the period opens only for a succeeded payment of the exact price. */
 export async function syncPlan(row: PlanSubscription): Promise<{ state: string; lastAttemptFailed: boolean }> {
@@ -27,4 +27,26 @@ export async function loadPlan(id: string, userId?: string): Promise<PlanSubscri
   const { data, error } = await query.maybeSingle();
   if (error) throw new Error(error.message);
   return data ? planSubscriptionSchema.parse(data) : null;
+}
+/** A refund is a provider fact: the period ends once, only when OPTGateway itself reports the confirmed payment as refunded. */
+export async function syncPlanRefund(row: PlanSubscription): Promise<boolean> {
+  const mode = optProviderMode(row.provider);
+  if (!mode || row.status !== "active") return false;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("plan_subscriptions").select("external_reference").eq("id", row.id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data?.external_reference) return false;
+  const { readOptPayment } = await import("./optgateway.server");
+  const payment = await readOptPayment(mode, data.external_reference);
+  if (payment.id !== data.external_reference || payment.mode !== mode || payment.reference !== optReference("plan", row.id) || payment.status !== "refunded") return false;
+  const { data: done, error: refundError } = await supabaseAdmin.rpc("plan_refund_verified", { _id: row.id, _provider: row.provider, _reference: payment.id });
+  if (refundError) throw new Error(refundError.message);
+  return done === true;
+}
+/** The mode in which this account may pay each offer right now, as the database decides it. */
+export async function planAccess(userId: string): Promise<{ premium: "live" | "test" | null; pro: "live" | "test" | null }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [premium, pro] = await Promise.all((["premium", "pro"] as const).map((plan) => supabaseAdmin.rpc("payment_product_access", { _uid: userId, _product: plan })));
+  if (premium?.error ?? pro?.error) throw new Error((premium?.error ?? pro?.error)?.message);
+  return { premium: planPayMode(premium?.data), pro: planPayMode(pro?.data) };
 }

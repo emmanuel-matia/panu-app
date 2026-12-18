@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Test prices chosen by the founder on 17 Dec. 2026 (Premium 2 USD, Pro 5 USD, 30 days, no automatic renewal). */
+/** Prices set by the founder (17 Dec. 2026, confirmed as the real prices on 18 Dec. 2026): Premium 2 USD, Pro 5 USD, 30 days, no automatic renewal. */
 export const PLAN_TERMS = { days: 30, currency: "USD", exponent: 2 } as const;
 export const PLAN_OFFERS = {
   premium: { label: "Premium", amountMinor: "200", benefit: "Accès aux photos et vidéos réservées aux abonnés." },
@@ -14,14 +14,18 @@ export const planSubscriptionSchema = z.object({
   status: z.string(), session_id: z.string().nullable(), checkout_url: z.string().nullable(), starts_at: z.string().nullable(), ends_at: z.string().nullable(), created_at: z.string(),
 });
 export type PlanSubscription = z.infer<typeof planSubscriptionSchema>;
+export type PlanPayMode = "live" | "test" | null;
+export function planPayMode(value: unknown): PlanPayMode { return value === "live" || value === "test" ? value : null; }
+/** The pay button never suggests a fictitious payment when money is real, and always says so when it is a test. */
+export function planPayLabel(plan: PaidPlan, mode: Exclude<PlanPayMode, null>): string { return mode === "live" ? `Payer ${PLAN_OFFERS[plan].label}` : `Payer ${PLAN_OFFERS[plan].label} (test)`; }
 /** A paid period counts only once confirmed, and only between its two dates. */
 export function planPeriodActive(status: string, startsAt: string | null, endsAt: string | null, now: number): boolean {
   return status === "active" && startsAt !== null && endsAt !== null && Date.parse(startsAt) <= now && Date.parse(endsAt) > now;
 }
 export function planLabel(status: string, startsAt: string | null, endsAt: string | null, now: number): string {
   if (status === "active") {
-    if (planPeriodActive(status, startsAt, endsAt, now)) return "Paiement réussi · abonnement actif";
-    return endsAt && Date.parse(endsAt) <= now ? "Paiement réussi · période terminée" : "Paiement réussi · période à venir";
+    if (planPeriodActive(status, startsAt, endsAt, now)) return "Paiement confirmé · abonnement actif";
+    return endsAt && Date.parse(endsAt) <= now ? "Paiement confirmé · période terminée" : "Paiement confirmé · période à venir";
   }
   return ({ pending: "En attente de paiement", processing: "Paiement en cours de vérification", failed: "Paiement échoué", cancelled: "Annulé", refunded: "Remboursé" } as Record<string, string>)[status] ?? status;
 }

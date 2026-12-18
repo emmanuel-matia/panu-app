@@ -10,13 +10,14 @@ export const getCoins = createServerFn({ method: "GET" }).middleware([requireSup
   if (wallet.error) throw new Error(wallet.error.message);
   if (catalogue.error) throw new Error(catalogue.error.message);
   const { configuredCoinProviders } = await import("./coin-providers.server");
-  const { optWebhookSecrets } = await import("./optgateway.server");
+  const { gatewayState, optWebhookSecrets } = await import("./optgateway.server");
+  const { optMethodsLabel } = await import("./optgateway-rules");
   const parsed = catalogueSchema.parse(catalogue.data);
   // An OPTGateway channel is shown only to accounts the database lets pay with it: sandbox for the founder and his testers, live once he authorised it.
   const shown = (provider: string) => optProviderMode(provider) === null || parsed.channels.some((c) => c.provider === provider && c.validation);
   const optMode = parsed.channels.some((c) => c.provider === OPT_LIVE_PROVIDER && c.validation) ? "live" as const : parsed.channels.some((c) => c.provider === OPT_TEST_PROVIDER && c.validation) ? "test" as const : null;
   // The founder's attribution channel is an accounting record, never a payment means offered to members.
-  return { wallet: walletSchema.parse(wallet.data), catalogue: { ...parsed, channels: parsed.channels.filter((c) => c.provider !== FOUNDER_PROVIDER && shown(c.provider)) }, adapters: configuredCoinProviders().filter(shown), optMode, optWebhook: optMode ? optWebhookSecrets().length > 0 : null };
+  return { wallet: walletSchema.parse(wallet.data), catalogue: { ...parsed, channels: parsed.channels.filter((c) => c.provider !== FOUNDER_PROVIDER && shown(c.provider)) }, adapters: configuredCoinProviders().filter(shown), optMode, optMethods: optMode ? optMethodsLabel((await gatewayState()).methods) : null, optWebhook: optMode ? optWebhookSecrets().length > 0 : null };
 });
 export const getAdminCoins = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.rpc("coin_admin_data");

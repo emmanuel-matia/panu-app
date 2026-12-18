@@ -6,6 +6,7 @@ import { Card, Note } from "@/components/settings/controls";
 import { getCoins } from "@/lib/coins.functions";
 import { getGiftSummary } from "@/lib/gifts.functions";
 import { formatGiftMoney } from "@/lib/gifts-data";
+import { usePaymentAccess } from "@/hooks/usePaymentAccess";
 import { PayoutPanel } from "./PayoutPanel";
 import { playPurchaseStage, PLAY_STAGE_LABELS } from "@/lib/play-billing-rules";
 
@@ -18,6 +19,7 @@ function State({ label, state, tone, children }: { label: string; state: string;
 
 /** Paiements : chaque rubrique affiche son état réel de configuration et ses vraies données, jamais un montant inventé. */
 export function PaymentsOverview() {
+  const access = usePaymentAccess();
   const fetchCoins = useServerFn(getCoins);
   const fetchSummary = useServerFn(getGiftSummary);
   const coins = useQuery({ queryKey: ["panu-coins"], queryFn: () => fetchCoins() });
@@ -32,10 +34,10 @@ export function PaymentsOverview() {
         <State label="iPhone, navigateur et ordinateur" state="Achat non connecté" tone="off">Votre solde, vos cadeaux et votre historique sont les mêmes sur tous vos appareils. Aucun moyen d’achat n’y est encore connecté : la recharge se fait depuis l’application Android.</State>
         {coins.data.optMode ? <>
           {coins.data.optMode === "live"
-            ? <State label="Mobile Money, illicocash et carte (OPTGateway)" state="Production" tone="on">Paiements réels : le montant du pack est débité, et les Coins ne sont crédités qu’après la confirmation d’OPTGateway.</State>
+            ? <State label={`Paiement sécurisé OPTGateway (${coins.data.optMethods ?? ""})`} state="Ouvert" tone="on">Le montant du pack est débité du moyen de paiement choisi, et les Coins ne sont crédités qu’après la confirmation d’OPTGateway.</State>
             : <State label="Mobile Money, illicocash et carte (OPTGateway)" state="Mode test" tone="wait">OPTGateway est relié avec une clé de test : aucun argent réel ne circule et les essais sont réservés au fondateur et aux testeurs qu’il a désignés. Les autres membres ne voient pas ce moyen de paiement.</State>}
           <State label="Confirmation automatique d’OPTGateway" state={coins.data.optWebhook ? "Configurée" : "Secret manquant"} tone={coins.data.optWebhook ? "on" : "off"}>{coins.data.optWebhook ? "PANU vérifie la signature de chaque message d’OPTGateway, puis relit le paiement chez le prestataire." : "Sans le secret OPTGATEWAY_WEBHOOK_SECRET, un paiement n’est confirmé qu’au retour sur PANU ou avec « Vérifier le paiement »."}</State>
-          <Button asChild variant="outline"><Link to="/booster">Booster une publication (mode test)</Link></Button>
+          {access.test ? <Button asChild variant="outline"><Link to="/booster">Booster une publication (mode test)</Link></Button> : null}
         </> : <State label="Mobile Money, carte bancaire et virement" state="Non connecté" tone="off">Aucun prestataire n’est relié à PANU pour ces moyens. Aucun paiement n’est accepté ni simulé par ce biais.</State>}
       </>}
       <Button asChild><Link to="/coins">Ouvrir mon portefeuille Coins</Link></Button>
@@ -55,6 +57,7 @@ export function PaymentsOverview() {
     </Card>
     <Card>
       <Link to="/parametres/$section" params={{ section: "abonnements" }} className="text-sm font-medium text-accent underline">Voir mes crédits et mon offre</Link>
+      <Link to="/abonnement" className="block text-sm font-medium text-accent underline">Premium, Pro et historique des paiements</Link>
     </Card>
   </>;
 }

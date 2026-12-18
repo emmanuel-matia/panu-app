@@ -25,10 +25,11 @@ export const Route = createFileRoute("/api/public/payments/optgateway")({
         if (event.type === "payment.refunded") await syncCoinRefund(coinOrderSchema.parse(data));
         else await syncCoinOrder(coinOrderSchema.parse(data));
       } else if (target.kind === "plan") {
-        const { loadPlan, syncPlan } = await import("@/lib/plans.server");
+        const { loadPlan, syncPlan, syncPlanRefund } = await import("@/lib/plans.server");
         const subscription = await loadPlan(target.id);
         if (!subscription) return Response.json({ received: true, handled: false });
-        await syncPlan(subscription);
+        if (event.type === "payment.refunded") await syncPlanRefund(subscription);
+        else await syncPlan(subscription);
       } else {
         const { loadBoost, syncBoost } = await import("@/lib/boost.server");
         const campaign = await loadBoost(target.id);

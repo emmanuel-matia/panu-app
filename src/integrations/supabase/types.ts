@@ -2475,24 +2475,36 @@ export type Database = {
       }
       payment_gateway_settings: {
         Row: {
+          coins_enabled: boolean
           id: boolean
           live_enabled: boolean
           live_public: boolean
+          methods: string[]
+          premium_enabled: boolean
+          pro_enabled: boolean
           updated_at: string
           updated_by: string | null
         }
         ComputedFields: never
         Insert: {
+          coins_enabled?: boolean
           id?: boolean
           live_enabled?: boolean
           live_public?: boolean
+          methods?: string[]
+          premium_enabled?: boolean
+          pro_enabled?: boolean
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          coins_enabled?: boolean
           id?: boolean
           live_enabled?: boolean
           live_public?: boolean
+          methods?: string[]
+          premium_enabled?: boolean
+          pro_enabled?: boolean
           updated_at?: string
           updated_by?: string | null
         }
@@ -5288,12 +5300,29 @@ export type Database = {
       }
       owner_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
       payment_access: { Args: { _uid: string }; Returns: string }
+      payment_admin_transactions: {
+        Args: { _limit?: number; _mode: string; _status?: string }
+        Returns: Json
+      }
       payment_gateway_admin: { Args: Record<PropertyKey, never>; Returns: Json }
+      payment_gateway_products: {
+        Args: {
+          _coins: boolean
+          _methods: string[]
+          _premium: boolean
+          _pro: boolean
+        }
+        Returns: undefined
+      }
       payment_gateway_set: {
         Args: { _live: boolean; _public: boolean }
         Returns: Json
       }
       payment_gateway_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      payment_product_access: {
+        Args: { _product: string; _uid: string }
+        Returns: string
+      }
       payment_test_access: { Args: { _uid: string }; Returns: boolean }
       payment_tester_list: {
         Args: Record<PropertyKey, never>
@@ -5363,6 +5392,10 @@ export type Database = {
         Returns: Json
       }
       plan_current: { Args: { _uid: string }; Returns: string }
+      plan_refund_verified: {
+        Args: { _id: string; _provider: string; _reference: string }
+        Returns: boolean
+      }
       plan_settle: {
         Args: {
           _amount_minor: number

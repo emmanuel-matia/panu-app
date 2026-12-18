@@ -1,5 +1,5 @@
 import { decimalAmount } from "./coins-rules";
-import { OPT_BASE, OPT_KEY_ENV, OPT_LIVE_KEY_ENV, OPT_METHODS, OPT_WEBHOOK_ENVS, optKeyMode, optOutcome, optPaymentSchema, optReference, optSessionSchema, type OptExpected, type OptKind, type OptMode, type OptOutcome, type OptPayment } from "./optgateway-rules";
+import { OPT_BASE, OPT_KEY_ENV, OPT_LIVE_KEY_ENV, OPT_WEBHOOK_ENVS, optKeyMode, optMethods, optOutcome, optPaymentSchema, optReference, optSessionSchema, type OptExpected, type OptKind, type OptMethod, type OptMode, type OptOutcome, type OptPayment } from "./optgateway-rules";
 
 /** The key of one mode: the first configured secret whose prefix names that mode. A test key can never be used for live rows, nor the reverse. */
 function key(mode: OptMode): string | undefined {
@@ -7,14 +7,16 @@ function key(mode: OptMode): string | undefined {
   return undefined;
 }
 export function optKeyReady(mode: OptMode): boolean { return key(mode) !== undefined; }
+/** True when the secret that signs live confirmations is on the server. */
+export function optLiveWebhookReady(): boolean { return Boolean(process.env["OPTGATEWAY_LIVE_WEBHOOK_SECRET"]?.trim()); }
 export function optWebhookSecrets(): string[] { return OPT_WEBHOOK_ENVS.map((name) => process.env[name]?.trim() ?? "").filter(Boolean); }
 /** What the founder decided in the database; the live key alone opens nothing. */
-export async function gatewayState(): Promise<{ liveEnabled: boolean; livePublic: boolean }> {
+export async function gatewayState(): Promise<{ liveEnabled: boolean; livePublic: boolean; methods: OptMethod[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.rpc("payment_gateway_state");
   if (error) throw new Error(error.message);
-  const value = (data ?? {}) as { live_enabled?: unknown; live_public?: unknown };
-  return { liveEnabled: value.live_enabled === true, livePublic: value.live_public === true };
+  const value = (data ?? {}) as { live_enabled?: unknown; live_public?: unknown; methods?: unknown };
+  return { liveEnabled: value.live_enabled === true, livePublic: value.live_public === true, methods: optMethods(value.methods) };
 }
 
 /** Message safe to show a payer; provider details stay in the server log. */
@@ -39,11 +41,12 @@ async function call(mode: OptMode, path: string, body?: unknown): Promise<unknow
 /** One hosted payment page per PANU record: the reference makes a repeated call return the same session. */
 export async function createOptSession(input: { mode: OptMode; kind: OptKind; id: string; amountMinor: string; exponent: number; currency: string; description: string; returnUrl: string }): Promise<{ id: string; url: string }> {
   // A real payment page is never created unless the founder's switch is on at this very moment, whatever the caller checked before.
-  if (input.mode === "live" && !(await gatewayState()).liveEnabled) throw new OptError("Les paiements réels ne sont pas autorisés");
+  const state = await gatewayState();
+  if (input.mode === "live" && !state.liveEnabled) throw new OptError("Les paiements réels ne sont pas autorisés");
   const reference = optReference(input.kind, input.id);
   const session = optSessionSchema.parse(await call(input.mode, "/v1/checkout/sessions", {
     amount: decimalAmount(input.amountMinor, input.exponent), currency: input.currency, reference, description: input.description.slice(0, 120),
-    methods: OPT_METHODS, return_url: input.returnUrl, cancel_url: input.returnUrl, expires_in_minutes: 30, metadata: { kind: input.kind, id: input.id },
+    methods: state.methods, return_url: input.returnUrl, cancel_url: input.returnUrl, expires_in_minutes: 30, metadata: { kind: input.kind, id: input.id },
   }));
   if (session.mode !== input.mode || session.reference !== reference || !session.url.startsWith(`${OPT_BASE}/pay/`)) throw new OptError("Réponse inattendue du prestataire de paiement");
   return { id: session.id, url: session.url };

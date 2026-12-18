@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 
 /** What the server says about this account: test payments allowed (founder and named testers) and the offer in force. Display only; the server re-checks every action. */
-export function usePaymentAccess(): { test: boolean; plan: "free" | "premium" | "pro" } {
+export function usePaymentAccess(): { test: boolean; plan: "free" | "premium" | "pro"; plansLive: boolean } {
   const { user } = useAuth();
   const q = useQuery({
     queryKey: ["payment-access", user?.id],
@@ -13,10 +13,10 @@ export function usePaymentAccess(): { test: boolean; plan: "free" | "premium" | 
     queryFn: async () => {
       const { data, error } = await supabase.rpc("my_payment_access");
       if (error) throw error;
-      const value = (data ?? {}) as { test?: unknown; plan?: unknown };
+      const value = (data ?? {}) as { test?: unknown; plan?: unknown; premium?: unknown; pro?: unknown };
       const plan: "free" | "premium" | "pro" = value.plan === "pro" ? "pro" : value.plan === "premium" ? "premium" : "free";
-      return { test: value.test === true, plan };
+      return { test: value.test === true, plan, plansLive: value.premium === "live" || value.pro === "live" };
     },
   });
-  return q.data ?? { test: false, plan: "free" };
+  return q.data ?? { test: false, plan: "free", plansLive: false };
 }
