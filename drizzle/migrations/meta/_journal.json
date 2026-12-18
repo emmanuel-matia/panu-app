@@ -645,6 +645,13 @@
       "when": 1797597358638,
       "tag": "0091_payment_products_methods_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797632803878,
+      "tag": "0092_two_factor_authentication",
+      "breakpoints": true
     }
   ]
 }

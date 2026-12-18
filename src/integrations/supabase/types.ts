@@ -3626,6 +3626,48 @@ export type Database = {
           },
         ]
       }
+      security_events: {
+        Row: {
+          created_at: string
+          device: string | null
+          id: string
+          ip_hash: string | null
+          kind: string
+          method: string | null
+          success: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          device?: string | null
+          id?: string
+          ip_hash?: string | null
+          kind: string
+          method?: string | null
+          success?: boolean
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          device?: string | null
+          id?: string
+          ip_hash?: string | null
+          kind?: string
+          method?: string | null
+          success?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "security_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       share_settings: {
         Row: {
           default_description: string
@@ -4001,6 +4043,156 @@ export type Database = {
             foreignKeyName: "transactions_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      two_factor_codes: {
+        Row: {
+          attempts: number
+          code_hash: string
+          created_at: string
+          expires_at: string
+          id: string
+          purpose: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          purpose: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          purpose?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "two_factor_codes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      two_factor_recovery_codes: {
+        Row: {
+          code_hash: string
+          created_at: string
+          id: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_hash: string
+          created_at?: string
+          id?: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          code_hash?: string
+          created_at?: string
+          id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "two_factor_recovery_codes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      two_factor_sessions: {
+        Row: {
+          method: string
+          session_id: string
+          user_id: string
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          method: string
+          session_id: string
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          method?: string
+          session_id?: string
+          user_id?: string
+          verified_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "two_factor_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      two_factor_settings: {
+        Row: {
+          email_enabled: boolean
+          email_pending_at: string | null
+          enabled: boolean
+          enabled_at: string | null
+          totp_last_step: number
+          totp_pending: string | null
+          totp_pending_at: string | null
+          totp_secret: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          email_enabled?: boolean
+          email_pending_at?: string | null
+          enabled?: boolean
+          enabled_at?: string | null
+          totp_last_step?: number
+          totp_pending?: string | null
+          totp_pending_at?: string | null
+          totp_secret?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          email_enabled?: boolean
+          email_pending_at?: string | null
+          enabled?: boolean
+          enabled_at?: string | null
+          totp_last_step?: number
+          totp_pending?: string | null
+          totp_pending_at?: string | null
+          totp_secret?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "two_factor_settings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -4615,6 +4807,7 @@ export type Database = {
         Returns: Json
       }
       ai_admin_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      assert_sensitive: { Args: Record<PropertyKey, never>; Returns: undefined }
       assert_step_up: { Args: Record<PropertyKey, never>; Returns: undefined }
       boost_create: {
         Args: {
@@ -5574,6 +5767,7 @@ export type Database = {
         Args: { _connected?: boolean; _id: string }
         Returns: undefined
       }
+      two_factor_gate: { Args: Record<PropertyKey, never>; Returns: undefined }
       unread_notifications_count: {
         Args: Record<PropertyKey, never>
         Returns: number
