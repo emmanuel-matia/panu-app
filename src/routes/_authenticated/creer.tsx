@@ -60,60 +60,6 @@ export const Route = createFileRoute("/_authenticated/creer")({
   component: CreerPage,
 });
 
-type Tone = "montage" | "camera" | "ia" | "market" | "projects";
-
-function SpaceCard({
-  tone,
-  icon: Icon,
-  chip,
-  title,
-  detail,
-  wide = false,
-}: {
-  tone: Tone;
-  icon: LucideIcon;
-  chip: string;
-  title: string;
-  detail: string;
-  wide?: boolean;
-}) {
-  return (
-    <span
-      data-tone={tone}
-      className={cn(
-        "create-card relative flex h-full min-w-0 rounded-xl p-3",
-        wide ? "items-center gap-3" : "flex-col gap-1.5",
-      )}
-    >
-      <span
-        className={cn(
-          "create-card-chip flex shrink-0 items-center justify-center rounded-xl",
-          wide ? "size-10" : "size-8",
-        )}
-      >
-        <Icon className={wide ? "size-6" : "size-4.5"} strokeWidth={1.6} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={cn("create-card-chip max-w-full truncate rounded-full px-1.5 py-0.5 text-[0.5625rem] font-semibold tracking-wide uppercase", wide ? "inline-block" : "absolute top-3 right-3 max-w-[calc(100%-3.75rem)]")}>
-          {chip}
-        </span>
-        <span className={cn("mt-1 block leading-tight font-bold", wide ? "text-base" : "text-[0.8125rem]")}>
-          {title}
-        </span>
-        <span className="mt-1 block text-[0.6875rem] leading-snug opacity-90">{detail}</span>
-      </span>
-      <span
-        className={cn(
-          "create-card-arrow flex size-6 shrink-0 items-center justify-center rounded-full",
-          wide ? "" : "hidden",
-        )}
-      >
-        <ArrowRight className="size-3.5" strokeWidth={2.5} />
-      </span>
-    </span>
-  );
-}
-
 function QuickIcon({
   icon: Icon,
   label,
@@ -215,53 +161,29 @@ function CreerPage() {
             </p>
           </header>
 
-          <section aria-label="Espaces de création" className="grid grid-cols-2 gap-2">
-            <Link to="/creer/montage" className="col-span-2 block">
-              <SpaceCard
-                wide
-                tone="montage"
-                icon={Clapperboard}
-                chip="Studio professionnel"
-                title="Studio de montage"
-                detail="Vidéos, photos, transitions et musique."
-              />
-            </Link>
-            <Link to="/creer/camera" className="block">
-              <SpaceCard
-                tone="camera"
-                icon={Camera}
-                chip="Caméra"
-                title="Caméra PANU"
-                detail="Capturez photos et vidéos."
-              />
-            </Link>
-            <Link to="/creer/video" search={{ mode: "ai" }} className="block">
-              <SpaceCard
-                tone="ia"
-                icon={Sparkles}
-                chip="IA"
-                title="Studio IA"
-                detail="Images, vidéos, musique et voix."
-              />
-            </Link>
-            <Link to="/modeles" className="block">
-              <SpaceCard
-                tone="market"
-                icon={Store}
-                chip="Marketplace"
-                title="Marketplace Créateurs"
-                detail="Réutilisez les modèles PANU."
-              />
-            </Link>
-            <Link to="/creer" search={{ vue: "projets" }} className="block">
-              <SpaceCard
-                tone="projects"
-                icon={FolderOpen}
-                chip={projects.rows.length ? `${projects.rows.length} en cours` : "Brouillons"}
-                title="Mes projets"
-                detail="Vos brouillons et montages."
-              />
-            </Link>
+          <section aria-label="Espaces de création" className={cn(panel, "overflow-x-auto")}>
+            <div className="grid min-w-[340px] grid-cols-5 gap-1">
+              <Link to="/creer/montage" aria-label="Studio de montage" className={quick}>
+                <QuickIcon icon={Clapperboard} label="Montage" className="bg-primary text-primary-foreground" />
+              </Link>
+              <Link to="/creer/camera" aria-label="Caméra PANU" className={quick}>
+                <QuickIcon icon={Camera} label="Caméra" className="bg-electric text-electric-foreground" />
+              </Link>
+              <Link to="/creer/video" search={{ mode: "ai" }} aria-label="Studio IA" className={quick}>
+                <QuickIcon icon={Sparkles} label="Studio IA" className="bg-accent text-accent-foreground" />
+              </Link>
+              <Link to="/modeles" aria-label="Marketplace Créateurs" className={quick}>
+                <QuickIcon icon={Store} label="Marketplace" className="bg-gold text-gold-foreground" />
+              </Link>
+              <Link to="/creer" search={{ vue: "projets" }} aria-label="Mes projets" className={cn(quick, "relative")}>
+                <QuickIcon icon={FolderOpen} label="Mes projets" className="bg-primary text-primary-foreground" />
+                {projects.rows.length > 0 && (
+                  <span aria-label={`${projects.rows.length} en cours`} className="absolute top-0 right-1 rounded-full bg-surface px-1 text-[0.5625rem] font-semibold text-muted-foreground">
+                    {projects.rows.length}
+                  </span>
+                )}
+              </Link>
+            </div>
           </section>
 
           <section aria-label="Publier un contenu rapidement" className={panel}>
