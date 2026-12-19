@@ -80,7 +80,8 @@ export function StoriesRow() {
             </span>
           </Button>
           <Link
-            to={user ? "/creer/story" : "/connexion"}
+            to={user ? "/creer/publier" : "/connexion"}
+            {...(user ? { search: { mode: "story" as const } } : {})}
             aria-label="Créer une story"
             className="absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border-2 border-background bg-electric text-electric-foreground"
           >

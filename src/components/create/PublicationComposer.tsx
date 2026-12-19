@@ -10,18 +10,11 @@ import { validateImageFile, mediaStoragePath } from "@/lib/media-rules";
 import { compressImage } from "@/lib/image-compress";
 import { listDrafts, saveDraft, deleteDraft } from "@/lib/create-drafts";
 import { renderMusicClip } from "@/lib/music-clip";
+import { silentAudio } from "@/lib/silent-audio";
 import { useDataMode } from "@/hooks/useDataMode";
 import { heavyUploadBlocked, uploadImageTarget } from "@/lib/data-saver-rules";
 
 const field = "mt-1 w-full rounded-lg border border-border bg-surface p-3 text-sm text-foreground";
-function silentAudio(seconds: number): Blob {
-  const count = Math.ceil(seconds * 8000);
-  const bytes = new ArrayBuffer(44 + count * 2); const view = new DataView(bytes);
-  const write = (at: number, text: string) => [...text].forEach((char, i) => view.setUint8(at + i, char.charCodeAt(0)));
-  write(0, "RIFF"); view.setUint32(4, bytes.byteLength - 8, true); write(8, "WAVE"); write(12, "fmt ");
-  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 16000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); write(36, "data"); view.setUint32(40, count * 2, true);
-  return new Blob([bytes], { type: "audio/wav" });
-}
 export function PublicationComposer({ kind, draftId }: { kind: "photos" | "texte"; draftId?: string }) {
   const { user } = useAuth(); const { settings } = useSettings(); const dataMode = useDataMode(); const query = useQueryClient();
   const input = useRef<HTMLInputElement>(null);

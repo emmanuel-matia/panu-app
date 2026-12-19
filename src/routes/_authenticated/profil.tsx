@@ -150,7 +150,8 @@ function ProfilPage() {
               Créer une publication
             </Link>
             <Link
-              to="/creer/story"
+              to="/creer/publier"
+              search={{ mode: "story" }}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-surface text-sm font-semibold text-surface-foreground"
             >
               <Sparkles className="size-4" strokeWidth={1.75} />
@@ -176,7 +177,7 @@ function ProfilPage() {
                 </Link>
               ),
               videos: (
-                <Link to="/creer/video">
+                <Link to="/creer/publier" search={{ mode: "video" }}>
                   <ActionButton>Publier une vidéo</ActionButton>
                 </Link>
               ),
@@ -186,7 +187,7 @@ function ProfilPage() {
                 </Link>
               ),
               stories: (
-                <Link to="/creer/story">
+                <Link to="/creer/publier" search={{ mode: "story" }}>
                   <ActionButton>Créer une story</ActionButton>
                 </Link>
               ),

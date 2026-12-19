@@ -108,7 +108,7 @@ function ProjectLink({ draft, className, children }: { draft: CreationDraft; cla
       {children}
     </Link>
   ) : (
-    <Link to="/creer/publication" search={{ type: draft.kind, draft: draft.id }} className={className}>
+    <Link to="/creer/publier" search={{ mode: draft.kind === "texte" ? "texte" : "photo", draft: draft.id }} className={className}>
       {children}
     </Link>
   );

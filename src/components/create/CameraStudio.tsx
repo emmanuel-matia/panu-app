@@ -236,7 +236,7 @@ export function CameraStudio() {
     if (!user) return; const id = crypto.randomUUID(); const ext = cameraFileExtension(blob.type);
     const file = new File([blob], nameHint ?? `panu-${Date.now()}.${ext}`, { type: blob.type });
     try { await saveDraft({ id, userId: user.id, kind: kind === "image" ? "photos" : "video", title: "", text: "", files: [file], updatedAt: Date.now() });
-      if (kind === "image") void navigate({ to: "/creer/publication", search: { type: "photos", draft: id } }); else void navigate({ to: "/creer/video", search: { draft: id } });
+      if (kind === "image") void navigate({ to: "/creer/publier", search: { mode: "photo", draft: id } }); else void navigate({ to: "/creer/video", search: { draft: id } });
     } catch (e) { setNotice(e instanceof Error ? e.message : "Brouillon non enregistré."); }
   }
   function fromGallery(e: ChangeEvent<HTMLInputElement>) {

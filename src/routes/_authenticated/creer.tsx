@@ -189,24 +189,24 @@ function CreerPage() {
           <section aria-label="Publier un contenu rapidement" className={panel}>
             <SectionTitle icon={Rocket}>Publier rapidement</SectionTitle>
             <div className="grid grid-cols-4 gap-1">
-              <Link to="/creer/video" className={quick}>
+              <Link to="/creer/publier" search={{ mode: "video" }} className={quick}>
                 <QuickIcon
                   icon={Video}
                   label="Vidéo / Reel"
                   className="bg-primary text-primary-foreground"
                 />
               </Link>
-              <Link to="/creer/publication" search={{ type: "photos" }} className={quick}>
+              <Link to="/creer/publier" search={{ mode: "photo" }} className={quick}>
                 <QuickIcon
                   icon={ImageIcon}
                   label="Photos"
                   className="bg-electric text-electric-foreground"
                 />
               </Link>
-              <Link to="/creer/publication" search={{ type: "texte" }} className={quick}>
+              <Link to="/creer/publier" search={{ mode: "texte" }} className={quick}>
                 <QuickIcon icon={Type} label="Texte" className="bg-accent text-accent-foreground" />
               </Link>
-              <Link to="/creer/story" className={quick}>
+              <Link to="/creer/publier" search={{ mode: "story" }} className={quick}>
                 <QuickIcon
                   icon={CirclePlus}
                   label="Story"
