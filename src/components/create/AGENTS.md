@@ -6,3 +6,4 @@
 - A tool appears in the Studio only when the engine really renders it in the exported file; no licensed music catalogue exists, so audio is the member's own files only — why: no decorative buttons, no unverified rights.
 
 - Keep creation hub density local: compact space cards and horizontal recent drafts; `TemplateTile` uses its opt-in `compact` size only here — why: preserve other template galleries and the shared bottom navigation.
+- « Importer une musique » (`/creer/son`, `SoundPublisher.tsx`, rules in `sound-rules.ts`) publishes the member's own sound as a `posts` row of kind `audio` (file under `<user>/audio/`, optional cover, artist/genre in the caption); `allow_remix` is the reuse switch, and « Ce son » on an audio post opens `/creer/video?son=<id>`, which loads it into `AudioImport` only when `canReuseSound` allows — why: real community reuse without a second sound catalogue or table.

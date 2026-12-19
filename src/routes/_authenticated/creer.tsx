@@ -276,8 +276,7 @@ function CreerPage() {
               <span className="min-w-0 text-xs leading-tight font-semibold">Assistant IA</span>
             </Link>
             <Link
-              to="/creer/video"
-              search={{ audio: true }}
+              to="/creer/son"
               className={cn(panel, "flex min-h-11 min-w-0 items-center gap-2 px-2.5 py-2")}
             >
               <Music className="size-4 shrink-0 text-accent" />

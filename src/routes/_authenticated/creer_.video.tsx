@@ -41,6 +41,7 @@ import { listPosts } from "@/lib/posts.functions";
 import { checkAiVideo, latestRunningAiVideo, startAiVideo } from "@/lib/video-ai.functions";
 import { uploadVideoWithProgress } from "@/lib/video-upload";
 import { AudioImport, type PersonalAudio } from "@/components/create/AudioImport";
+import { canReuseSound, soundAttribution } from "@/lib/sound-rules";
 import { listDrafts, saveDraft, deleteDraft } from "@/lib/create-drafts";
 import { renderMusicClip } from "@/lib/music-clip";
 import {
@@ -59,7 +60,8 @@ import {
 
 export const Route = createFileRoute("/_authenticated/creer_/video")({
   // `?mode=ai` ouvre l'onglet « Créer avec l'IA », `&outil=` un outil précis ; `?remix=` prépare un remix.
-  validateSearch: (search: Record<string, unknown>): { mode?: "ai"; outil?: StudioTool; remix?: string; edit?: string; capture?: "camera"; audio?: boolean; draft?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { mode?: "ai"; outil?: StudioTool; remix?: string; edit?: string; capture?: "camera"; audio?: boolean; son?: string; draft?: string } => ({
+    ...(typeof search["son"] === "string" && /^[0-9a-f-]{36}$/i.test(search["son"]) ? { son: search["son"] } : {}),
     ...(search["capture"] === "camera" ? { capture: "camera" as const } : {}),
     ...(search["audio"] === true ? { audio: true } : {}),
     ...(typeof search["draft"] === "string" ? { draft: search["draft"] } : {}),
@@ -124,7 +126,7 @@ function VideoStudioPage() {
   const cameraInput = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const { mode: searchMode, outil, remix, edit, capture, audio: audioEntry, draft } = Route.useSearch();
+  const { mode: searchMode, outil, remix, edit, capture, audio: audioEntry, son, draft } = Route.useSearch();
   const [personalAudio, setPersonalAudio] = useState<PersonalAudio | null>(null);
   const [mixed, setMixed] = useState<{ file: File; url: string } | null>(null);
   const [mixing, setMixing] = useState(false);
@@ -143,6 +145,30 @@ function VideoStudioPage() {
   });
   const remixOf = remixSource.data && remixSource.data.allowRemix ? remixSource.data : null;
   const [category, setCategory] = useState<string>("");
+  // `?son=` : reprend un son original publié sur PANU, si son créateur l'autorise.
+  const soundSource = useQuery({
+    queryKey: ["posts", "sound-source", son],
+    enabled: Boolean(son),
+    queryFn: async () => (await listPosts({ data: { mode: "recent", postId: son } }))[0] ?? null,
+  });
+  const reusedSound = soundSource.data;
+  useEffect(() => {
+    if (!son || soundSource.isLoading) return;
+    if (!reusedSound || !reusedSound.mediaUrl || !canReuseSound(reusedSound, user?.id)) {
+      setFileError("Ce son n'est pas disponible : son créateur n'autorise pas sa réutilisation.");
+      return;
+    }
+    let cancelled = false;
+    void fetch(reusedSound.mediaUrl)
+      .then((response) => { if (!response.ok) throw new Error("indisponible"); return response.blob(); })
+      .then((blob) => {
+        if (cancelled) return;
+        setPersonalAudio({ file: new File([blob], reusedSound.title || "Son PANU", { type: blob.type || "audio/mpeg" }), selection: { start: 0, end: 0, at: 0, volume: 1 } });
+        setCaption((current) => current || soundAttribution(reusedSound.title, reusedSound.authorUsername));
+      })
+      .catch(() => { if (!cancelled) setFileError("Ce son ne peut pas être chargé pour le moment. Réessayez."); });
+    return () => { cancelled = true; };
+  }, [son, soundSource.isLoading, reusedSound?.id, user?.id]);
   const { settings: userSettings, loading: settingsLoading } = useSettings();
   const [allowRemix, setAllowRemix] = useState(true);
   const [remixTouched, setRemixTouched] = useState(false);
@@ -691,7 +717,7 @@ function VideoStudioPage() {
           </>
         )}
 
-        {!selected && mode === "import" && audioEntry ? <AudioImport value={personalAudio} onChange={setPersonalAudio} /> : null}
+        {!selected && mode === "import" && (audioEntry || son) ? <AudioImport value={personalAudio} onChange={setPersonalAudio} /> : null}
         <input ref={cameraInput} type="file" accept="video/*" capture="environment" className="hidden" onChange={handleFile} />
         <input
           ref={fileInput}

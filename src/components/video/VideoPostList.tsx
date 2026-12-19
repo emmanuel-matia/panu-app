@@ -1,4 +1,5 @@
 import type React from "react";
+import { canReuseSound } from "@/lib/sound-rules";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from '@tanstack/react-start';
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -805,6 +806,7 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
             onClick={handleShare}
           />
           {isVideo && !post.locked && (post.allowRemix || isOwner) ? <RailButton icon={Music2} label="Ce son" ariaLabel="Utiliser ce son" onClick={() => handleRemix("audio")} /> : null}
+          {!preview && canReuseSound(post, user?.id) ? <RailButton icon={Music2} label="Ce son" ariaLabel="Utiliser ce son" onClick={() => { if (!requireUser()) return; ref.current?.pause(); void navigate({ to: "/creer/video", search: { son: post.id } }); }} /> : null}
           {!isOwner ? (
             <RailButton
               icon={Gift}

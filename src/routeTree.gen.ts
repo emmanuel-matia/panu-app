@@ -64,6 +64,7 @@ import { Route as AuthenticatedCreerCameraRouteImport } from './routes/_authenti
 import { Route as AuthenticatedCreerMontageRouteImport } from './routes/_authenticated/creer_.montage'
 import { Route as AuthenticatedCreerPublicationRouteImport } from './routes/_authenticated/creer_.publication'
 import { Route as AuthenticatedCreerRemixRouteImport } from './routes/_authenticated/creer_.remix'
+import { Route as AuthenticatedCreerSonRouteImport } from './routes/_authenticated/creer_.son'
 import { Route as AuthenticatedCreerStoryRouteImport } from './routes/_authenticated/creer_.story'
 import { Route as AuthenticatedCreerVideoRouteImport } from './routes/_authenticated/creer_.video'
 import { Route as AuthenticatedEspaceCreateurContenusRouteImport } from './routes/_authenticated/espace-createur_.contenus'
@@ -367,6 +368,11 @@ const AuthenticatedCreerRemixRoute = AuthenticatedCreerRemixRouteImport.update({
   path: '/creer/remix',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCreerSonRoute = AuthenticatedCreerSonRouteImport.update({
+  id: '/creer_/son',
+  path: '/creer/son',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCreerStoryRoute = AuthenticatedCreerStoryRouteImport.update({
   id: '/creer_/story',
   path: '/creer/story',
@@ -527,6 +533,7 @@ export interface FileRoutesByFullPath {
   '/creer/montage': typeof AuthenticatedCreerMontageRoute
   '/creer/publication': typeof AuthenticatedCreerPublicationRoute
   '/creer/remix': typeof AuthenticatedCreerRemixRoute
+  '/creer/son': typeof AuthenticatedCreerSonRoute
   '/creer/story': typeof AuthenticatedCreerStoryRoute
   '/creer/video': typeof AuthenticatedCreerVideoRoute
   '/espace-createur/contenus': typeof AuthenticatedEspaceCreateurContenusRoute
@@ -602,6 +609,7 @@ export interface FileRoutesByTo {
   '/creer/montage': typeof AuthenticatedCreerMontageRoute
   '/creer/publication': typeof AuthenticatedCreerPublicationRoute
   '/creer/remix': typeof AuthenticatedCreerRemixRoute
+  '/creer/son': typeof AuthenticatedCreerSonRoute
   '/creer/story': typeof AuthenticatedCreerStoryRoute
   '/creer/video': typeof AuthenticatedCreerVideoRoute
   '/espace-createur/contenus': typeof AuthenticatedEspaceCreateurContenusRoute
@@ -679,6 +687,7 @@ export interface FileRoutesById {
   '/_authenticated/creer_/montage': typeof AuthenticatedCreerMontageRoute
   '/_authenticated/creer_/publication': typeof AuthenticatedCreerPublicationRoute
   '/_authenticated/creer_/remix': typeof AuthenticatedCreerRemixRoute
+  '/_authenticated/creer_/son': typeof AuthenticatedCreerSonRoute
   '/_authenticated/creer_/story': typeof AuthenticatedCreerStoryRoute
   '/_authenticated/creer_/video': typeof AuthenticatedCreerVideoRoute
   '/_authenticated/espace-createur_/contenus': typeof AuthenticatedEspaceCreateurContenusRoute
@@ -756,6 +765,7 @@ export interface FileRouteTypes {
     | '/creer/montage'
     | '/creer/publication'
     | '/creer/remix'
+    | '/creer/son'
     | '/creer/story'
     | '/creer/video'
     | '/espace-createur/contenus'
@@ -831,6 +841,7 @@ export interface FileRouteTypes {
     | '/creer/montage'
     | '/creer/publication'
     | '/creer/remix'
+    | '/creer/son'
     | '/creer/story'
     | '/creer/video'
     | '/espace-createur/contenus'
@@ -907,6 +918,7 @@ export interface FileRouteTypes {
     | '/_authenticated/creer_/montage'
     | '/_authenticated/creer_/publication'
     | '/_authenticated/creer_/remix'
+    | '/_authenticated/creer_/son'
     | '/_authenticated/creer_/story'
     | '/_authenticated/creer_/video'
     | '/_authenticated/espace-createur_/contenus'
@@ -1362,6 +1374,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCreerRemixRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/creer_/son': {
+      id: '/_authenticated/creer_/son'
+      path: '/creer/son'
+      fullPath: '/creer/son'
+      preLoaderRoute: typeof AuthenticatedCreerSonRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/creer_/story': {
       id: '/_authenticated/creer_/story'
       path: '/creer/story'
@@ -1522,6 +1541,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCreerMontageRoute: typeof AuthenticatedCreerMontageRoute
   AuthenticatedCreerPublicationRoute: typeof AuthenticatedCreerPublicationRoute
   AuthenticatedCreerRemixRoute: typeof AuthenticatedCreerRemixRoute
+  AuthenticatedCreerSonRoute: typeof AuthenticatedCreerSonRoute
   AuthenticatedCreerStoryRoute: typeof AuthenticatedCreerStoryRoute
   AuthenticatedCreerVideoRoute: typeof AuthenticatedCreerVideoRoute
   AuthenticatedEspaceCreateurContenusRoute: typeof AuthenticatedEspaceCreateurContenusRoute
@@ -1556,6 +1576,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCreerMontageRoute: AuthenticatedCreerMontageRoute,
   AuthenticatedCreerPublicationRoute: AuthenticatedCreerPublicationRoute,
   AuthenticatedCreerRemixRoute: AuthenticatedCreerRemixRoute,
+  AuthenticatedCreerSonRoute: AuthenticatedCreerSonRoute,
   AuthenticatedCreerStoryRoute: AuthenticatedCreerStoryRoute,
   AuthenticatedCreerVideoRoute: AuthenticatedCreerVideoRoute,
   AuthenticatedEspaceCreateurContenusRoute:
