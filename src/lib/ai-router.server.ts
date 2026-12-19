@@ -87,12 +87,14 @@ async function recordEvents(rows: EventRow[]) {
 /**
  * Essaie les fournisseurs compatibles, actifs et configurés, dans l'ordre choisi par le fondateur.
  * Un fournisseur désactivé n'est jamais appelé ; une panne ne bloque pas les suivants.
- * Le détail des erreurs va au journal du fondateur, pas à l'utilisateur.
+ * Le détail des erreurs va au journal du fondateur, pas à l'utilisateur ; `detailed` (appelant fondateur uniquement)
+ * joint la raison de chaque fournisseur au message d'échec.
  */
 export async function runRouted<T>(
   capability: AiCapability,
   service: string,
   attempts: RoutedAttempt<T>[],
+  options?: { detailed?: boolean },
 ): Promise<{ provider: string; result: T }> {
   const [config, cooling] = await Promise.all([loadAiConfig(), coolingProviders(capability)]);
   const plan = planProviders({
@@ -129,6 +131,9 @@ export async function runRouted<T>(
     }
   } finally {
     await recordEvents(events);
+  }
+  if (options?.detailed && events.length > 0) {
+    throw new Error(`${service} a échoué. ${events.map((e) => e.message ?? "").filter(Boolean).join(" · ")}`.slice(0, 700));
   }
   throw new Error(
     blocked

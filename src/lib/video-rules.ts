@@ -27,13 +27,15 @@ export const AI_DURATIONS = [5, 10] as const;
 export const PIXVERSE_JOB_PREFIX = "px_";
 export const OPENROUTER_JOB_PREFIX = "or_";
 export const GEMINI_JOB_PREFIX = "gm_";
-export type VideoJobProvider = "gemini" | "openrouter" | "pixverse" | "fal";
+export const MAGICHOUR_JOB_PREFIX = "mh_";
+export type VideoJobProvider = "gemini" | "openrouter" | "pixverse" | "magichour" | "fal";
 
 /** Fournisseur qui a lancé une vidéo, d'après son identifiant (sans préfixe : Fal.ai, format historique). */
 export function videoJobProvider(externalId: string): VideoJobProvider {
   if (externalId.startsWith(GEMINI_JOB_PREFIX)) return "gemini";
   if (externalId.startsWith(OPENROUTER_JOB_PREFIX)) return "openrouter";
   if (externalId.startsWith(PIXVERSE_JOB_PREFIX)) return "pixverse";
+  if (externalId.startsWith(MAGICHOUR_JOB_PREFIX)) return "magichour";
   return "fal";
 }
 

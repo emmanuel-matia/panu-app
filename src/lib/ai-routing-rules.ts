@@ -1,6 +1,6 @@
 /** Règles du moteur IA multifournisseurs de PANU (sans dépendance navigateur/serveur). */
 
-export const AI_PROVIDERS = ["gemini", "openai", "openrouter", "cloudflare", "stability", "elevenlabs", "fal", "pixverse"] as const;
+export const AI_PROVIDERS = ["gemini", "openai", "openrouter", "cloudflare", "stability", "elevenlabs", "fal", "pixverse", "magichour"] as const;
 export type AiProviderId = (typeof AI_PROVIDERS)[number];
 
 export const AI_CAPABILITIES = ["text", "vision", "image", "photo_edit", "voice", "music", "video"] as const;
@@ -15,6 +15,7 @@ export const AI_PROVIDER_LABELS: Record<AiProviderId, string> = {
   elevenlabs: "ElevenLabs",
   fal: "Fal.ai",
   pixverse: "PixVerse",
+  magichour: "Magic Hour",
 };
 
 export const AI_CAPABILITY_LABELS: Record<AiCapability, string> = {
@@ -37,6 +38,8 @@ export const AI_PROVIDER_KEYS: Record<AiProviderId, string[]> = {
   elevenlabs: ["ELEVENLABS_API_KEY"],
   fal: ["FAL_KEY", "FAL_API_KEY"],
   pixverse: ["PIXVERSE_API_KEY"],
+  // Le secret a été enregistré sous le second nom ; les deux sont acceptés.
+  magichour: ["MAGIC_HOUR_API_KEY", "Magichour_API_key"],
 };
 
 /** Ce que chaque adaptateur sait faire dans PANU (un adaptateur = un fournisseur). */
@@ -49,6 +52,7 @@ export const AI_PROVIDER_CAPABILITIES: Record<AiProviderId, AiCapability[]> = {
   elevenlabs: ["voice", "music"],
   fal: ["image", "photo_edit", "video"],
   pixverse: ["video"],
+  magichour: ["video"],
 };
 
 /** Ordre d'essai par défaut (utilisé si la configuration en base est illisible). */
@@ -59,7 +63,7 @@ export const DEFAULT_AI_ROUTING: Record<AiCapability, AiProviderId[]> = {
   photo_edit: ["gemini", "stability", "fal"],
   voice: ["gemini", "openai", "elevenlabs"],
   music: ["elevenlabs", "gemini"],
-  video: ["gemini", "openrouter", "fal", "pixverse"],
+  video: ["magichour", "gemini", "openrouter", "fal", "pixverse"],
 };
 
 /** Fal.ai et PixVerse sont isolés : désactivés tant que le fondateur ne les réactive pas. */
@@ -72,6 +76,7 @@ export const DEFAULT_AI_ENABLED: Record<AiProviderId, boolean> = {
   elevenlabs: true,
   fal: false,
   pixverse: false,
+  magichour: true,
 };
 
 export function isAiProvider(value: unknown): value is AiProviderId {

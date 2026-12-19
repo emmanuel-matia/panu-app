@@ -179,6 +179,17 @@ async function checkPixverse(key: string): Promise<AiCheck> {
     : { ok: false, summary: "Clé valide mais solde à zéro : aucune vidéo ne peut être créée.", details: { balance } };
 }
 
+async function checkMagichour(key: string): Promise<AiCheck> {
+  const r = await get("https://api.magichour.ai/v1/account", { Authorization: `Bearer ${key}` });
+  if (r.status !== 200) return { ok: false, summary: `Clé refusée (${r.status}). ${errorText(r.json)}`.trim(), details: {} };
+  const account = r.json as { tier?: string; credits?: number } | null;
+  const credits = typeof account?.credits === "number" ? account.credits : 0;
+  const balance = `${credits} crédits Magic Hour (offre ${account?.tier ?? "?"})`;
+  return credits > 0
+    ? { ok: true, summary: "Clé valide, crédits disponibles.", details: { balance } }
+    : { ok: false, summary: "Clé valide mais crédits à zéro : aucune vidéo ne peut être créée.", details: { balance } };
+}
+
 const CHECKS: Record<AiProviderId, (key: string) => Promise<AiCheck>> = {
   gemini: checkGemini,
   openai: checkOpenai,
@@ -188,6 +199,7 @@ const CHECKS: Record<AiProviderId, (key: string) => Promise<AiCheck>> = {
   elevenlabs: checkElevenlabs,
   fal: checkFal,
   pixverse: checkPixverse,
+  magichour: checkMagichour,
 };
 
 export function providerKeyPresent(provider: AiProviderId): boolean {

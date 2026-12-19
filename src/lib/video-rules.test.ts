@@ -71,6 +71,7 @@ describe("videoJobProvider", () => {
     expect(videoJobProvider("gm_v1_abc")).toBe("gemini");
     expect(videoJobProvider("or_gen-vid-1789480874-Ab3dEf9hIjKlMnOpQrSt")).toBe("openrouter");
     expect(videoJobProvider("px_123456")).toBe("pixverse");
+    expect(videoJobProvider("mh_cmb1x2y3z0000abcd1234efgh")).toBe("magichour");
     // Les anciennes vidéos Fal.ai n'ont pas de préfixe : leur suivi doit rester possible.
     expect(videoJobProvider("0b6e2c1a-1111-2222-3333-444455556666")).toBe("fal");
   });

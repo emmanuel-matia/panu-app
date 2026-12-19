@@ -20,7 +20,11 @@ describe("moteur IA multifournisseurs", () => {
   });
 
   it("crée une vidéo sans Fal.ai ni PixVerse quand un autre fournisseur vidéo a une clé", () => {
-    expect(DEFAULT_AI_ROUTING.video.slice(0, 2)).toEqual(["gemini", "openrouter"]);
+    expect(DEFAULT_AI_ROUTING.video.slice(0, 3)).toEqual(["magichour", "gemini", "openrouter"]);
+    // Magic Hour est essayé en premier dès que sa clé est enregistrée.
+    expect(
+      planProviders({ order: DEFAULT_AI_ROUTING.video, enabled: DEFAULT_AI_ENABLED, available: ["magichour", "gemini", "fal"] }),
+    ).toEqual(["magichour", "gemini"]);
     expect(
       planProviders({ order: DEFAULT_AI_ROUTING.video, enabled: DEFAULT_AI_ENABLED, available: ["gemini", "openrouter", "fal", "pixverse"] }),
     ).toEqual(["gemini", "openrouter"]);
@@ -59,7 +63,7 @@ describe("moteur IA multifournisseurs", () => {
   });
 
   it("respecte l'ordre choisi par le fondateur et réactive Fal.ai sur demande", () => {
-    expect(fullOrder("video", ["pixverse"])).toEqual(["pixverse", "gemini", "openrouter", "fal"]);
+    expect(fullOrder("video", ["pixverse"])).toEqual(["pixverse", "gemini", "openrouter", "fal", "magichour"]);
     expect(fullOrder("text", ["openai", "pixverse", "openai"])).toEqual(["openai", "gemini", "openrouter", "cloudflare"]);
     expect(moveProvider(["gemini", "openai", "cloudflare"], "cloudflare", -1)).toEqual(["gemini", "cloudflare", "openai"]);
     expect(moveProvider(["gemini", "openai"], "gemini", -1)).toEqual(["gemini", "openai"]);

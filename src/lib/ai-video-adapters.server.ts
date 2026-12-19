@@ -1,6 +1,6 @@
 /** Adaptateurs vidéo du moteur IA PANU (serveur uniquement) : un fournisseur = un adaptateur. */
 import { base64ToBytes, bytesToBase64, providerError } from "./ai-providers.server";
-import { GEMINI_JOB_PREFIX, OPENROUTER_JOB_PREFIX } from "./video-rules";
+import { GEMINI_JOB_PREFIX, MAGICHOUR_JOB_PREFIX, OPENROUTER_JOB_PREFIX } from "./video-rules";
 
 export type VideoPoll =
   | { state: "queued" | "in_progress"; queuePosition: number | null; progress?: number }
@@ -166,6 +166,92 @@ export async function pollOpenrouterVideo(key: string, jobId: string): Promise<V
       return { state: "failed", message: "OpenRouter n'a pas pu générer cette vidéo." };
     case "in_progress":
       return { state: "in_progress", queuePosition: null, ...(typeof job.progress === "number" ? { progress: job.progress } : {}) };
+    default:
+      return { state: "queued", queuePosition: null };
+  }
+}
+
+const MAGICHOUR_API = "https://api.magichour.ai/v1";
+/** Résolution acceptée par l'offre gratuite de Magic Hour (modèle choisi automatiquement par Magic Hour). */
+const MAGICHOUR_RESOLUTION = "480p";
+const MAGICHOUR_JOB_ID = /^[A-Za-z0-9_-]{1,100}$/;
+
+type MagichourError = { code?: string; message?: string };
+type MagichourProject = {
+  id?: string;
+  status?: "draft" | "queued" | "rendering" | "complete" | "error" | "canceled";
+  downloads?: { url?: string; expires_at?: string }[];
+  error?: MagichourError | null;
+};
+
+/** Traduit un refus de Magic Hour : clé (401), crédits ou offre (402), demande invalide. Le détail reste dans les journaux. */
+async function magichourError(response: Response): Promise<Error> {
+  const raw = await response.text().catch(() => "");
+  console.error(`[Magic Hour] ${response.status}: ${raw.slice(0, 800)}`);
+  let body: MagichourError = {};
+  try {
+    body = JSON.parse(raw) as MagichourError;
+  } catch {
+    // Réponse non JSON : on se fie au code HTTP.
+  }
+  if (response.status === 401) return new Error("Magic Hour : clé refusée ou absente (401). Vérifiez la clé Magic Hour enregistrée dans les secrets.");
+  if (response.status === 402) {
+    return new Error(
+      body.code === "insufficient_credits"
+        ? "Magic Hour : crédits insuffisants sur votre compte Magic Hour."
+        : "Magic Hour : l'offre actuelle du compte ne permet pas cette vidéo (paiement ou abonnement requis).",
+    );
+  }
+  if (response.status === 429) return new Error("Magic Hour : quota atteint ou trop de demandes.");
+  return new Error(`Magic Hour a refusé la demande (${response.status}). ${body.message ?? ""}`.trim());
+}
+
+/** Lance une vidéo Magic Hour à partir d'un texte. Renvoie l'identifiant PANU `mh_<id>`. */
+export async function startMagichourVideo(key: string, prompt: string, duration: number, aspectRatio: string): Promise<string> {
+  const response = await fetch(`${MAGICHOUR_API}/text-to-video`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      end_seconds: duration,
+      resolution: MAGICHOUR_RESOLUTION,
+      aspect_ratio: aspectRatio,
+      style: { prompt },
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) throw await magichourError(response);
+  const job = (await response.json()) as MagichourProject;
+  if (!job.id || !MAGICHOUR_JOB_ID.test(job.id)) throw new Error("Magic Hour n'a pas renvoyé d'identifiant de génération.");
+  return `${MAGICHOUR_JOB_PREFIX}${job.id}`;
+}
+
+/** Suit une vidéo Magic Hour jusqu'à `complete`, puis renvoie le lien de téléchargement de `downloads`. */
+export async function pollMagichourVideo(key: string, jobId: string): Promise<VideoPoll> {
+  const id = jobId.slice(MAGICHOUR_JOB_PREFIX.length);
+  if (!MAGICHOUR_JOB_ID.test(id)) return { state: "failed", message: "Génération introuvable chez Magic Hour." };
+  const response = await fetch(`${MAGICHOUR_API}/video-projects/${id}`, {
+    headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (response.status === 404) return { state: "failed", message: "Génération introuvable chez Magic Hour." };
+  if (!response.ok) throw await magichourError(response);
+  const job = (await response.json()) as MagichourProject;
+  switch (job.status) {
+    case "complete": {
+      const url = job.downloads?.[0]?.url;
+      if (!url?.startsWith("https://")) return { state: "failed", message: "Magic Hour n'a renvoyé aucune vidéo." };
+      return { state: "done", url };
+    }
+    case "error":
+    case "canceled":
+      // Le détail du fournisseur reste dans les journaux du serveur.
+      console.error(`[Magic Hour vidéo] ${job.status}: ${job.error?.code ?? ""} ${job.error?.message ?? ""}`);
+      return {
+        state: "failed",
+        message: job.status === "canceled" ? "La vidéo a été annulée chez Magic Hour." : "Magic Hour n'a pas pu générer cette vidéo.",
+      };
+    case "rendering":
+      return { state: "in_progress", queuePosition: null };
     default:
       return { state: "queued", queuePosition: null };
   }
