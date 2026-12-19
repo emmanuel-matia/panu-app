@@ -52,17 +52,17 @@ export const AI_PROVIDER_CAPABILITIES: Record<AiProviderId, AiCapability[]> = {
   elevenlabs: ["voice", "music"],
   fal: ["image", "photo_edit", "video"],
   pixverse: ["video"],
-  magichour: ["video"],
+  magichour: ["image", "photo_edit", "music", "video"],
 };
 
 /** Ordre d'essai par défaut (utilisé si la configuration en base est illisible). */
 export const DEFAULT_AI_ROUTING: Record<AiCapability, AiProviderId[]> = {
   text: ["gemini", "openai", "openrouter", "cloudflare"],
   vision: ["gemini", "openai"],
-  image: ["gemini", "openai", "cloudflare", "stability", "fal"],
-  photo_edit: ["gemini", "stability", "fal"],
+  image: ["magichour", "gemini", "openai", "cloudflare", "stability", "fal"],
+  photo_edit: ["magichour", "gemini", "stability", "fal"],
   voice: ["gemini", "openai", "elevenlabs"],
-  music: ["elevenlabs", "gemini"],
+  music: ["magichour", "elevenlabs", "gemini"],
   video: ["magichour", "gemini", "openrouter", "fal", "pixverse"],
 };
 

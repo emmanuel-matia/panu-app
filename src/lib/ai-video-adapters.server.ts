@@ -171,7 +171,7 @@ export async function pollOpenrouterVideo(key: string, jobId: string): Promise<V
   }
 }
 
-const MAGICHOUR_API = "https://api.magichour.ai/v1";
+export const MAGICHOUR_API = "https://api.magichour.ai/v1";
 /** Résolution acceptée par l'offre gratuite de Magic Hour (modèle choisi automatiquement par Magic Hour). */
 const MAGICHOUR_RESOLUTION = "480p";
 const MAGICHOUR_JOB_ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -185,7 +185,7 @@ type MagichourProject = {
 };
 
 /** Traduit un refus de Magic Hour : clé (401), crédits ou offre (402), demande invalide. Le détail reste dans les journaux. */
-async function magichourError(response: Response): Promise<Error> {
+export async function magichourError(response: Response): Promise<Error> {
   const raw = await response.text().catch(() => "");
   console.error(`[Magic Hour] ${response.status}: ${raw.slice(0, 800)}`);
   let body: MagichourError = {};
@@ -199,23 +199,32 @@ async function magichourError(response: Response): Promise<Error> {
     return new Error(
       body.code === "insufficient_credits"
         ? "Magic Hour : crédits insuffisants sur votre compte Magic Hour."
-        : "Magic Hour : l'offre actuelle du compte ne permet pas cette vidéo (paiement ou abonnement requis).",
+        : "Magic Hour : l'offre actuelle du compte ne permet pas cette création (paiement ou abonnement requis).",
     );
   }
   if (response.status === 429) return new Error("Magic Hour : quota atteint ou trop de demandes.");
   return new Error(`Magic Hour a refusé la demande (${response.status}). ${body.message ?? ""}`.trim());
 }
 
-/** Lance une vidéo Magic Hour à partir d'un texte. Renvoie l'identifiant PANU `mh_<id>`. */
-export async function startMagichourVideo(key: string, prompt: string, duration: number, aspectRatio: string): Promise<string> {
-  const response = await fetch(`${MAGICHOUR_API}/text-to-video`, {
+/**
+ * Lance une vidéo Magic Hour à partir d'un texte, ou d'une photo déjà envoyée chez Magic Hour (`imagePath`).
+ * Renvoie l'identifiant PANU `mh_<id>`.
+ */
+export async function startMagichourVideo(
+  key: string,
+  prompt: string,
+  duration: number,
+  aspectRatio: string,
+  imagePath?: string,
+): Promise<string> {
+  const response = await fetch(`${MAGICHOUR_API}/${imagePath ? "image-to-video" : "text-to-video"}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       end_seconds: duration,
       resolution: MAGICHOUR_RESOLUTION,
-      aspect_ratio: aspectRatio,
       style: { prompt },
+      ...(imagePath ? { assets: { image_file_path: imagePath } } : { aspect_ratio: aspectRatio }),
     }),
     signal: AbortSignal.timeout(30_000),
   });

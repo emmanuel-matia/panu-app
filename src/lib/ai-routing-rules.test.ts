@@ -42,8 +42,22 @@ describe("moteur IA multifournisseurs", () => {
   it("donne la priorité à Gemini puis OpenAI pour le texte et l'analyse", () => {
     expect(DEFAULT_AI_ROUTING.text.slice(0, 2)).toEqual(["gemini", "openai"]);
     expect(DEFAULT_AI_ROUTING.vision).toEqual(["gemini", "openai"]);
-    expect(DEFAULT_AI_ROUTING.image[0]).toBe("gemini");
     expect(DEFAULT_AI_ROUTING.voice[0]).toBe("gemini");
+  });
+
+  it("essaie Magic Hour en premier pour les images, la retouche, la musique et la vidéo des modèles, les autres en secours", () => {
+    for (const capability of ["image", "photo_edit", "music", "video"] as const) {
+      expect(DEFAULT_AI_ROUTING[capability][0]).toBe("magichour");
+      expect(DEFAULT_AI_ROUTING[capability].length).toBeGreaterThan(1);
+    }
+    expect(DEFAULT_AI_ROUTING.image.slice(1, 3)).toEqual(["gemini", "openai"]);
+    // Sans clé Magic Hour, les fournisseurs de secours prennent le relais.
+    expect(planProviders({ order: DEFAULT_AI_ROUTING.music, enabled: DEFAULT_AI_ENABLED, available: ["elevenlabs", "gemini"] })).toEqual([
+      "elevenlabs",
+      "gemini",
+    ]);
+    // Magic Hour ne traite ni le texte ni la voix off.
+    expect(fullOrder("text", ["magichour", "gemini"])).not.toContain("magichour");
   });
 
   it("ignore un fournisseur sans clé et continue avec les autres", () => {

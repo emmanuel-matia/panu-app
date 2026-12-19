@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { FAL_KEY_NAMES, optionalKey, providerError, requireProviderKey } from "./ai-providers.server";
+import { uploadMagichourImage } from "./ai-magichour.server";
 import { runRouted } from "./ai-router.server";
 import { refundCredits, withCredits } from "./credits.server";
 import {
@@ -254,8 +255,7 @@ export const startTemplateVideo = createServerFn({ method: "POST" })
     const px = optionalKey("PIXVERSE_API_KEY");
     const openrouter = optionalKey("OPENROUTER_API_KEY");
     const gemini = optionalKey("GEMINI_API_KEY");
-    // Magic Hour est branché pour les vidéos créées à partir d'un texte uniquement.
-    const magichour = t.inputKind === "photo" ? null : optionalKey(...AI_PROVIDER_KEYS.magichour);
+    const magichour = optionalKey(...AI_PROVIDER_KEYS.magichour);
     const photoPath = t.inputKind === "photo" ? (data.photoPath as string) : undefined;
     try {
       return await withCredits(
@@ -269,7 +269,22 @@ export const startTemplateVideo = createServerFn({ method: "POST" })
             signedPhoto = s.signedUrl;
           }
           const attempts = [
-            ...(magichour ? [{ id: "magichour" as const, run: () => startMagichourVideo(magichour, t.prompt, duration, aspect) }] : []),
+            ...(magichour
+              ? [
+                  {
+                    id: "magichour" as const,
+                    // Modèle avec photo : la photo est d'abord envoyée chez Magic Hour, puis animée.
+                    run: async () =>
+                      startMagichourVideo(
+                        magichour,
+                        t.prompt,
+                        duration,
+                        aspect,
+                        photoPath ? await uploadMagichourImage(magichour, await readInputPhoto(context, photoPath)) : undefined,
+                      ),
+                  },
+                ]
+              : []),
             ...(gemini
               ? [
                   {

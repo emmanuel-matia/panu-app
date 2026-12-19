@@ -12,8 +12,10 @@ import {
   optionalKey,
   providerError,
 } from "./ai-providers.server";
+import { magichourImage, magichourMusic, magichourPhotoEdit } from "./ai-magichour.server";
 import { geminiVoice, openaiImage, openaiVoice } from "./ai-media-adapters.server";
 import { runRouted, type RoutedAttempt } from "./ai-router.server";
+import { AI_PROVIDER_KEYS } from "./ai-routing-rules";
 import { withCredits } from "./credits.server";
 import {
   AI_IMAGE_FORMATS,
@@ -130,7 +132,9 @@ function imageAttempts(prompt: string, format: Format): RoutedAttempt<ImageBytes
   const fal = optionalKey(...FAL_KEY_NAMES);
   const gemini = optionalKey("GEMINI_API_KEY");
   const openai = optionalKey("OPENAI_API_KEY");
+  const magichour = optionalKey(...AI_PROVIDER_KEYS.magichour);
   return [
+    ...(magichour ? [{ id: "magichour" as const, run: () => magichourImage(magichour, prompt, format) }] : []),
     ...(gemini ? [{ id: "gemini" as const, provider: "Gemini", run: () => geminiImage(gemini, prompt, format) }] : []),
     ...(openai ? [{ id: "openai" as const, provider: "OpenAI", run: () => openaiImage(openai, prompt, format) }] : []),
     ...(cloudflare ? [{ id: "cloudflare" as const, provider: "Cloudflare", run: () => cloudflareImage(cloudflare, prompt) }] : []),
@@ -306,10 +310,12 @@ async function lyriaMusic(key: string, prompt: string): Promise<AudioBytes> {
 }
 
 /** Adaptateurs de musique configurés ; l'ordre réel est décidé par le moteur central. */
-function musicAttempts(prompt: string, seconds: number, instrumental = false): RoutedAttempt<AudioBytes>[] {
+function musicAttempts(prompt: string, seconds: number, instrumental = false, lyrics = ""): RoutedAttempt<AudioBytes>[] {
   const eleven = optionalKey("ELEVENLABS_API_KEY");
   const gemini = optionalKey("GEMINI_API_KEY");
+  const magichour = optionalKey(...AI_PROVIDER_KEYS.magichour);
   return [
+    ...(magichour ? [{ id: "magichour" as const, run: () => magichourMusic(magichour, prompt, seconds, instrumental, lyrics) }] : []),
     ...(eleven ? [{ id: "elevenlabs" as const, provider: "ElevenLabs", run: () => elevenMusic(eleven, prompt, seconds, instrumental) }] : []),
     ...(gemini ? [{ id: "gemini" as const, provider: "Gemini Lyria", run: () => lyriaMusic(gemini, prompt) }] : []),
   ];
@@ -392,14 +398,16 @@ export const runTemplateMedia = createServerFn({ method: "POST" })
             ({ provider, result } = await runRouted(
               "music",
               "La génération de musique",
-              musicAttempts(songPrompt, seconds, vocals === "instrumental" && Boolean(t.settings.vocals)),
+              musicAttempts(songPrompt, seconds, vocals === "instrumental" && Boolean(t.settings.vocals), lyrics),
             ));
           } else if (t.inputKind === "photo") {
             const photo = await readInputPhoto(context, data.photoPath as string);
             const gemini = optionalKey("GEMINI_API_KEY");
             const stability = optionalKey("STABILITY_API_KEY");
             const fal = optionalKey(...FAL_KEY_NAMES);
+            const magichour = optionalKey(...AI_PROVIDER_KEYS.magichour);
             ({ provider, result } = await runRouted("photo_edit", "La retouche de photo", [
+              ...(magichour ? [{ id: "magichour" as const, run: () => magichourPhotoEdit(magichour, t.prompt, photo, format) }] : []),
               ...(gemini ? [{ id: "gemini" as const, provider: "Gemini", run: () => geminiPhotoEdit(gemini, t.prompt, photo, format) }] : []),
               ...(stability ? [{ id: "stability" as const, provider: "Stability AI", run: () => stabilityPhotoRestyle(stability, t.prompt, photo) }] : []),
               ...(fal ? [{ id: "fal" as const, provider: "Fal.ai", run: () => falPhotoRestyle(fal, t.prompt, photo) }] : []),

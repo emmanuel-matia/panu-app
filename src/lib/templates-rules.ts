@@ -179,9 +179,9 @@ export function buildSongPrompt(input: {
 
 /** Moteurs réellement branchés dans PANU pour ce type de modèle (le premier est essayé en premier). */
 export function templateEngines(kind: TemplateKind, input: TemplateInput): string[] {
-  if (kind === "music") return ["ElevenLabs Music", "Gemini Lyria"];
-  if (kind === "video") return input === "photo" ? ["Google Gemini", "OpenRouter"] : ["Magic Hour", "Google Gemini", "OpenRouter"];
-  return input === "photo" ? ["Gemini", "Stability AI", "Fal.ai"] : ["Fal.ai", "Gemini", "Stability AI", "Cloudflare"];
+  if (kind === "music") return ["Magic Hour", "ElevenLabs Music", "Gemini Lyria"];
+  if (kind === "video") return ["Magic Hour", "Google Gemini", "OpenRouter"];
+  return input === "photo" ? ["Magic Hour", "Gemini", "Stability AI"] : ["Magic Hour", "Gemini", "OpenAI", "Cloudflare"];
 }
 
 export function engineLabel(kind: TemplateKind, input: TemplateInput): string {
