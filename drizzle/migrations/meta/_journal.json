@@ -666,6 +666,20 @@
       "when": 1797668167363,
       "tag": "0094_ai_routing_magichour_media",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1797714553452,
+      "tag": "0095_boost_campaign_manager",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797714843950,
+      "tag": "0096_boost_impression_rate",
+      "breakpoints": true
     }
   ]
 }

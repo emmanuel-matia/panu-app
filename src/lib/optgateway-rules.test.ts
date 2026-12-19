@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { boostInputSchema, boostLabel } from "./boost-rules";
+import { boostLabel } from "./boost-rules";
 import { gatewayMode, liveSwitchBlocker, optNetProof, optProviderMode, verifyOptSignatureAny, decimalToMinor, optKeyMode, optOutcome, optReference, parseOptReference, safeReturnOrigin, sessionIdFromUrl, verifyOptSignature, type OptPayment, type OptSession } from "./optgateway-rules";
 
 const id = "6a6408e2-809c-4246-a2b8-a1cbf0dcac94";
@@ -109,16 +109,9 @@ describe("OPTGateway — séparation Test / Production", () => {
   });
 });
 describe("Booster — règles", () => {
-  const input = { postId: id, requestId: id, country: null, days: 3, budget: "5" };
-  it("accepte un budget de 1 à 500 USD et une durée de 1 à 30 jours", () => {
-    expect(boostInputSchema.safeParse(input).success).toBe(true);
-    expect(boostInputSchema.safeParse({ ...input, budget: "0.99" }).success).toBe(false);
-    expect(boostInputSchema.safeParse({ ...input, budget: "500.01" }).success).toBe(false);
-    expect(boostInputSchema.safeParse({ ...input, days: 31 }).success).toBe(false);
-  });
   it("n’annonce une campagne active qu’après un paiement réussi", () => {
-    expect(boostLabel("pending", null, 0)).toBe("En attente de paiement");
-    expect(boostLabel("active", "2026-12-20T00:00:00Z", Date.parse("2026-12-18T00:00:00Z"))).toBe("Paiement réussi · campagne active");
-    expect(boostLabel("active", "2026-12-20T00:00:00Z", Date.parse("2026-12-21T00:00:00Z"))).toBe("Paiement réussi · campagne terminée");
+    expect(boostLabel("pending", null, null, 0)).toBe("En attente de paiement");
+    expect(boostLabel("active", "2026-12-17T00:00:00Z", "2026-12-20T00:00:00Z", Date.parse("2026-12-18T00:00:00Z"))).toBe("Paiement réussi · campagne active");
+    expect(boostLabel("active", "2026-12-17T00:00:00Z", "2026-12-20T00:00:00Z", Date.parse("2026-12-21T00:00:00Z"))).toBe("Paiement réussi · campagne terminée");
   });
 });

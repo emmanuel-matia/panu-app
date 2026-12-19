@@ -1,3 +1,10 @@
+# Booster — gestionnaire de campagnes (19 déc.)
+- [x] Étape 1 : parcours en huit écrans (publication, 15 objectifs, bouton d'action, audiences avec plusieurs pays et audiences enregistrées, emplacements, budget et durée, résultats estimés au tarif de 1 USD pour 1 000 affichages, récapitulatif, paiement OPTGateway de test), suivi en cinq listes avec pause / reprise / arrêt, limites et tarif réglables par le fondateur. Essayé à l'écran en 503 px jusqu'à la page de paiement de test ; pause / reprise / arrêt contrôlés en base ; réglages du fondateur et retour d'un paiement de test non essayés à l'écran.
+- [ ] Étape suivante (attend la validation d'Emmanuel) : diffusion réelle des publications boostées dans le fil, PANU Vidéos et Découvrir, bouton d'action cliquable, comptage des affichages et des clics.
+- [ ] Facturation hybride (demandée le 19 déc., dépend de la diffusion réelle pour mesurer les dépenses) : première campagne plafonnée payée après diffusion ou crédit promotionnel du fondateur, campagnes suivantes payées d'avance, statuts d'annonceur, factures, blocage en cas d'impayé, contrôles du fondateur (plafond, activation, suspension, autorisation exceptionnelle, statistiques financières).
+- [ ] Ensuite (attend la décision d'Emmanuel dans l'Espace Fondateur) : interrupteur des paiements réels pour Booster et retrait de la mention « mode test ».
+- [ ] Plateformes externes : attendent les comptes publicitaires officiels de PANU (Meta, Google, TikTok, LinkedIn, X).
+
 # Espace Communication façon WhatsApp (15 déc.)
 
 - [x] Étape 1 — Écran Communication : en-tête, onglets Tous / Messages / Appels / Groupes, quatre raccourcis, liste réelle des conversations (photo, nom, identifiant, présence, dernier message, heure, non lus), historique des appels avec rappel, recherche (conversations, appels, membres), bouton « + » à cinq actions, menu trois points, page Paramètres. Essayé à l'écran en 360 px avec le compte fondateur ; pas sur un vrai téléphone.

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BoostLimitsAdmin } from "@/features/boost/BoostLimitsAdmin";
 import { useStepUp } from "@/components/security/StepUp";
 import { Switch } from "@/components/ui/switch";
 import { formatCoinPrice } from "@/lib/coins-rules";
@@ -123,6 +124,8 @@ export function PaymentGatewayAdmin() {
       </label>; })}</div>
       <p className="text-xs leading-relaxed text-muted-foreground">Un produit fermé n’accepte plus de nouveau paiement ; un paiement déjà encaissé reste crédité. Au moins un moyen de paiement doit rester proposé. Les paiements se font en dollars américains (USD) sur la page d’OPTGateway.</p>
     </section>
+
+    <BoostLimitsAdmin />
 
     <section className={card} aria-label="Montants et transactions">
       <h3 className="font-semibold text-foreground">Montants payés par les clients</h3>

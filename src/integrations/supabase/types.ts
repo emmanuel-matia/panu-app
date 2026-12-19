@@ -450,11 +450,46 @@ export type Database = {
           },
         ]
       }
+      boost_audiences: {
+        Row: {
+          config: NonNullable<Json>
+          created_at: string
+          id: string
+          name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          config: NonNullable<Json>
+          created_at?: string
+          id?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          config?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boost_audiences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       boost_campaigns: {
         Row: {
           amount_minor: number
           audience_country: string | null
           checkout_url: string | null
+          config: NonNullable<Json>
+          countries: string[]
           created_at: string
           currency: string
           days: number
@@ -463,12 +498,15 @@ export type Database = {
           external_reference: string | null
           id: string
           paid_at: string | null
+          paused_at: string | null
           post_id: string
           provider: string
           request_id: string
+          scheduled_start: string | null
           session_id: string | null
           starts_at: string | null
           status: string
+          stopped_at: string | null
           test: boolean
           updated_at: string
           user_id: string
@@ -478,6 +516,8 @@ export type Database = {
           amount_minor: number
           audience_country?: string | null
           checkout_url?: string | null
+          config?: NonNullable<Json>
+          countries?: string[]
           created_at?: string
           currency: string
           days: number
@@ -486,12 +526,15 @@ export type Database = {
           external_reference?: string | null
           id?: string
           paid_at?: string | null
+          paused_at?: string | null
           post_id: string
           provider: string
           request_id: string
+          scheduled_start?: string | null
           session_id?: string | null
           starts_at?: string | null
           status?: string
+          stopped_at?: string | null
           test: boolean
           updated_at?: string
           user_id: string
@@ -500,6 +543,8 @@ export type Database = {
           amount_minor?: number
           audience_country?: string | null
           checkout_url?: string | null
+          config?: NonNullable<Json>
+          countries?: string[]
           created_at?: string
           currency?: string
           days?: number
@@ -508,12 +553,15 @@ export type Database = {
           external_reference?: string | null
           id?: string
           paid_at?: string | null
+          paused_at?: string | null
           post_id?: string
           provider?: string
           request_id?: string
+          scheduled_start?: string | null
           session_id?: string | null
           starts_at?: string | null
           status?: string
+          stopped_at?: string | null
           test?: boolean
           updated_at?: string
           user_id?: string
@@ -534,6 +582,40 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      boost_settings: {
+        Row: {
+          cpm_minor: number
+          currency: string
+          id: boolean
+          max_days: number
+          max_minor: number
+          min_minor: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cpm_minor?: number
+          currency?: string
+          id?: boolean
+          max_days?: number
+          max_minor?: number
+          min_minor?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          cpm_minor?: number
+          currency?: string
+          id?: boolean
+          max_days?: number
+          max_minor?: number
+          min_minor?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
       }
       coin_channels: {
         Row: {
@@ -4809,19 +4891,45 @@ export type Database = {
       ai_admin_state: { Args: Record<PropertyKey, never>; Returns: Json }
       assert_sensitive: { Args: Record<PropertyKey, never>; Returns: undefined }
       assert_step_up: { Args: Record<PropertyKey, never>; Returns: undefined }
+      boost_audience_size: {
+        Args: {
+          _age_max: number
+          _age_min: number
+          _cities: string[]
+          _countries: string[]
+          _type: string
+          _user: string
+        }
+        Returns: number
+      }
+      boost_control: {
+        Args: { _action: string; _id: string; _user: string }
+        Returns: Json
+      }
       boost_create: {
         Args: {
           _amount_minor: number
-          _country: string
+          _config: Json
+          _countries: string[]
           _currency: string
           _days: number
           _post: string
           _provider: string
           _request: string
+          _start: string
           _test: boolean
           _user: string
         }
         Returns: Json
+      }
+      boost_settings_set: {
+        Args: {
+          _cpm_minor: number
+          _max_days: number
+          _max_minor: number
+          _min_minor: number
+        }
+        Returns: undefined
       }
       boost_settle: {
         Args: {

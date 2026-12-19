@@ -1,4 +1,4 @@
-import { boostCampaignSchema, type BoostCampaign } from "./boost-rules";
+import { BOOST_DEFAULT_LIMITS, boostCampaignSchema, type BoostCampaign, type BoostLimits } from "./boost-rules";
 import { optProviderMode, optReference } from "./optgateway-rules";
 
 /** Reads OPTGateway's own answer for one campaign: it becomes active only for a succeeded payment of the exact budget. */
@@ -38,3 +38,11 @@ export async function paymentTestAccess(userId: string): Promise<boolean> {
   return data === true;
 }
 export const boostOpenFor = paymentTestAccess;
+/** The founder's limits; a campaign is refused by the database too when it falls outside them. */
+export async function loadBoostLimits(): Promise<BoostLimits> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("boost_settings").select("min_minor,max_minor,max_days,currency,cpm_minor").maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Limites Booster introuvables");
+  return { minMinor: Number(data.min_minor), maxMinor: Number(data.max_minor), maxDays: data.max_days, currency: data.currency, exponent: BOOST_DEFAULT_LIMITS.exponent, cpmMinor: Number(data.cpm_minor) };
+}
