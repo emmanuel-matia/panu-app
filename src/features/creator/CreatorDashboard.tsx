@@ -9,6 +9,7 @@ import { categoryMoney, compactNumber, engagementRate, moneySeries, periodTotals
 import { getCreatorDashboard, getCreatorOverview } from "@/lib/creator.functions";
 import { creatorConditionsMet } from "@/lib/creator-rules";
 import { shownAvailable } from "@/lib/revenue-rules";
+import { RevenueCounter, SourcesSummary } from "./CreatorSources";
 import { MoneyChart, MoneyLines, moneyText, PeriodPicker, usePeriodRange } from "./dashboard-parts";
 
 const CATEGORY_ICONS: Record<RevenueCategory, typeof Video> = { videos: Video, reels: Clapperboard, abonnements: Star, cadeaux: Gift, lives: Radio, publications: ImageIcon };
@@ -79,6 +80,10 @@ export function CreatorDashboard({ search, onChange }: { search: PeriodSearch; o
           </dl>) : <p className="mt-1.5 text-sm opacity-90">Aucun gain enregistré pour l’instant : en attente, disponibles et retirés sont à zéro.</p>}
           <Link to="/espace-createur/portefeuille" className="mt-4 flex h-11 items-center justify-center gap-2 rounded-full bg-background text-sm font-semibold text-foreground"><Wallet className="size-4" aria-hidden="true" />Voir mon portefeuille<ChevronRight className="size-4" aria-hidden="true" /></Link>
         </section>
+
+        <RevenueCounter d={d} />
+
+        <SourcesSummary />
 
         <section aria-labelledby="detail-revenus">
           <div className="flex items-center justify-between gap-3">

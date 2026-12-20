@@ -86,7 +86,7 @@ export function parseCategory(value: unknown): RevenueCategory | undefined {
 }
 
 export type MoneyLine = { currency: string; exponent: number; minor: bigint; held: bigint; validated: bigint; entries: number };
-function sumMoney(rows: CreatorDashboard["money"]): MoneyLine[] {
+export function sumMoney(rows: CreatorDashboard["money"]): MoneyLine[] {
   const map = new Map<string, MoneyLine>();
   for (const r of rows) {
     const key = `${r.currency}:${r.exponent}`;

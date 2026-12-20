@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { creatorContentsInputSchema, creatorContentsSchema, creatorOverviewSchema } from "./creator-rules";
+import { z } from "zod";
+import { creatorSourcesSchema, sourceAdminSchema, sourceSetInputSchema } from "./monetization-sources";
 import { creatorDashboardSchema, creatorEarningsSchema, dashboardInputSchema, earningsInputSchema } from "./creator-dashboard-rules";
 
 /** The caller's own tier progress and account conditions, computed by the database from real rows. */
@@ -29,4 +31,25 @@ export const getCreatorEarnings = createServerFn({ method: "GET" }).middleware([
   const { data: result, error } = await context.supabase.rpc("creator_earnings", { _from: data.from, _to: data.to, ...(data.kind ? { _kind: data.kind } : {}), _limit: 200 });
   if (error) throw new Error("L’historique de vos gains ne peut pas être chargé pour l’instant.");
   return creatorEarningsSchema.parse(result);
+});
+
+/** The caller's own founder-controlled sources and their state; members can read them, never change them. */
+export const getMySources = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data, error } = await context.supabase.rpc("my_creator_sources");
+  if (error) throw new Error("L’état de vos sources ne peut pas être confirmé pour l’instant.");
+  return creatorSourcesSchema.parse(data);
+});
+
+/** Founder only (re-checked by the database): accounts matching an identifier, with the state of their six sources. */
+export const findCreatorSources = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ username: z.string().trim().max(40) }).parse(input)).handler(async ({ context, data }) => {
+  const { data: result, error } = await context.supabase.rpc("creator_sources_admin", { _username: data.username });
+  if (error) throw new Error(error.message);
+  return sourceAdminSchema.parse(result);
+});
+
+/** Founder only: the database re-checks founder and security confirmation, and writes the audit line. */
+export const setCreatorSource = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => sourceSetInputSchema.parse(input)).handler(async ({ context, data }) => {
+  const { data: result, error } = await context.supabase.rpc("creator_source_set", { _user: data.userId, _source: data.source, _status: data.status, _reason: data.reason });
+  if (error) throw new Error(error.message);
+  return creatorSourcesSchema.parse(result);
 });

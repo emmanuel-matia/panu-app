@@ -1210,6 +1210,42 @@ export type Database = {
         }
         Relationships: []
       }
+      creator_source_states: {
+        Row: {
+          reason: string
+          source: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          reason?: string
+          source: string
+          status: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          reason?: string
+          source?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_source_states_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       credit_transactions: {
         Row: {
           amount: number
@@ -5083,6 +5119,21 @@ export type Database = {
         Returns: Json
       }
       creator_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      creator_source_set: {
+        Args: {
+          _reason?: string
+          _source: string
+          _status: string
+          _user: string
+        }
+        Returns: Json
+      }
+      creator_source_status: {
+        Args: { _source: string; _user: string }
+        Returns: string
+      }
+      creator_sources_admin: { Args: { _username: string }; Returns: Json }
+      creator_sources_of: { Args: { _user: string }; Returns: Json }
       creator_stats: { Args: { _from: string; _to: string }; Returns: Json }
       disable_push_device: { Args: { _id: string }; Returns: undefined }
       expire_single_private_call: { Args: { _id: string }; Returns: undefined }
@@ -5590,6 +5641,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      my_creator_sources: { Args: Record<PropertyKey, never>; Returns: Json }
       my_payment_access: { Args: Record<PropertyKey, never>; Returns: Json }
       my_push_devices: {
         Args: Record<PropertyKey, never>

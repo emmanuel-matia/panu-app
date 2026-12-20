@@ -1,3 +1,10 @@
+# Sources de monétisation (20 déc., soir)
+- [x] Trois groupes (automatique, fondateur, en développement) avec l'état réel de chaque source pour le compte, et compteur global dans l'Espace Créateur. Essayé à l'écran en 503 px.
+- [x] Interrupteurs du fondateur par créateur et par source (Espace Fondateur, onglet de la passerelle) ; cadeaux sur publications coupés = nouveaux cadeaux refusés avant débit, gains acquis conservés. Recherche et liste essayées à l'écran ; le changement d'état (confirmation de sécurité) et le refus d'un cadeau ne l'ont pas été.
+- [x] Partage des cadeaux à 70 % créateur / 30 % PANU pour les prochains cadeaux (tous les cadeaux).
+- [ ] Partage réglable source par source : seul celui des cadeaux existe ; les autres seront fixés à l'ouverture de chaque source.
+- [ ] Publicités (vidéos, Lives), partenariats, ventes, abonnements, Reels, réutilisation, modèles : aucun système payant n'existe encore.
+
 # Espace Créateur professionnel (20 déc.)
 - [x] Étape 1 : accueil de l'Espace Créateur (profil, périodes 7 / 28 / 90 jours et personnalisée, revenus de la période, portefeuille, six catégories, performances, évolution, conditions), Détail des revenus par catégorie avec historique des transactions, Portefeuille avec retraits. Chiffres réels uniquement ; seuls les cadeaux portent un montant. Essayé à l'écran en 503 et 360 px avec le compte du fondateur.
 - [ ] Rémunération des vues (vidéos, Reels, publications) : « Pas encore ouvert » (réponse du fondateur, 20 déc.) ; attend son tarif et ses règles. Avec elle : filtrage des vues frauduleuses, calculs conservés, plafonds.

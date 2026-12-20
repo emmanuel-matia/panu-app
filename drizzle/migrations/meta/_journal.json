@@ -687,6 +687,13 @@
       "when": 1797786454813,
       "tag": "0097_creator_dashboard",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1797791859437,
+      "tag": "0098_creator_source_states_gift_share",
+      "breakpoints": true
     }
   ]
 }

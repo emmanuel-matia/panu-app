@@ -14,7 +14,7 @@ describe('Grille de cadeaux approuvée', () => {
   it('valide chaque cadeau réel', () => { for (const g of catalogue) expect(giftConfigSchema.safeParse({...g,animation_path:null}).success).toBe(true); });
 });
 describe('Partage et règles financières', () => {
-  it('accepte le partage approuvé 50 % / 50 % sur le net après frais', () => { expect(revenueConfigSchema.parse({creator_percent:50,panu_percent:50,calculation_basis:'net_verified_after_provider_fees'}).creator_percent).toBe(50); });
+  it('accepte le partage approuvé 70 % / 30 % sur le net après frais', () => { expect(revenueConfigSchema.parse({creator_percent:70,panu_percent:30,calculation_basis:'net_verified_after_provider_fees'}).creator_percent).toBe(70); });
   it('refuse une base brute ou un taux de conversion inventé', () => { expect(revenueConfigSchema.safeParse({creator_percent:50,panu_percent:50,calculation_basis:'gross'}).success).toBe(false); });
   it('refuse une répartition qui ne totalise pas 100 %', () => { expect(revenueConfigSchema.safeParse({creator_percent:50,panu_percent:60,calculation_basis:'net_verified_after_provider_fees'}).success).toBe(false); });
   it('refuse un pourcentage hors limites ou trop précis', () => { expect(creatorPercentSchema.safeParse(101).success).toBe(false); expect(creatorPercentSchema.safeParse(50.001).success).toBe(false); });

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BoostLimitsAdmin } from "@/features/boost/BoostLimitsAdmin";
+import { CreatorSourcesAdmin } from "@/features/creator/CreatorSourcesAdmin";
 import { useStepUp } from "@/components/security/StepUp";
 import { Switch } from "@/components/ui/switch";
 import { formatCoinPrice } from "@/lib/coins-rules";
@@ -126,6 +127,7 @@ export function PaymentGatewayAdmin() {
     </section>
 
     <BoostLimitsAdmin />
+    <CreatorSourcesAdmin />
 
     <section className={card} aria-label="Montants et transactions">
       <h3 className="font-semibold text-foreground">Montants payés par les clients</h3>
