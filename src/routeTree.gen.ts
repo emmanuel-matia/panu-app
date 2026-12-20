@@ -70,7 +70,10 @@ import { Route as AuthenticatedCreerSonRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedCreerStoryRouteImport } from './routes/_authenticated/creer_.story'
 import { Route as AuthenticatedCreerVideoRouteImport } from './routes/_authenticated/creer_.video'
 import { Route as AuthenticatedEspaceCreateurContenusRouteImport } from './routes/_authenticated/espace-createur_.contenus'
+import { Route as AuthenticatedEspaceCreateurEligibiliteRouteImport } from './routes/_authenticated/espace-createur_.eligibilite'
 import { Route as AuthenticatedEspaceCreateurParametresRouteImport } from './routes/_authenticated/espace-createur_.parametres'
+import { Route as AuthenticatedEspaceCreateurPortefeuilleRouteImport } from './routes/_authenticated/espace-createur_.portefeuille'
+import { Route as AuthenticatedEspaceCreateurRevenusRouteImport } from './routes/_authenticated/espace-createur_.revenus'
 import { Route as AuthenticatedParametresSectionRouteImport } from './routes/_authenticated/parametres_.$section'
 import { Route as AuthenticatedProfilModifierRouteImport } from './routes/_authenticated/profil_.modifier'
 import { Route as ApiPublicLiveLeaveRouteImport } from './routes/api/public/live-leave'
@@ -402,10 +405,28 @@ const AuthenticatedEspaceCreateurContenusRoute =
     path: '/espace-createur/contenus',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedEspaceCreateurEligibiliteRoute =
+  AuthenticatedEspaceCreateurEligibiliteRouteImport.update({
+    id: '/espace-createur_/eligibilite',
+    path: '/espace-createur/eligibilite',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedEspaceCreateurParametresRoute =
   AuthenticatedEspaceCreateurParametresRouteImport.update({
     id: '/espace-createur_/parametres',
     path: '/espace-createur/parametres',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedEspaceCreateurPortefeuilleRoute =
+  AuthenticatedEspaceCreateurPortefeuilleRouteImport.update({
+    id: '/espace-createur_/portefeuille',
+    path: '/espace-createur/portefeuille',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedEspaceCreateurRevenusRoute =
+  AuthenticatedEspaceCreateurRevenusRouteImport.update({
+    id: '/espace-createur_/revenus',
+    path: '/espace-createur/revenus',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedParametresSectionRoute =
@@ -552,7 +573,10 @@ export interface FileRoutesByFullPath {
   '/creer/story': typeof AuthenticatedCreerStoryRoute
   '/creer/video': typeof AuthenticatedCreerVideoRoute
   '/espace-createur/contenus': typeof AuthenticatedEspaceCreateurContenusRoute
+  '/espace-createur/eligibilite': typeof AuthenticatedEspaceCreateurEligibiliteRoute
   '/espace-createur/parametres': typeof AuthenticatedEspaceCreateurParametresRoute
+  '/espace-createur/portefeuille': typeof AuthenticatedEspaceCreateurPortefeuilleRoute
+  '/espace-createur/revenus': typeof AuthenticatedEspaceCreateurRevenusRoute
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
@@ -630,7 +654,10 @@ export interface FileRoutesByTo {
   '/creer/story': typeof AuthenticatedCreerStoryRoute
   '/creer/video': typeof AuthenticatedCreerVideoRoute
   '/espace-createur/contenus': typeof AuthenticatedEspaceCreateurContenusRoute
+  '/espace-createur/eligibilite': typeof AuthenticatedEspaceCreateurEligibiliteRoute
   '/espace-createur/parametres': typeof AuthenticatedEspaceCreateurParametresRoute
+  '/espace-createur/portefeuille': typeof AuthenticatedEspaceCreateurPortefeuilleRoute
+  '/espace-createur/revenus': typeof AuthenticatedEspaceCreateurRevenusRoute
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
@@ -710,7 +737,10 @@ export interface FileRoutesById {
   '/_authenticated/creer_/story': typeof AuthenticatedCreerStoryRoute
   '/_authenticated/creer_/video': typeof AuthenticatedCreerVideoRoute
   '/_authenticated/espace-createur_/contenus': typeof AuthenticatedEspaceCreateurContenusRoute
+  '/_authenticated/espace-createur_/eligibilite': typeof AuthenticatedEspaceCreateurEligibiliteRoute
   '/_authenticated/espace-createur_/parametres': typeof AuthenticatedEspaceCreateurParametresRoute
+  '/_authenticated/espace-createur_/portefeuille': typeof AuthenticatedEspaceCreateurPortefeuilleRoute
+  '/_authenticated/espace-createur_/revenus': typeof AuthenticatedEspaceCreateurRevenusRoute
   '/_authenticated/parametres_/$section': typeof AuthenticatedParametresSectionRoute
   '/_authenticated/profil_/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
@@ -790,7 +820,10 @@ export interface FileRouteTypes {
     | '/creer/story'
     | '/creer/video'
     | '/espace-createur/contenus'
+    | '/espace-createur/eligibilite'
     | '/espace-createur/parametres'
+    | '/espace-createur/portefeuille'
+    | '/espace-createur/revenus'
     | '/parametres/$section'
     | '/profil/modifier'
     | '/api/public/live-leave'
@@ -868,7 +901,10 @@ export interface FileRouteTypes {
     | '/creer/story'
     | '/creer/video'
     | '/espace-createur/contenus'
+    | '/espace-createur/eligibilite'
     | '/espace-createur/parametres'
+    | '/espace-createur/portefeuille'
+    | '/espace-createur/revenus'
     | '/parametres/$section'
     | '/profil/modifier'
     | '/api/public/live-leave'
@@ -947,7 +983,10 @@ export interface FileRouteTypes {
     | '/_authenticated/creer_/story'
     | '/_authenticated/creer_/video'
     | '/_authenticated/espace-createur_/contenus'
+    | '/_authenticated/espace-createur_/eligibilite'
     | '/_authenticated/espace-createur_/parametres'
+    | '/_authenticated/espace-createur_/portefeuille'
+    | '/_authenticated/espace-createur_/revenus'
     | '/_authenticated/parametres_/$section'
     | '/_authenticated/profil_/modifier'
     | '/api/public/live-leave'
@@ -1442,11 +1481,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEspaceCreateurContenusRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/espace-createur_/eligibilite': {
+      id: '/_authenticated/espace-createur_/eligibilite'
+      path: '/espace-createur/eligibilite'
+      fullPath: '/espace-createur/eligibilite'
+      preLoaderRoute: typeof AuthenticatedEspaceCreateurEligibiliteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/espace-createur_/parametres': {
       id: '/_authenticated/espace-createur_/parametres'
       path: '/espace-createur/parametres'
       fullPath: '/espace-createur/parametres'
       preLoaderRoute: typeof AuthenticatedEspaceCreateurParametresRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/espace-createur_/portefeuille': {
+      id: '/_authenticated/espace-createur_/portefeuille'
+      path: '/espace-createur/portefeuille'
+      fullPath: '/espace-createur/portefeuille'
+      preLoaderRoute: typeof AuthenticatedEspaceCreateurPortefeuilleRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/espace-createur_/revenus': {
+      id: '/_authenticated/espace-createur_/revenus'
+      path: '/espace-createur/revenus'
+      fullPath: '/espace-createur/revenus'
+      preLoaderRoute: typeof AuthenticatedEspaceCreateurRevenusRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/parametres_/$section': {
@@ -1586,7 +1646,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCreerStoryRoute: typeof AuthenticatedCreerStoryRoute
   AuthenticatedCreerVideoRoute: typeof AuthenticatedCreerVideoRoute
   AuthenticatedEspaceCreateurContenusRoute: typeof AuthenticatedEspaceCreateurContenusRoute
+  AuthenticatedEspaceCreateurEligibiliteRoute: typeof AuthenticatedEspaceCreateurEligibiliteRoute
   AuthenticatedEspaceCreateurParametresRoute: typeof AuthenticatedEspaceCreateurParametresRoute
+  AuthenticatedEspaceCreateurPortefeuilleRoute: typeof AuthenticatedEspaceCreateurPortefeuilleRoute
+  AuthenticatedEspaceCreateurRevenusRoute: typeof AuthenticatedEspaceCreateurRevenusRoute
   AuthenticatedParametresSectionRoute: typeof AuthenticatedParametresSectionRoute
   AuthenticatedProfilModifierRoute: typeof AuthenticatedProfilModifierRoute
   AuthenticatedCreerModeleSlugRoute: typeof AuthenticatedCreerModeleSlugRoute
@@ -1623,8 +1686,14 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCreerVideoRoute: AuthenticatedCreerVideoRoute,
   AuthenticatedEspaceCreateurContenusRoute:
     AuthenticatedEspaceCreateurContenusRoute,
+  AuthenticatedEspaceCreateurEligibiliteRoute:
+    AuthenticatedEspaceCreateurEligibiliteRoute,
   AuthenticatedEspaceCreateurParametresRoute:
     AuthenticatedEspaceCreateurParametresRoute,
+  AuthenticatedEspaceCreateurPortefeuilleRoute:
+    AuthenticatedEspaceCreateurPortefeuilleRoute,
+  AuthenticatedEspaceCreateurRevenusRoute:
+    AuthenticatedEspaceCreateurRevenusRoute,
   AuthenticatedParametresSectionRoute: AuthenticatedParametresSectionRoute,
   AuthenticatedProfilModifierRoute: AuthenticatedProfilModifierRoute,
   AuthenticatedCreerModeleSlugRoute: AuthenticatedCreerModeleSlugRoute,

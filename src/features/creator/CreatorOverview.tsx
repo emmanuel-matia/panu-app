@@ -106,7 +106,7 @@ export function CreatorOverview() {
 
     <nav aria-label="Rubriques de l’Espace Créateur" className="grid grid-cols-2 gap-2">
       {LINKS.map(({ to, label, icon: Icon }) => <Link key={to} to={to} className="flex items-center gap-2 rounded-2xl border border-border bg-surface p-3 text-sm font-medium text-surface-foreground"><Icon className="size-4 shrink-0 text-accent" aria-hidden="true" /><span className="min-w-0">{label}</span></Link>)}
-      <Link to="/parametres/$section" params={{ section: "paiements" }} className="flex items-center gap-2 rounded-2xl border border-border bg-surface p-3 text-sm font-medium text-surface-foreground"><Wallet className="size-4 shrink-0 text-accent" aria-hidden="true" /><span className="min-w-0">Retraits</span></Link>
+      <Link to="/espace-createur/portefeuille" className="flex items-center gap-2 rounded-2xl border border-border bg-surface p-3 text-sm font-medium text-surface-foreground"><Wallet className="size-4 shrink-0 text-accent" aria-hidden="true" /><span className="min-w-0">Retraits</span></Link>
     </nav>
   </div>;
 }
