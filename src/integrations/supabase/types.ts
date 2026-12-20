@@ -3400,18 +3400,23 @@ export type Database = {
       }
       profiles: {
         Row: {
+          account_type: string
           avatar_url: string | null
           bio: string | null
           birth_date: string | null
+          categories: string[]
           city: string | null
           country: string | null
           country_code: string | null
           country_name: string | null
           cover_url: string | null
           created_at: string
+          custom_category: string | null
+          custom_category_status: string
           deactivated_at: string | null
           detected_network: string | null
           dial_code: string | null
+          display_country: string | null
           display_name: string
           follow_policy: string
           id: string
@@ -3433,18 +3438,23 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_type?: string
           avatar_url?: string | null
           bio?: string | null
           birth_date?: string | null
+          categories?: string[]
           city?: string | null
           country?: string | null
           country_code?: string | null
           country_name?: string | null
           cover_url?: string | null
           created_at?: string
+          custom_category?: string | null
+          custom_category_status?: string
           deactivated_at?: string | null
           detected_network?: string | null
           dial_code?: string | null
+          display_country?: string | null
           display_name: string
           follow_policy?: string
           id: string
@@ -3465,18 +3475,23 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          account_type?: string
           avatar_url?: string | null
           bio?: string | null
           birth_date?: string | null
+          categories?: string[]
           city?: string | null
           country?: string | null
           country_code?: string | null
           country_name?: string | null
           cover_url?: string | null
           created_at?: string
+          custom_category?: string | null
+          custom_category_status?: string
           deactivated_at?: string | null
           detected_network?: string | null
           dial_code?: string | null
+          display_country?: string | null
           display_name?: string
           follow_policy?: string
           id?: string
@@ -4746,6 +4761,15 @@ export type Database = {
           post_title: string
         }[]
       }
+      admin_list_custom_categories: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          custom_category: string
+          display_name: string
+          user_id: string
+          username: string
+        }[]
+      }
       admin_list_moderation_flags: {
         Args: { _status?: string }
         Returns: {
@@ -4884,6 +4908,10 @@ export type Database = {
       }
       admin_resolve_report: {
         Args: { _id: string; _note?: string; _status: string }
+        Returns: undefined
+      }
+      admin_review_custom_category: {
+        Args: { _approve: boolean; _user: string }
         Returns: undefined
       }
       admin_save_template: {
@@ -5158,12 +5186,16 @@ export type Database = {
       get_public_profile: {
         Args: { _username: string }
         Returns: {
+          account_type: string
           avatar_url: string
           bio: string
+          categories: string[]
           city: string
           country: string
+          country_code: string
           cover_url: string
           created_at: string
+          custom_category: string
           display_name: string
           follow_policy: string
           followers_count: number
@@ -5172,6 +5204,7 @@ export type Database = {
           is_founder: boolean
           is_locked: boolean
           is_professional: boolean
+          likes_count: number
           online: boolean
           posts_count: number
           social_links: Json

@@ -20,9 +20,9 @@ export const Route = createFileRoute("/_authenticated/personnes")({
   }),
   head: () => ({
     meta: [
-      { title: "Abonnés et abonnements — PANU" },
-      { name: "description", content: "Retrouvez vos abonnés, vos abonnements et de nouvelles personnes à suivre sur PANU." },
-      { property: "og:title", content: "Abonnés et abonnements — PANU" },
+      { title: "Abonnés et suivis — PANU" },
+      { name: "description", content: "Retrouvez vos abonnés, les comptes que vous suivez et de nouvelles personnes à suivre sur PANU." },
+      { property: "og:title", content: "Abonnés et suivis — PANU" },
       { property: "og:description", content: "Suivez des créateurs et gérez votre communauté." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/personnes")({
 
 const TABS: { id: Onglet; label: string }[] = [
   { id: "abonnes", label: "Abonnés" },
-  { id: "abonnements", label: "Abonnements" },
+  { id: "abonnements", label: "Suivis" },
   { id: "decouvrir", label: "Découvrir" },
 ];
 
@@ -175,7 +175,7 @@ function PeoplePage() {
                 rows={suggestions.data ?? []}
                 empty={{
                   title: "Pas de suggestion pour le moment",
-                  description: "Les suggestions apparaissent selon vos abonnements. Cherchez un nom ou invitez vos amis.",
+                  description: "Les suggestions apparaissent selon les comptes que vous suivez. Cherchez un nom ou invitez vos amis.",
                 }}
               />
             )

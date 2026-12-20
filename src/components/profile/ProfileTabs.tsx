@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Bookmark, Camera, Clapperboard, Clock, Eye, Grid3x3, ImageIcon, Loader2, Music2, Play, Sparkles, Video } from "lucide-react";
+import { Bookmark, Camera, Clapperboard, Clock, Eye, Grid3x3, ImageIcon, Loader2, Music2, Play, Sparkles } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/common/EmptyState";
@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils";
 
 const TAB_LABEL: Record<ProfileTab, string> = {
   publications: "Publications",
-  videos: "Vidéos",
   reels: "Reels",
   photos: "Photos",
   stories: "Stories",
@@ -24,7 +23,6 @@ const TAB_LABEL: Record<ProfileTab, string> = {
 };
 const TAB_ICON: Record<ProfileTab, typeof Grid3x3> = {
   publications: Grid3x3,
-  videos: Video,
   reels: Clapperboard,
   photos: ImageIcon,
   stories: Sparkles,
@@ -36,22 +34,25 @@ export function ProfileTabs({
   profileId,
   isOwner,
   ownerActions,
+  beforePanel,
 }: {
   profileId: string;
   isOwner: boolean;
   /** Bouton d'action proposé au propriétaire quand un onglet est vide. */
   ownerActions?: Partial<Record<ProfileTab, ReactNode>>;
+  /** Contenu placé entre les onglets et leur contenu (bouton Créer du propriétaire). */
+  beforePanel?: ReactNode | undefined;
 }) {
   const tabs = profileTabsFor(isOwner);
   const [tab, setTab] = useState<ProfileTab>("publications");
   const action = isOwner ? ownerActions?.[tab] : undefined;
 
   return (
-    <div className="border-t border-border">
+    <div id="contenus-profil" className="scroll-mt-16 border-t border-border">
       <div
         role="tablist"
         aria-label="Contenus du profil"
-        className="sticky top-0 z-10 flex overflow-x-auto border-b border-border bg-background/95 backdrop-blur [scrollbar-width:none]"
+        className="sticky top-[3.75rem] z-10 flex gap-2 overflow-x-auto bg-background/95 px-4 py-3 backdrop-blur [scrollbar-width:none]"
       >
         {tabs.map((t) => {
           const Icon = TAB_ICON[t];
@@ -64,8 +65,8 @@ export function ProfileTabs({
               aria-selected={active}
               onClick={() => setTab(t)}
               className={cn(
-                "flex min-w-[4.25rem] flex-1 flex-col items-center gap-1 border-b-2 px-1 py-2.5 text-[0.6875rem] font-medium transition-colors",
-                active ? "border-accent text-foreground" : "border-transparent text-muted-foreground",
+                "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors",
+                active ? "border-transparent bg-brand text-primary-foreground shadow-glow" : "border-border bg-surface text-surface-foreground",
               )}
             >
               <Icon className="size-4" strokeWidth={1.75} />
@@ -74,6 +75,7 @@ export function ProfileTabs({
           );
         })}
       </div>
+      {beforePanel}
 
       <div role="tabpanel" aria-label={TAB_LABEL[tab]}>
         {tab === "publications" ? (
@@ -81,14 +83,6 @@ export function ProfileTabs({
             authorId={profileId}
             emptyTitle="Aucune publication"
             emptyDescription={isOwner ? "Vos publications apparaîtront ici." : "Ce profil n'a encore rien publié."}
-            emptyAction={action}
-          />
-        ) : tab === "videos" ? (
-          <VideoPostList
-            authorId={profileId}
-            filter={(p) => p.kind === "video"}
-            emptyTitle="Aucune vidéo"
-            emptyDescription={isOwner ? "Vos vidéos publiées apparaîtront ici." : "Aucune vidéo publiée pour le moment."}
             emptyAction={action}
           />
         ) : tab === "reels" ? (

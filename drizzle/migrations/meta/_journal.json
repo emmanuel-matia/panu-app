@@ -694,6 +694,13 @@
       "when": 1797791859437,
       "tag": "0098_creator_source_states_gift_share",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797792380235,
+      "tag": "0099_profile_categories_account_type",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 
 import { ActionButton } from "@/components/common/ActionButton";
 import { AppShell } from "@/components/layout/AppShell";
+import { CategoryPicker } from "@/components/profile/CategoryPicker";
+import { ImageCropper } from "@/components/profile/ImageCropper";
 import { ProfileAvatar, useAvatarUrl } from "@/components/profile/ProfileAvatar";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,14 +15,14 @@ import {
   BIO_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
   USERNAME_MAX_LENGTH,
-  avatarStoragePath,
-  coverStoragePath,
   validateAvatarFile,
   validateProfileFields,
   validateUsername,
+  type ProfileImageKind,
 } from "@/lib/profile-rules";
-import { uploadImageTarget } from "@/lib/data-saver-rules";
-import { compressImage } from "@/lib/image-compress";
+import { COUNTRIES, countryFlag, findCountry } from "@/lib/countries";
+import { ACCOUNT_TYPES, CUSTOM_CATEGORY_ID, cleanCategories, parseAccountType, validateCustomCategory, type AccountType } from "@/lib/profile-categories";
+import { removeProfileImage, uploadProfileImage } from "@/lib/profile-media";
 import { normalizeWebsite } from "@/lib/prefs";
 import { isUsernameAvailable, normalizeUsername } from "@/lib/profiles";
 import { cleanSocialLinks, SOCIAL_NETWORKS } from "@/lib/social";
@@ -56,22 +58,6 @@ function useFilePreview(file: File | null) {
   return preview;
 }
 
-async function uploadImage(rawPath: string, original: File, previous: string | null) {
-  // Photo de profil/couverture compressée (WebP, 1440 px max) : beaucoup moins de mégas pour tous.
-  const file = await compressImage(original, uploadImageTarget("balanced"));
-  const ext = file.type === "image/webp" ? "webp" : file.type === "image/jpeg" ? "jpg" : null;
-  const path = ext && file !== original ? rawPath.replace(/\.[^./]+$/, "." + ext) : rawPath;
-  const upload = await supabase.storage
-    .from("avatars")
-    .upload(path, file, { contentType: file.type, upsert: false });
-  if (upload.error) throw new Error("L'envoi de la photo a échoué. Réessayez.");
-  // L'ancienne photo est supprimée une fois la nouvelle en place.
-  if (previous && !previous.startsWith("http")) {
-    await supabase.storage.from("avatars").remove([previous]);
-  }
-  return path;
-}
-
 function EditProfilePage() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const navigate = useNavigate();
@@ -83,8 +69,11 @@ function EditProfilePage() {
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
   const [location, setLocation] = useState("");
-  const [city, setCity] = useState("");
   const [country, setCountry] = useState("");
+  const [accountType, setAccountType] = useState<AccountType>("personnel");
+  const [categories, setCategories] = useState<string[]>([]);
+  const [custom, setCustom] = useState("");
+  const [cropping, setCropping] = useState<{ kind: ProfileImageKind; file: File } | null>(null);
   const [website, setWebsite] = useState("");
   const [social, setSocial] = useState<Record<string, string>>({});
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -102,14 +91,16 @@ function EditProfilePage() {
       setDisplayName(profile.display_name);
       setBio(profile.bio ?? "");
       setLocation(profile.location ?? "");
-      setCity(profile.city ?? "");
-      setCountry(profile.country ?? "");
+      setCountry(profile.display_country ?? profile.country_code ?? "");
+      setAccountType(parseAccountType(profile.account_type));
+      setCategories(cleanCategories(profile.categories));
+      setCustom(profile.custom_category ?? "");
       setWebsite(profile.website ?? "");
       setSocial(profile.social_links);
     }
   }, [profile]);
 
-  function pick(setter: (f: File) => void) {
+  function pick(kind: ProfileImageKind) {
     return (event: ChangeEvent<HTMLInputElement>) => {
       const selected = event.target.files?.[0];
       event.target.value = "";
@@ -120,7 +111,7 @@ function EditProfilePage() {
         return;
       }
       setError(null);
-      setter(selected);
+      setCropping({ kind, file: selected });
     };
   }
 
@@ -134,6 +125,13 @@ function EditProfilePage() {
       return;
     }
 
+    const wantsCustom = categories.includes(CUSTOM_CATEGORY_ID) && custom.trim().length > 0;
+    const customProblem = wantsCustom ? validateCustomCategory(custom) : null;
+    if (customProblem) {
+      setError(customProblem);
+      return;
+    }
+    const nextCategories = cleanCategories(categories.filter((id) => id !== CUSTOM_CATEGORY_ID || wantsCustom));
     const nextWebsite = website.trim() ? normalizeWebsite(website) : null;
     if (website.trim() && !nextWebsite) {
       setError("Le site web n'est pas une adresse valide.");
@@ -153,13 +151,8 @@ function EditProfilePage() {
         throw new Error("Ce nom d'utilisateur est déjà pris.");
       }
 
-      const now = Date.now();
-      const avatarPath = avatarFile
-        ? await uploadImage(avatarStoragePath(user.id, avatarFile.type, now), avatarFile, profile.avatar_url)
-        : profile.avatar_url;
-      const coverPath = coverFile
-        ? await uploadImage(coverStoragePath(user.id, coverFile.type, now), coverFile, profile.cover_url)
-        : profile.cover_url;
+      const avatarPath = avatarFile ? await uploadProfileImage("avatar", user.id, avatarFile) : profile.avatar_url;
+      const coverPath = coverFile ? await uploadProfileImage("cover", user.id, coverFile) : profile.cover_url;
 
       const { error: updateError } = await supabase
         .from("profiles")
@@ -168,8 +161,10 @@ function EditProfilePage() {
           display_name: displayName.trim(),
           bio: bio.trim() ? bio.trim() : null,
           location: location.trim() ? location.trim().slice(0, 60) : null,
-          city: city.trim() ? city.trim().slice(0, 60) : null,
-          country: country.trim() ? country.trim().slice(0, 60) : null,
+          display_country: findCountry(country)?.code ?? null,
+          account_type: accountType,
+          categories: nextCategories,
+          custom_category: wantsCustom ? custom.trim() : null,
           website: nextWebsite,
           social_links: nextSocial,
           avatar_url: avatarPath,
@@ -184,6 +179,9 @@ function EditProfilePage() {
         );
       }
 
+      // Les anciennes photos ne sont supprimées qu'une fois les nouvelles enregistrées sur le profil.
+      await removeProfileImage(profile.avatar_url, avatarPath);
+      await removeProfileImage(profile.cover_url, coverPath);
       await refreshProfile();
       await queryClient.invalidateQueries({ queryKey: ["public-profile"] });
       await queryClient.invalidateQueries({ queryKey: ["avatar-url"] });
@@ -238,7 +236,7 @@ function EditProfilePage() {
               ref={coverInput}
               type="file"
               accept={AVATAR_MIME_TYPES.join(",")}
-              onChange={pick(setCoverFile)}
+              onChange={pick("cover")}
               className="hidden"
             />
 
@@ -258,10 +256,10 @@ function EditProfilePage() {
                 ref={avatarInput}
                 type="file"
                 accept={AVATAR_MIME_TYPES.join(",")}
-                onChange={pick(setAvatarFile)}
+                onChange={pick("avatar")}
                 className="hidden"
               />
-              <p className="text-xs text-muted-foreground">JPG, PNG ou WebP — 5 Mo maximum</p>
+              <p className="text-xs text-muted-foreground">JPG, PNG ou WebP — 5 Mo maximum. Vous pourrez recadrer la photo.</p>
             </div>
           </div>
 
@@ -337,20 +335,48 @@ function EditProfilePage() {
               <p className="text-xs text-muted-foreground">Facultatif — affichée sur vos publications.</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label htmlFor="city" className="text-sm font-medium text-foreground">
-                  Ville
-                </label>
-                <input id="city" value={city} maxLength={60} onChange={(e) => setCity(e.target.value)} placeholder="Kinshasa" className={fieldClass} />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="country" className="text-sm font-medium text-foreground">
-                  Pays
-                </label>
-                <input id="country" value={country} maxLength={60} onChange={(e) => setCountry(e.target.value)} placeholder="RDC" className={fieldClass} />
-              </div>
+            <div className="space-y-2">
+              <label htmlFor="country" className="text-sm font-medium text-foreground">
+                Pays affiché sur le profil
+              </label>
+              <select id="country" value={country} onChange={(e) => setCountry(e.target.value)} className={fieldClass}>
+                <option value="">Ne pas préciser</option>
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>{countryFlag(c.code)} {c.name}</option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">
+                {findCountry(profile.country_code)
+                  ? `Pays détecté automatiquement : ${findCountry(profile.country_code)?.name}. Vous pouvez le confirmer ou le modifier. `
+                  : ""}
+                Seul le pays apparaît sur votre profil, jamais votre ville ni votre position. Pour le masquer : Paramètres → Informations du profil.
+              </p>
             </div>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-foreground">Type de compte</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {ACCOUNT_TYPES.map((t) => (
+                  <label key={t.value} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${accountType === t.value ? "border-primary bg-surface" : "border-border"}`}>
+                    <input type="radio" name="account-type" value={t.value} checked={accountType === t.value} onChange={() => setAccountType(t.value)} className="mt-1 accent-primary" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-foreground">{t.label}</span>
+                      <span className="block text-xs text-muted-foreground">{t.description}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">Changer de type conserve vos publications, vos abonnés, vos messages et vos données.</p>
+            </fieldset>
+
+            <CategoryPicker
+              value={categories}
+              onChange={setCategories}
+              custom={custom}
+              onCustomChange={setCustom}
+              customStatus={profile.custom_category_status}
+              savedCustom={profile.custom_category ?? ""}
+            />
 
             <div className="space-y-2">
               <label htmlFor="website" className="text-sm font-medium text-foreground">
@@ -392,6 +418,15 @@ function EditProfilePage() {
           </div>
         </form>
       )}
+      <ImageCropper
+        file={cropping?.file ?? null}
+        kind={cropping?.kind ?? "avatar"}
+        onCancel={() => setCropping(null)}
+        onDone={(cropped) => {
+          if (cropping?.kind === "cover") setCoverFile(cropped); else setAvatarFile(cropped);
+          setCropping(null);
+        }}
+      />
     </AppShell>
   );
 }

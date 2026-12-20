@@ -1,3 +1,11 @@
+# Profil officiel (20 déc., nuit)
+- [x] Nouvelle présentation pour tous les comptes : en-tête PANU, couverture et photo avec boutons caméra et recadrage, identité, pays seul, catégorie principale avec liste des autres, quatre compteurs réels (dont J'aime reçus), onglets Publications / Photos / Reels / Stories, grand bouton Créer avec son menu, accès Espace Créateur. Essayé à l'écran en 503 et 360 px avec le compte du fondateur et sans connexion.
+- [x] Catalogue de catégories (13 groupes, recherche, quatre au plus), catégorie personnalisée validée par l'équipe dans l'Espace Fondateur (Modération), type de compte à l'inscription et dans « Modifier le profil », pays détecté modifiable. Règles contrôlées en base dans un essai annulé ; l'enregistrement réel depuis le formulaire et le remplacement réel d'une photo n'ont pas été faits sur le compte du fondateur.
+- [ ] Paramètres et fonctionnalités propres à chaque type de compte : rien ne diffère encore entre les quatre types.
+- [ ] « Créer un modèle » : affiché « Bientôt », l'outil pour les membres n'existe pas (voir Studio de création, étape 5).
+- [ ] Listes d'abonnés et de suivis d'un autre profil : visibles seulement par le propriétaire ; un réglage de confidentialité reste à décider.
+- [ ] Informations professionnelles supplémentaires (au-delà du site et des liens) : à préciser par le fondateur.
+
 # Sources de monétisation (20 déc., soir)
 - [x] Trois groupes (automatique, fondateur, en développement) avec l'état réel de chaque source pour le compte, et compteur global dans l'Espace Créateur. Essayé à l'écran en 503 px.
 - [x] Interrupteurs du fondateur par créateur et par source (Espace Fondateur, onglet de la passerelle) ; cadeaux sur publications coupés = nouveaux cadeaux refusés avant débit, gains acquis conservés. Recherche et liste essayées à l'écran ; le changement d'état (confirmation de sécurité) et le refus d'un cadeau ne l'ont pas été.

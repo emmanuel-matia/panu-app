@@ -26,7 +26,7 @@
 - AI credits (`user_credits`, `credit_transactions`) change only via security-definer SQL (`claim_welcome_credits`, `spend_credits`, service-role `refund_credits`); `withCredits` debits first and refunds on failure. Failed generations store nothing.
 - Home: stories, compact shortcuts, multiformat feed (trends after two posts). Six fixed bottom destinations; extra shortcuts live in Plus. Signed-out first visits use `/bienvenue` unless `discover.ts` is set — why: match the official layout without fake modules or duplicate systems.
 - Feed: one video plays at a time (`claimPlayback`); likes/saves/comments/views/shares write via the browser client under owner RLS; counts and `*_by_me` come from `list_posts`; Découvrir builds its sections (trending, popular videos, creators, hashtags, photos/IA) client-side from `list_posts` via `discover-rules.ts`, never from invented data.
-- `/profil` and `/@{$username}` share `ProfileTabs`; tab logic in `profile-rules.ts`; saved posts via `listSavedPosts`.
+- Profiles: rules in `src/components/profile/AGENTS.md`.
 - Server-only DTO helpers live in `*.server.ts`, since top-level exports of `*.functions.ts` ship to the browser.
 - Settings: sections declared once in `settings-config.ts`, bodies registered in `components/settings/registry.tsx`, one route `/parametres/$section`. Prefs live in `user_settings.prefs` parsed by `prefs.ts`; unapplied settings use `pending`. Global effects in `PrefsEffects` + inline appearance script.
 - Social rules are enforced in the database (blocks, follow policy, comment permission, `can_view_post`, founder auto-follow, `redeem_referral`, hashed `match_contacts`); people lists come from security-definer RPCs with avatars signed by `signAvatars`.

@@ -27,6 +27,14 @@ export type PublicProfile = {
   isVerified: boolean;
   followPolicy: "everyone" | "nobody";
   online: boolean;
+  /** Total réel des J'aime reçus sur les publications publiques (membres et visiteurs, sans doublon). */
+  likesCount: number;
+  /** Pays affiché (code ISO) ; jamais la ville. */
+  countryCode: string | null;
+  accountType: string;
+  categories: string[];
+  /** Catégorie personnalisée, seulement si l'équipe PANU l'a validée. */
+  customCategory: string | null;
 };
 
 function toLinks(value: unknown): Record<string, string> {
@@ -107,5 +115,10 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       isVerified: Array.isArray(badges) && badges.includes(row.id),
       followPolicy: row.follow_policy === "nobody" ? "nobody" : "everyone",
       online: Boolean(row.online),
+      likesCount: Number(row.likes_count ?? 0),
+      countryCode: row.country_code,
+      accountType: row.account_type,
+      categories: row.categories ?? [],
+      customCategory: row.custom_category,
     };
   });

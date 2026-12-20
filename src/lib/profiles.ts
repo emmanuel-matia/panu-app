@@ -2,6 +2,8 @@ import type { User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 
+import { parseAccountType } from "./profile-categories";
+
 export type Profile = {
   id: string;
   username: string;
@@ -24,10 +26,16 @@ export type Profile = {
   deactivated_at: string | null;
   suspended_at: string | null;
   suspended_reason: string | null;
+  account_type: string;
+  categories: string[];
+  custom_category: string | null;
+  custom_category_status: string;
+  display_country: string | null;
+  country_code: string | null;
 };
 
 export const PROFILE_COLUMNS =
-  "id, username, display_name, avatar_url, cover_url, bio, location, created_at, website, city, country, social_links, birth_date, is_locked, is_professional, follow_policy, searchable, show_online, deactivated_at, suspended_at, suspended_reason";
+  "id, username, display_name, avatar_url, cover_url, bio, location, created_at, website, city, country, social_links, birth_date, is_locked, is_professional, follow_policy, searchable, show_online, deactivated_at, suspended_at, suspended_reason, account_type, categories, custom_category, custom_category_status, display_country, country_code";
 
 type ProfileRow = Omit<Profile, "social_links" | "follow_policy"> & {
   social_links: unknown;
@@ -81,6 +89,7 @@ export async function ensureProfile(user: User): Promise<Profile | null> {
   if (existing) return existing;
 
   const metadata = user.user_metadata as {
+    account_type?: unknown;
     username?: string;
     display_name?: string;
     full_name?: string;
@@ -89,10 +98,11 @@ export async function ensureProfile(user: User): Promise<Profile | null> {
   const fallback = user.email?.split("@")[0] ?? user.id.slice(0, 8);
   const username = normalizeUsername(metadata.username ?? fallback) || `panu${user.id.slice(0, 6)}`;
   const displayName = metadata.display_name ?? metadata.full_name ?? username;
+  const account_type = parseAccountType(metadata.account_type);
 
   const { data, error } = await supabase
     .from("profiles")
-    .insert({ id: user.id, username, display_name: displayName })
+    .insert({ id: user.id, username, display_name: displayName, account_type })
     .select(PROFILE_COLUMNS)
     .single();
 
@@ -105,6 +115,7 @@ export async function ensureProfile(user: User): Promise<Profile | null> {
           id: user.id,
           username: `${username}${user.id.slice(0, 4)}`,
           display_name: displayName,
+          account_type,
         })
         .select(PROFILE_COLUMNS)
         .single();

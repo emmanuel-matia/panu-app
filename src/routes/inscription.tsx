@@ -6,6 +6,7 @@ import { AuthShell } from "@/components/layout/AuthShell";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES, countryLabel } from "@/lib/countries";
+import { ACCOUNT_TYPES, parseAccountType, type AccountType } from "@/lib/profile-categories";
 import { savePendingCountry } from "@/lib/territory-sync";
 import { detectCountry } from "@/lib/verification.functions";
 import { capturePendingReferral, readPendingReferral } from "@/lib/invite";
@@ -40,6 +41,7 @@ function InscriptionPage() {
   const [password, setPassword] = useState("");
   const [referral, setReferral] = useState("");
   const [country, setCountry] = useState("");
+  const [accountType, setAccountType] = useState<AccountType>("personnel");
   const [countryTouched, setCountryTouched] = useState(false);
   // Pays pré-rempli par la détection du réseau ; la personne peut le corriger.
   useEffect(() => {
@@ -110,7 +112,7 @@ function InscriptionPage() {
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/connexion`,
-        data: { username: normalized, display_name: normalized, legal_consent: consent, ...(country ? { country_code: country } : {}) },
+        data: { username: normalized, display_name: normalized, legal_consent: consent, account_type: accountType, ...(country ? { country_code: country } : {}) },
       },
     });
 
@@ -210,6 +212,23 @@ function InscriptionPage() {
             onChange={(event) => setPassword(event.target.value)}
             className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground focus:border-ring focus:outline-none"
           />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="signup-account-type" className="text-xs font-medium text-muted-foreground">
+            Type de compte
+          </label>
+          <select
+            id="signup-account-type"
+            value={accountType}
+            onChange={(event) => setAccountType(parseAccountType(event.target.value))}
+            className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground focus:border-ring focus:outline-none"
+          >
+            {ACCOUNT_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </select>
+          <p className="text-xs text-muted-foreground">Modifiable à tout moment depuis « Modifier le profil ».</p>
         </div>
 
         <div className="space-y-1.5">

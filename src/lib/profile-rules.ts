@@ -76,23 +76,22 @@ export function nextFollowerCount(current: number, wasFollowing: boolean): numbe
   return wasFollowing ? Math.max(0, current - 1) : current + 1;
 }
 
-export type ProfileTab = "publications" | "videos" | "reels" | "photos" | "stories" | "enregistres";
+export type ProfileTab = "publications" | "photos" | "reels" | "stories" | "enregistres";
 
 /** Un Reel est une vidéo courte (90 secondes ou moins). */
 export const REEL_MAX_SECONDS = 90;
 
 /** Onglets du profil : « Enregistrés » est privé, visible uniquement par le propriétaire. */
 export function profileTabsFor(isOwner: boolean): ProfileTab[] {
-  const tabs: ProfileTab[] = ["publications", "videos", "reels", "photos", "stories"];
+  const tabs: ProfileTab[] = ["publications", "photos", "reels", "stories"];
   return isOwner ? [...tabs, "enregistres"] : tabs;
 }
 
-/** Publications affichées dans un onglet (Vidéos = vidéos, Photos = images, Publications = tout). */
+/** Publications affichées dans un onglet (Photos = images, Reels = vidéos courtes, Publications = tout, vidéos comprises). */
 export function postsForTab<T extends { kind: string; mediaDuration?: number | null }>(
   tab: ProfileTab,
   posts: T[],
 ): T[] {
-  if (tab === "videos") return posts.filter((p) => p.kind === "video");
   if (tab === "reels") {
     return posts.filter(
       (p) => p.kind === "video" && typeof p.mediaDuration === "number" && p.mediaDuration <= REEL_MAX_SECONDS,
@@ -116,4 +115,33 @@ export function suggestionLabel(reason: string, mutualCount: number): string {
     default:
       return "Suggestion";
   }
+}
+
+/** Formats d'image du profil : photo ronde carrée, couverture en bandeau 3:1. */
+export const PROFILE_IMAGE_SHAPES = {
+  avatar: { aspect: 1, width: 720, height: 720 },
+  cover: { aspect: 3, width: 1500, height: 500 },
+} as const;
+export type ProfileImageKind = keyof typeof PROFILE_IMAGE_SHAPES;
+export const CROP_MAX_ZOOM = 4;
+
+/**
+ * Recadrage : l'image remplit toujours le cadre. `offset` est le déplacement de l'image dans le cadre (en pixels du cadre),
+ * ramené aux limites pour ne jamais laisser de vide. Renvoie la zone de l'image d'origine à garder.
+ */
+export function cropSource(
+  image: { width: number; height: number },
+  frame: { width: number; height: number },
+  zoom: number,
+  offset: { x: number; y: number },
+) {
+  const z = Math.min(CROP_MAX_ZOOM, Math.max(1, zoom));
+  const scale = Math.max(frame.width / image.width, frame.height / image.height) * z;
+  const maxX = Math.max(0, (image.width * scale - frame.width) / 2);
+  const maxY = Math.max(0, (image.height * scale - frame.height) / 2);
+  const x = Math.min(maxX, Math.max(-maxX, offset.x));
+  const y = Math.min(maxY, Math.max(-maxY, offset.y));
+  const sw = frame.width / scale;
+  const sh = frame.height / scale;
+  return { scale, offset: { x, y }, sx: (image.width - sw) / 2 - x / scale, sy: (image.height - sh) / 2 - y / scale, sw, sh };
 }

@@ -59,6 +59,7 @@ export function ModerationPanel() {
 
   return (
     <section aria-labelledby="moderation-title" className="space-y-3">
+      <CustomCategoriesReview />
       <div className={card}>
         <h2 id="moderation-title" className="text-sm font-semibold text-foreground">Modération automatique</h2>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -119,5 +120,54 @@ export function ModerationPanel() {
         </ul>
       )}
     </section>
+  );
+}
+
+/** Catégories de profil proposées par les membres : rien n'apparaît sur un profil avant une décision. */
+function CustomCategoriesReview() {
+  const queryClient = useQueryClient();
+  const q = useQuery({
+    queryKey: ["admin", "custom-categories"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_list_custom_categories");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const review = useMutation({
+    mutationFn: async (v: { user: string; approve: boolean }) => {
+      const { error } = await supabase.rpc("admin_review_custom_category", { _user: v.user, _approve: v.approve });
+      if (error) throw error;
+    },
+    onSuccess: async (_, v) => {
+      toast.success(v.approve ? "Catégorie acceptée" : "Catégorie refusée");
+      await queryClient.invalidateQueries({ queryKey: ["admin", "custom-categories"] });
+      await queryClient.invalidateQueries({ queryKey: ["public-profile"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  if (q.isPending || q.isError) return null;
+  return (
+    <div className={card}>
+      <h2 className="text-sm font-semibold text-foreground">Catégories personnalisées à valider</h2>
+      {q.data.length === 0 ? (
+        <p className="mt-1 text-xs text-muted-foreground">Aucune catégorie personnalisée en attente.</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {q.data.map((row) => (
+            <li key={row.user_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <p className="min-w-0 text-sm text-surface-foreground">
+                <span className="block truncate font-semibold text-foreground">« {row.custom_category} »</span>
+                <span className="block truncate text-xs text-muted-foreground">{row.display_name} · @{row.username}</span>
+              </p>
+              <span className="flex gap-2">
+                <button type="button" disabled={review.isPending} className={btn} onClick={() => review.mutate({ user: row.user_id, approve: true })}>Accepter</button>
+                <button type="button" disabled={review.isPending} className={btn} onClick={() => review.mutate({ user: row.user_id, approve: false })}>Refuser</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
