@@ -4,7 +4,7 @@ import { ChevronDown, Star } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { resolveCategories } from "@/lib/profile-categories";
 
-const chip = "inline-flex h-10 max-w-full items-center gap-2 rounded-full border border-primary/60 bg-surface px-4 text-sm font-semibold text-foreground";
+const chip = "inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-primary/40 bg-primary/15 px-3 text-[0.8125rem] font-semibold text-foreground";
 
 /** Catégorie principale du profil ; les autres catégories s'ouvrent en touchant la principale. */
 export function CategoryChip({ categories, customCategory, isOwner }: { categories: string[]; customCategory: string | null; isOwner: boolean }) {

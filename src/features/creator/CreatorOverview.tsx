@@ -30,7 +30,7 @@ function ContentRow({ title, unit, c }: { title: string; unit: string; c: Overvi
 
 const LINKS = [
   { to: "/espace-createur/contenus", label: "Mes contenus", icon: LayoutList },
-  { to: "/tableau-de-bord", label: "Statistiques et revenus", icon: BarChart3 },
+  { to: "/espace-createur/statistiques", label: "Statistiques détaillées", icon: BarChart3 },
   { to: "/cadeaux", label: "Cadeaux", icon: Gift },
   { to: "/coins", label: "PANU Coins", icon: Coins },
   { to: "/espace-createur/parametres", label: "Paramètres créateur", icon: Settings2 },

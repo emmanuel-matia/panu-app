@@ -348,7 +348,7 @@ export function ThemePrefs() {
 export function DashboardsPrefs() {
   return (
     <Card>
-      <Link to="/tableau-de-bord" className="block text-sm font-medium text-accent underline">Statistiques personnelles et créateur</Link>
+      <Link to="/espace-createur/statistiques" className="block text-sm font-medium text-accent underline">Statistiques de l’Espace Créateur</Link>
       <Note>Les statistiques de monétisation ne sont pas encore disponibles.</Note>
     </Card>
   );

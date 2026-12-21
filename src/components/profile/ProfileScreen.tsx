@@ -1,19 +1,16 @@
 import { Link } from "@tanstack/react-router";
-import { BarChart3, PencilLine, Sparkles, UserPlus } from "lucide-react";
+import { ChevronRight, Star } from "lucide-react";
 
 import { ActionButton } from "@/components/common/ActionButton";
 import { useSettings } from "@/hooks/useSettings";
 import type { PublicProfile } from "@/lib/profiles.functions";
 
 import { BlockButton } from "./BlockButton";
-import { CreateMenu } from "./CreateMenu";
 import { FollowButton } from "./FollowButton";
 import { ProfileHero } from "./ProfileHero";
 import { ProfileTabs } from "./ProfileTabs";
 import { ShareProfileButton } from "./ShareProfileButton";
 import { useProfileImageEditor } from "./useProfileImageEditor";
-
-const tool = "inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-surface px-3 text-sm font-semibold text-surface-foreground hover:bg-muted";
 
 /** Le profil PANU, identique pour tous les comptes ; le propriétaire y trouve en plus ses outils. */
 export function ProfileScreen({ profile, isOwner }: { profile: PublicProfile; isOwner: boolean }) {
@@ -24,12 +21,8 @@ export function ProfileScreen({ profile, isOwner }: { profile: PublicProfile; is
         profile={profile}
         isOwner={isOwner}
         onPickImage={isOwner ? editor.pick : undefined}
-        action={
-          isOwner ? (
-            <Link to="/profil/modifier" className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border-2 border-primary/70 bg-surface px-5 text-sm font-semibold text-foreground shadow-glow">
-              <PencilLine className="size-4" strokeWidth={1.75} /> Modifier le profil
-            </Link>
-          ) : (
+        visitorActions={
+          isOwner ? undefined : (
             <div className="flex flex-wrap items-center gap-2">
               {profile.followPolicy === "nobody" ? (
                 <p className="text-sm text-muted-foreground">Ce compte n'accepte pas de nouveaux abonnés.</p>
@@ -42,12 +35,11 @@ export function ProfileScreen({ profile, isOwner }: { profile: PublicProfile; is
           )
         }
       />
-      {isOwner ? <OwnerTools username={profile.username} displayName={profile.displayName} /> : null}
+      {isOwner ? <OwnerTools /> : null}
       {isOwner ? editor.element : null}
       <ProfileTabs
         profileId={profile.id}
         isOwner={isOwner}
-        beforePanel={isOwner ? <CreateMenu /> : undefined}
         ownerActions={{
           publications: <Link to="/creer/publier"><ActionButton>Créer une publication</ActionButton></Link>,
           photos: <Link to="/creer/publier" search={{ mode: "photo" }}><ActionButton>Publier une photo</ActionButton></Link>,
@@ -59,17 +51,19 @@ export function ProfileScreen({ profile, isOwner }: { profile: PublicProfile; is
   );
 }
 
-function OwnerTools({ username, displayName }: { username: string; displayName: string }) {
+/** Accès unique aux outils professionnels : la carte Espace Créateur. */
+function OwnerTools() {
   const { prefs, loading, update } = useSettings();
   return (
-    <section aria-labelledby="outils-pro" className="px-4 pb-4">
-      <h2 id="outils-pro" className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Outils professionnels</h2>
-      <div className="grid grid-cols-2 gap-2">
-        <Link to="/espace-createur" className={`${tool} border-primary/60`}><Sparkles className="size-4 shrink-0" strokeWidth={1.75} /> Espace Créateur</Link>
-        <Link to="/tableau-de-bord" className={tool}><BarChart3 className="size-4 shrink-0" strokeWidth={1.75} /> Tableau de bord</Link>
-        <ShareProfileButton username={username} displayName={displayName} />
-        <Link to="/inviter" className={tool}><UserPlus className="size-4 shrink-0" strokeWidth={1.75} /> Inviter des amis</Link>
-      </div>
+    <div className="px-4 pb-3">
+      <Link to="/espace-createur" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-3.5 py-3 hover:bg-primary/15">
+        <span className="flex size-10 items-center justify-center rounded-xl bg-brand text-primary-foreground"><Star className="size-5 fill-current" /></span>
+        <span className="min-w-0">
+          <span className="block font-display text-base leading-tight font-bold text-foreground">Espace Créateur</span>
+          <span className="block truncate text-xs text-muted-foreground">Accédez à tous vos outils professionnels</span>
+        </span>
+        <ChevronRight className="size-5 text-muted-foreground" aria-hidden="true" />
+      </Link>
       {!prefs.friends_prompt_dismissed && !loading ? (
         <div className="mt-3 rounded-2xl border border-border bg-surface p-4">
           <p className="text-sm font-semibold text-foreground">Retrouvez vos amis sur PANU</p>
@@ -80,6 +74,6 @@ function OwnerTools({ username, displayName }: { username: string; displayName: 
           </div>
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }

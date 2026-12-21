@@ -148,7 +148,7 @@ export function CreatorDashboard({ search, onChange }: { search: PeriodSearch; o
     <nav aria-label="Rubriques de l’Espace Créateur" className="grid grid-cols-2 gap-2">
       {([
         { to: "/espace-createur/contenus", label: "Mes contenus", icon: LayoutList },
-        { to: "/tableau-de-bord", label: "Statistiques détaillées", icon: BarChart3 },
+        { to: "/espace-createur/statistiques", label: "Statistiques détaillées", icon: BarChart3 },
         { to: "/cadeaux", label: "Cadeaux", icon: Gift },
         { to: "/coins", label: "PANU Coins", icon: Coins },
         { to: "/espace-createur/parametres", label: "Paramètres créateur", icon: Settings2 },

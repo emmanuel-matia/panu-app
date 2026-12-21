@@ -71,7 +71,7 @@ export function ProfessionalMode() {
         <ToggleRow label="Activer le profil professionnel" hint="Affiche un badge « Profil professionnel » sur votre profil." checked={profile?.is_professional ?? false} onChange={(v) => save.mutate({ is_professional: v })} />
       </Card>
       <Card title="Outils">
-        <Link to="/tableau-de-bord" className="block text-sm font-medium text-accent underline">Tableau de bord créateur et statistiques</Link>
+        <Link to="/espace-createur" className="block text-sm font-medium text-accent underline">Espace Créateur : statistiques et outils professionnels</Link>
         <Note>Les outils de monétisation ne sont pas encore ouverts.</Note>
       </Card>
     </>

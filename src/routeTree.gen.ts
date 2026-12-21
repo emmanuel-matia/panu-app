@@ -75,6 +75,7 @@ import { Route as AuthenticatedEspaceCreateurParametresRouteImport } from './rou
 import { Route as AuthenticatedEspaceCreateurPortefeuilleRouteImport } from './routes/_authenticated/espace-createur_.portefeuille'
 import { Route as AuthenticatedEspaceCreateurRevenusRouteImport } from './routes/_authenticated/espace-createur_.revenus'
 import { Route as AuthenticatedEspaceCreateurSourcesRouteImport } from './routes/_authenticated/espace-createur_.sources'
+import { Route as AuthenticatedEspaceCreateurStatistiquesRouteImport } from './routes/_authenticated/espace-createur_.statistiques'
 import { Route as AuthenticatedParametresSectionRouteImport } from './routes/_authenticated/parametres_.$section'
 import { Route as AuthenticatedProfilModifierRouteImport } from './routes/_authenticated/profil_.modifier'
 import { Route as ApiPublicLiveLeaveRouteImport } from './routes/api/public/live-leave'
@@ -436,6 +437,12 @@ const AuthenticatedEspaceCreateurSourcesRoute =
     path: '/espace-createur/sources',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedEspaceCreateurStatistiquesRoute =
+  AuthenticatedEspaceCreateurStatistiquesRouteImport.update({
+    id: '/espace-createur_/statistiques',
+    path: '/espace-createur/statistiques',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedParametresSectionRoute =
   AuthenticatedParametresSectionRouteImport.update({
     id: '/parametres_/$section',
@@ -585,6 +592,7 @@ export interface FileRoutesByFullPath {
   '/espace-createur/portefeuille': typeof AuthenticatedEspaceCreateurPortefeuilleRoute
   '/espace-createur/revenus': typeof AuthenticatedEspaceCreateurRevenusRoute
   '/espace-createur/sources': typeof AuthenticatedEspaceCreateurSourcesRoute
+  '/espace-createur/statistiques': typeof AuthenticatedEspaceCreateurStatistiquesRoute
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
@@ -667,6 +675,7 @@ export interface FileRoutesByTo {
   '/espace-createur/portefeuille': typeof AuthenticatedEspaceCreateurPortefeuilleRoute
   '/espace-createur/revenus': typeof AuthenticatedEspaceCreateurRevenusRoute
   '/espace-createur/sources': typeof AuthenticatedEspaceCreateurSourcesRoute
+  '/espace-createur/statistiques': typeof AuthenticatedEspaceCreateurStatistiquesRoute
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
@@ -751,6 +760,7 @@ export interface FileRoutesById {
   '/_authenticated/espace-createur_/portefeuille': typeof AuthenticatedEspaceCreateurPortefeuilleRoute
   '/_authenticated/espace-createur_/revenus': typeof AuthenticatedEspaceCreateurRevenusRoute
   '/_authenticated/espace-createur_/sources': typeof AuthenticatedEspaceCreateurSourcesRoute
+  '/_authenticated/espace-createur_/statistiques': typeof AuthenticatedEspaceCreateurStatistiquesRoute
   '/_authenticated/parametres_/$section': typeof AuthenticatedParametresSectionRoute
   '/_authenticated/profil_/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
@@ -835,6 +845,7 @@ export interface FileRouteTypes {
     | '/espace-createur/portefeuille'
     | '/espace-createur/revenus'
     | '/espace-createur/sources'
+    | '/espace-createur/statistiques'
     | '/parametres/$section'
     | '/profil/modifier'
     | '/api/public/live-leave'
@@ -917,6 +928,7 @@ export interface FileRouteTypes {
     | '/espace-createur/portefeuille'
     | '/espace-createur/revenus'
     | '/espace-createur/sources'
+    | '/espace-createur/statistiques'
     | '/parametres/$section'
     | '/profil/modifier'
     | '/api/public/live-leave'
@@ -1000,6 +1012,7 @@ export interface FileRouteTypes {
     | '/_authenticated/espace-createur_/portefeuille'
     | '/_authenticated/espace-createur_/revenus'
     | '/_authenticated/espace-createur_/sources'
+    | '/_authenticated/espace-createur_/statistiques'
     | '/_authenticated/parametres_/$section'
     | '/_authenticated/profil_/modifier'
     | '/api/public/live-leave'
@@ -1529,6 +1542,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEspaceCreateurSourcesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/espace-createur_/statistiques': {
+      id: '/_authenticated/espace-createur_/statistiques'
+      path: '/espace-createur/statistiques'
+      fullPath: '/espace-createur/statistiques'
+      preLoaderRoute: typeof AuthenticatedEspaceCreateurStatistiquesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/parametres_/$section': {
       id: '/_authenticated/parametres_/$section'
       path: '/parametres/$section'
@@ -1671,6 +1691,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEspaceCreateurPortefeuilleRoute: typeof AuthenticatedEspaceCreateurPortefeuilleRoute
   AuthenticatedEspaceCreateurRevenusRoute: typeof AuthenticatedEspaceCreateurRevenusRoute
   AuthenticatedEspaceCreateurSourcesRoute: typeof AuthenticatedEspaceCreateurSourcesRoute
+  AuthenticatedEspaceCreateurStatistiquesRoute: typeof AuthenticatedEspaceCreateurStatistiquesRoute
   AuthenticatedParametresSectionRoute: typeof AuthenticatedParametresSectionRoute
   AuthenticatedProfilModifierRoute: typeof AuthenticatedProfilModifierRoute
   AuthenticatedCreerModeleSlugRoute: typeof AuthenticatedCreerModeleSlugRoute
@@ -1717,6 +1738,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedEspaceCreateurRevenusRoute,
   AuthenticatedEspaceCreateurSourcesRoute:
     AuthenticatedEspaceCreateurSourcesRoute,
+  AuthenticatedEspaceCreateurStatistiquesRoute:
+    AuthenticatedEspaceCreateurStatistiquesRoute,
   AuthenticatedParametresSectionRoute: AuthenticatedParametresSectionRoute,
   AuthenticatedProfilModifierRoute: AuthenticatedProfilModifierRoute,
   AuthenticatedCreerModeleSlugRoute: AuthenticatedCreerModeleSlugRoute,

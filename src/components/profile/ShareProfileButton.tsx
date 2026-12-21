@@ -8,6 +8,13 @@ export function profileUrl(username: string): string {
   return `${window.location.origin}/@${username}`;
 }
 
+export async function shareProfile(username: string, displayName: string) {
+  const url = profileUrl(username);
+  if (await nativeShare({ title: `${displayName} sur PANU`, text: `Retrouve ${displayName} sur PANU`, url })) return;
+  if (await copyText(url)) toast.success("Lien du profil copié");
+  else toast.error("Impossible de copier le lien.");
+}
+
 /** Partage le lien du profil (menu de partage du téléphone, sinon copie du lien). */
 export function ShareProfileButton({
   username,
@@ -20,16 +27,10 @@ export function ShareProfileButton({
   className?: string;
   label?: string;
 }) {
-  async function share() {
-    const url = profileUrl(username);
-    if (await nativeShare({ title: `${displayName} sur PANU`, text: `Retrouve ${displayName} sur PANU`, url })) return;
-    if (await copyText(url)) toast.success("Lien du profil copié");
-    else toast.error("Impossible de copier le lien.");
-  }
   return (
     <button
       type="button"
-      onClick={() => void share()}
+      onClick={() => void shareProfile(username, displayName)}
       className={cn(
         "inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-surface-foreground hover:bg-muted",
         className,

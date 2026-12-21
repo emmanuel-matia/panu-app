@@ -21,27 +21,16 @@ const TAB_LABEL: Record<ProfileTab, string> = {
   stories: "Stories",
   enregistres: "Enregistrés",
 };
-const TAB_ICON: Record<ProfileTab, typeof Grid3x3> = {
-  publications: Grid3x3,
-  reels: Clapperboard,
-  photos: ImageIcon,
-  stories: Sparkles,
-  enregistres: Bookmark,
-};
-
 /** Onglets du profil, alimentés uniquement par les vraies publications, stories et enregistrements. */
 export function ProfileTabs({
   profileId,
   isOwner,
   ownerActions,
-  beforePanel,
 }: {
   profileId: string;
   isOwner: boolean;
   /** Bouton d'action proposé au propriétaire quand un onglet est vide. */
   ownerActions?: Partial<Record<ProfileTab, ReactNode>>;
-  /** Contenu placé entre les onglets et leur contenu (bouton Créer du propriétaire). */
-  beforePanel?: ReactNode | undefined;
 }) {
   const tabs = profileTabsFor(isOwner);
   const [tab, setTab] = useState<ProfileTab>("publications");
@@ -52,10 +41,9 @@ export function ProfileTabs({
       <div
         role="tablist"
         aria-label="Contenus du profil"
-        className="sticky top-[3.75rem] z-10 flex gap-2 overflow-x-auto bg-background/95 px-4 py-3 backdrop-blur [scrollbar-width:none]"
+        className="sticky top-[3.75rem] z-10 flex gap-2 overflow-x-auto bg-background/95 px-4 py-2.5 backdrop-blur [scrollbar-width:none]"
       >
         {tabs.map((t) => {
-          const Icon = TAB_ICON[t];
           const active = t === tab;
           return (
             <button
@@ -65,17 +53,15 @@ export function ProfileTabs({
               aria-selected={active}
               onClick={() => setTab(t)}
               className={cn(
-                "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors",
+                "inline-flex h-9 shrink-0 items-center rounded-full border px-4 text-sm font-semibold transition-colors",
                 active ? "border-transparent bg-brand text-primary-foreground shadow-glow" : "border-border bg-surface text-surface-foreground",
               )}
             >
-              <Icon className="size-4" strokeWidth={1.75} />
               {TAB_LABEL[t]}
             </button>
           );
         })}
       </div>
-      {beforePanel}
 
       <div role="tabpanel" aria-label={TAB_LABEL[tab]}>
         {tab === "publications" ? (

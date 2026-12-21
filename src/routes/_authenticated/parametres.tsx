@@ -139,8 +139,8 @@ function SettingsHub() {
               </Link>
             ) : null}
             <div className="grid grid-cols-3 gap-2">
-              <Link to="/tableau-de-bord" className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-surface p-3 text-xs font-medium text-surface-foreground">
-                <BarChart3 className="size-5 text-accent" /> Tableau de bord
+              <Link to="/espace-createur" className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-surface p-3 text-xs font-medium text-surface-foreground">
+                <BarChart3 className="size-5 text-accent" /> Espace Créateur
               </Link>
               <Link to="/personnes" search={{ onglet: "abonnes" }} className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-surface p-3 text-xs font-medium text-surface-foreground">
                 <Users className="size-5 text-accent" /> Communauté

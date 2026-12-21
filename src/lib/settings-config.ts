@@ -17,7 +17,7 @@ export type SettingsSection = {
   /** Mots-clés pour la recherche. */
   keywords: string;
   /** Rubrique qui ouvre une page existante au lieu de la page générique. */
-  to?: "/documents-legaux" | "/conditions" | "/confidentialite" | "/cookies" | "/regles-communaute" | "/conditions-abonnement" | "/politique-ia" | "/tableau-de-bord" | "/personnes" | "/inviter";
+  to?: "/documents-legaux" | "/conditions" | "/confidentialite" | "/cookies" | "/regles-communaute" | "/conditions-abonnement" | "/politique-ia" | "/espace-createur" | "/personnes" | "/inviter";
 };
 
 export const GROUP_LABEL: Record<SettingsGroup, string> = {
@@ -55,7 +55,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "temps", group: "preferences", title: "Temps passé sur PANU", description: "Votre temps d'utilisation et rappels", keywords: "temps passé rappel pause durée utilisation statistiques" },
   { id: "navigateur", group: "preferences", title: "Navigateur", description: "Ouverture des liens", keywords: "navigateur liens externe historique" },
   { id: "mode-sombre", group: "preferences", title: "Mode sombre", description: "Clair, sombre ou automatique", keywords: "mode sombre clair thème automatique apparence" },
-  { id: "tableaux-de-bord", group: "preferences", title: "Tableaux de bord", description: "Statistiques personnelles et créateur", keywords: "tableau de bord statistiques créateur monétisation", to: "/tableau-de-bord" },
+  { id: "tableaux-de-bord", group: "preferences", title: "Espace Créateur", description: "Statistiques, contenus et revenus", keywords: "tableau de bord statistiques créateur monétisation", to: "/espace-createur" },
   { id: "galerie", group: "preferences", title: "Suggestions de partage depuis la galerie", description: "Suggestions et autorisations de galerie", keywords: "galerie suggestions partage photos" },
   { id: "publicites", group: "preferences", title: "Publicités sur le contenu que vous créez", description: "Préférences publicitaires", keywords: "publicités monétisation annonces" },
   { id: "acces-anticipe", group: "preferences", title: "Accès anticipé aux fonctionnalités", description: "Tester les nouveautés", keywords: "accès anticipé bêta expérimental" },
