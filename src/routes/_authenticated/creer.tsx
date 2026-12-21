@@ -3,7 +3,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowRight,
-  Bot,
   Camera,
   CirclePlus,
   Clapperboard,
@@ -12,6 +11,7 @@ import {
   History,
   Image as ImageIcon,
   Music,
+  Radio,
   Rocket,
   Sparkles,
   Store,
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/_authenticated/creer")({
       {
         name: "description",
         content:
-          "Studio de montage, Caméra PANU, Studio IA, modèles et projets en cours : tout pour créer et publier sur PANU.",
+          "Studio de montage, Caméra PANU, LIVE, modèles et projets en cours : tout pour créer et publier sur PANU.",
       },
       { property: "og:title", content: "Centre de création — PANU" },
       {
@@ -169,8 +169,8 @@ function CreerPage() {
               <Link to="/creer/camera" aria-label="Caméra PANU" className={quick}>
                 <QuickIcon icon={Camera} label="Caméra" className="bg-electric text-electric-foreground" />
               </Link>
-              <Link to="/creer/video" search={{ mode: "ai" }} aria-label="Studio IA" className={quick}>
-                <QuickIcon icon={Sparkles} label="Studio IA" className="bg-accent text-accent-foreground" />
+              <Link to="/studio-live" aria-label="Démarrer un LIVE" className={quick}>
+                <QuickIcon icon={Radio} label="LIVE" className="bg-destructive text-destructive-foreground" />
               </Link>
               <Link to="/modeles" aria-label="Marketplace Créateurs" className={quick}>
                 <QuickIcon icon={Store} label="Marketplace" className="bg-gold text-gold-foreground" />
@@ -269,11 +269,11 @@ function CreerPage() {
 
           <section aria-label="Autres outils" className="grid grid-cols-2 gap-2">
             <Link
-              to="/assistant"
+              to="/magic"
               className={cn(panel, "flex min-h-11 min-w-0 items-center gap-2 px-2.5 py-2")}
             >
-              <Bot className="size-4 shrink-0 text-accent" />
-              <span className="min-w-0 text-xs leading-tight font-semibold">Assistant IA</span>
+              <Sparkles className="size-4 shrink-0 text-accent" />
+              <span className="min-w-0 text-xs leading-tight font-semibold">Outils IA · PANU MAGIC</span>
             </Link>
             <Link
               to="/creer/son"

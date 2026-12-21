@@ -22,6 +22,7 @@ import { AiHistory } from "@/components/ai/AiHistory";
 import { AiImagePanel } from "@/components/ai/AiImagePanel";
 import { AiMusicPanel } from "@/components/ai/AiMusicPanel";
 import { AiTextPanel } from "@/components/ai/AiTextPanel";
+import { AiVideoPanel } from "@/components/ai/AiVideoPanel";
 import { AiVoicePanel } from "@/components/ai/AiVoicePanel";
 import { GenerationStatus } from "@/components/ai/GenerationStatus";
 import { CreditsBadge } from "@/components/ai/CreditsBadge";
@@ -35,21 +36,17 @@ import { useSettings } from "@/hooks/useSettings";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadVideoThumbnail } from "@/lib/video-thumbnail";
 import { POST_CATEGORIES } from "@/lib/categories";
-import { AI_CREDIT_COSTS } from "@/lib/credits";
 import { STUDIO_TOOLS, type StudioTool } from "@/lib/media-rules";
 import { listPosts } from "@/lib/posts.functions";
-import { checkAiVideo, latestRunningAiVideo, startAiVideo } from "@/lib/video-ai.functions";
+import { checkAiVideo } from "@/lib/video-ai.functions";
 import { uploadVideoWithProgress } from "@/lib/video-upload";
 import { AudioImport, type PersonalAudio } from "@/components/create/AudioImport";
 import { canReuseSound, soundAttribution } from "@/lib/sound-rules";
 import { listDrafts, saveDraft, deleteDraft } from "@/lib/create-drafts";
 import { renderMusicClip } from "@/lib/music-clip";
 import {
-  AI_DURATIONS,
-  AI_PROMPT_MAX,
   clampTrim,
   resolveVideoMime,
-  validateAiPrompt,
   validateVideoFile,
   validateVideoPostFields,
   VIDEO_CAPTION_MAX,
@@ -60,13 +57,14 @@ import {
 
 export const Route = createFileRoute("/_authenticated/creer_/video")({
   // `?mode=ai` ouvre l'onglet « Créer avec l'IA », `&outil=` un outil précis ; `?remix=` prépare un remix.
-  validateSearch: (search: Record<string, unknown>): { mode?: "ai"; outil?: StudioTool; remix?: string; edit?: string; capture?: "camera"; audio?: boolean; son?: string; draft?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { mode?: "ai"; outil?: StudioTool; source?: "image"; remix?: string; edit?: string; capture?: "camera"; audio?: boolean; son?: string; draft?: string } => ({
     ...(typeof search["son"] === "string" && /^[0-9a-f-]{36}$/i.test(search["son"]) ? { son: search["son"] } : {}),
     ...(search["capture"] === "camera" ? { capture: "camera" as const } : {}),
     ...(search["audio"] === true ? { audio: true } : {}),
     ...(typeof search["draft"] === "string" ? { draft: search["draft"] } : {}),
     ...(typeof search["edit"] === "string" && /^[0-9a-f-]{36}$/i.test(search["edit"]) ? { edit: search["edit"] } : {}),
     ...(search["mode"] === "ai" ? { mode: "ai" as const } : {}),
+    ...(search["source"] === "image" ? { source: "image" as const } : {}),
     ...((STUDIO_TOOLS as readonly unknown[]).includes(search["outil"]) ? { outil: search["outil"] as StudioTool } : {}),
     ...(typeof search["remix"] === "string" && /^[0-9a-f-]{36}$/i.test(search["remix"]) ? { remix: search["remix"] } : {}),
   }),
@@ -126,7 +124,7 @@ function VideoStudioPage() {
   const cameraInput = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const { mode: searchMode, outil, remix, edit, capture, audio: audioEntry, son, draft } = Route.useSearch();
+  const { mode: searchMode, outil, source: aiSource, remix, edit, capture, audio: audioEntry, son, draft } = Route.useSearch();
   const [personalAudio, setPersonalAudio] = useState<PersonalAudio | null>(null);
   const [mixed, setMixed] = useState<{ file: File; url: string } | null>(null);
   const [mixing, setMixing] = useState(false);
@@ -397,10 +395,10 @@ function VideoStudioPage() {
 
   return (
     <AppShell
-      title={mode === "ai" ? "Studio IA" : capture ? "Caméra" : "Reel / vidéo"}
+      title={mode === "ai" ? "PANU MAGIC" : capture ? "Caméra" : "Reel / vidéo"}
       headerAction={
         <Link
-          to="/creer"
+          to={mode === "ai" ? "/magic" : "/creer"}
           aria-label="Retour"
           className="flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground"
         >
@@ -497,7 +495,8 @@ function VideoStudioPage() {
                   <AiVoicePanel />
                 ) : (
                   <AiVideoPanel
-                    onReady={(videoPath, url) => {
+                    initialSource={aiSource === "image" ? "image" : "text"}
+                    onPublish={(videoPath, url) => {
                       resetEditor();
                       setSelected({ kind: "ai", videoPath, url });
                     }}
@@ -728,181 +727,5 @@ function VideoStudioPage() {
         />
       </div>
     </AppShell>
-  );
-}
-
-function AiVideoPanel({ onReady }: { onReady: (videoPath: string, url: string) => void }) {
-  const start = useServerFn(startAiVideo);
-  const check = useServerFn(checkAiVideo);
-  const fetchRunning = useServerFn(latestRunningAiVideo);
-  const [prompt, setPrompt] = useState("");
-  const [duration, setDuration] = useState<(typeof AI_DURATIONS)[number]>(5);
-  const [aspectRatio, setAspectRatio] = useState<"9:16" | "16:9">("9:16");
-  const [jobId, setJobId] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
-  const [provider, setProvider] = useState<string | null>(null);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
-  const onReadyRef = useRef(onReady);
-  onReadyRef.current = onReady;
-
-  // Reprend le suivi d'une génération lancée avant un rechargement de la page.
-  useEffect(() => {
-    let cancelled = false;
-    void fetchRunning()
-      .then((job) => {
-        if (cancelled || !job) return;
-        setPrompt(job.prompt);
-        setStartedAt(new Date(job.createdAt).getTime());
-        setStatus("Reprise du suivi de votre génération…");
-        setJobId(job.jobId);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchRunning]);
-
-  useEffect(() => {
-    if (!jobId) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = async () => {
-      try {
-        const result = await check({ data: { jobId } });
-        if (cancelled) return;
-        if (result.status === "completed") {
-          setJobId(null);
-          setStatus(null);
-          setStartedAt(null);
-          onReadyRef.current(result.videoPath, result.videoUrl);
-          return;
-        }
-        if (result.status === "failed") {
-          setJobId(null);
-          setStatus(null);
-          setStartedAt(null);
-          setError(result.error);
-          return;
-        }
-        setProvider(result.provider);
-        setStatus(
-          result.status === "queued"
-            ? `En file d'attente chez ${result.provider}${
-                result.queuePosition !== null ? ` (position ${result.queuePosition + 1})` : ""
-              }`
-            : `${result.provider} génère la vidéo${result.progress ? ` (${Math.round(result.progress)} %)` : "…"}`,
-        );
-        timer = setTimeout(() => void tick(), 5000);
-      } catch (e) {
-        if (cancelled) return;
-        setJobId(null);
-        setStatus(null);
-        setStartedAt(null);
-        setError(e instanceof Error ? e.message : "Suivi de la génération impossible.");
-      }
-    };
-    timer = setTimeout(() => void tick(), 3000);
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [jobId, check]);
-
-  async function handleGenerate() {
-    const promptError = validateAiPrompt(prompt);
-    if (promptError) {
-      setError(promptError);
-      return;
-    }
-    setError(null);
-    setStarting(true);
-    setStartedAt(Date.now());
-    setStatus("Envoi de la demande au fournisseur…");
-    try {
-      const result = await start({ data: { prompt: prompt.trim(), duration, aspectRatio } });
-      setProvider(result.provider);
-      setStatus(`Génération lancée chez ${result.provider}`);
-      setJobId(result.jobId);
-    } catch (e) {
-      setStatus(null);
-      setStartedAt(null);
-      setError(e instanceof Error ? e.message : "La génération n'a pas pu démarrer.");
-    } finally {
-      setStarting(false);
-    }
-  }
-
-  const running = starting || Boolean(jobId);
-
-  return (
-    <section className="space-y-4 rounded-2xl border border-border bg-surface-gradient p-4">
-      <div>
-        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-          <Sparkles className="size-4 text-accent" /> Créer avec l'IA
-        </h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Décrivez la scène, l'ambiance et le son souhaité. La vidéo est créée par le fournisseur vidéo actif ;
-          si aucun n'est disponible, vos crédits ne sont pas retenus.
-        </p>
-      </div>
-      <textarea
-        value={prompt}
-        maxLength={AI_PROMPT_MAX}
-        onChange={(e) => setPrompt(e.target.value)}
-        rows={4}
-        disabled={running}
-        placeholder="Ex. : Coucher de soleil sur le fleuve Congo, pirogue qui glisse lentement, musique douce de likembé"
-        className={`${inputClass} resize-none`}
-      />
-      <div className="grid grid-cols-2 gap-3">
-        <label className="block text-xs text-muted-foreground">
-          Durée
-          <select
-            value={duration}
-            disabled={running}
-            onChange={(e) => setDuration(Number(e.target.value) as (typeof AI_DURATIONS)[number])}
-            className={`${inputClass} mt-1`}
-          >
-            {AI_DURATIONS.map((d) => (
-              <option key={d} value={d}>
-                {d} secondes
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-xs text-muted-foreground">
-          Format
-          <select
-            value={aspectRatio}
-            disabled={running}
-            onChange={(e) => setAspectRatio(e.target.value as "9:16" | "16:9")}
-            className={`${inputClass} mt-1`}
-          >
-            <option value="9:16">Vertical (9:16)</option>
-            <option value="16:9">Horizontal (16:9)</option>
-          </select>
-        </label>
-      </div>
-      <GenerationStatus
-        state={
-          error
-            ? { phase: "error", message: error }
-            : status && startedAt !== null
-              ? {
-                  phase: "running",
-                  label: status,
-                  startedAt,
-                  hint: `${provider ? `${provider} · ` : ""}Comptez 1 à 3 minutes. Vous pouvez quitter la page : le suivi reprendra à votre retour.`,
-                }
-              : { phase: "idle" }
-        }
-      />
-      <ActionButton className="w-full gap-2" disabled={running} onClick={() => void handleGenerate()}>
-        <Sparkles className="size-4" />
-        {running ? "Génération en cours…" : `Générer la vidéo · ${AI_CREDIT_COSTS.video} crédits`}
-      </ActionButton>
-    </section>
   );
 }

@@ -153,7 +153,13 @@ async function callerIsFounder(context: { supabase: { rpc: (fn: "is_founder", ar
   return data === true;
 }
 
-/** Lance une génération vidéo par IA pour l'utilisateur connecté. */
+/** Photo source temporaire d'une vidéo « image vers vidéo » (même dossier privé que les modèles). */
+const INPUT_PHOTO_PATH = /^[0-9a-f-]{36}\/input-[0-9]{10,16}-[a-z0-9]{4,12}\.jpg$/;
+
+/**
+ * Lance une génération vidéo par IA pour l'utilisateur connecté : à partir d'un texte, ou d'une photo
+ * qu'il vient d'envoyer dans son dossier privé (`photoPath`), animée selon sa description.
+ */
 export const startAiVideo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -162,37 +168,98 @@ export const startAiVideo = createServerFn({ method: "POST" })
         prompt: z.string().trim().min(AI_PROMPT_MIN).max(AI_PROMPT_MAX),
         duration: z.union([z.literal(AI_DURATIONS[0]), z.literal(AI_DURATIONS[1])]),
         aspectRatio: z.enum(["9:16", "16:9"]),
+        photoPath: z.string().max(200).regex(INPUT_PHOTO_PATH).optional(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }): Promise<{ jobId: string; provider: string }> => {
+    const photoPath = data.photoPath;
+    if (photoPath) assertOwnPhotoPath(context.userId, photoPath);
     const fal = optionalKey(...FAL_KEY_NAMES);
     const px = optionalKey("PIXVERSE_API_KEY");
     const openrouter = optionalKey("OPENROUTER_API_KEY");
     const gemini = optionalKey("GEMINI_API_KEY");
     const magichour = optionalKey(...AI_PROVIDER_KEYS.magichour);
-    const attempts = [
-      ...(magichour
-        ? [{ id: "magichour" as const, run: () => startMagichourVideo(magichour, data.prompt, data.duration, data.aspectRatio) }]
-        : []),
-      ...(gemini ? [{ id: "gemini" as const, run: () => startGeminiVideo(gemini, data.prompt, data.duration, data.aspectRatio) }] : []),
-      ...(openrouter
-        ? [{ id: "openrouter" as const, run: () => startOpenrouterVideo(openrouter, data.prompt, data.duration, data.aspectRatio) }]
-        : []),
-      ...(fal ? [{ id: "fal" as const, provider: "Fal.ai", run: () => startFal(fal, data.prompt, data.duration, data.aspectRatio) }] : []),
-      ...(px ? [{ id: "pixverse" as const, provider: "PixVerse", run: () => startPixverse(px, data.prompt, data.duration, data.aspectRatio) }] : []),
-    ];
     const detailed = await callerIsFounder(context);
-    return withCredits(context, "video", async () => {
-      const { provider, result: externalId } = await runRouted("video", "La génération vidéo", attempts, { detailed });
-      const jobId = await insertVideoJob({
-        userId: context.userId,
-        externalId,
-        prompt: data.prompt,
-        creditCost: AI_CREDIT_COSTS.video,
+    try {
+      return await withCredits(context, "video", async () => {
+        let signedPhoto: string | undefined;
+        if (photoPath) {
+          const { data: s, error } = await context.supabase.storage.from("ai-images").createSignedUrl(photoPath, 60 * 60 * 6);
+          if (error || !s) throw new Error("Photo introuvable. Choisissez-la à nouveau.");
+          signedPhoto = s.signedUrl;
+        }
+        const attempts = [
+          ...(magichour
+            ? [
+                {
+                  id: "magichour" as const,
+                  // Avec une photo : elle est d'abord envoyée chez Magic Hour, puis animée.
+                  run: async () =>
+                    startMagichourVideo(
+                      magichour,
+                      data.prompt,
+                      data.duration,
+                      data.aspectRatio,
+                      photoPath ? await uploadMagichourImage(magichour, await readInputPhoto(context, photoPath)) : undefined,
+                    ),
+                },
+              ]
+            : []),
+          ...(gemini
+            ? [
+                {
+                  id: "gemini" as const,
+                  run: async () =>
+                    startGeminiVideo(
+                      gemini,
+                      data.prompt,
+                      data.duration,
+                      data.aspectRatio,
+                      photoPath ? await readInputPhoto(context, photoPath) : undefined,
+                    ),
+                },
+              ]
+            : []),
+          ...(openrouter
+            ? [
+                {
+                  id: "openrouter" as const,
+                  run: () => startOpenrouterVideo(openrouter, data.prompt, data.duration, data.aspectRatio, signedPhoto),
+                },
+              ]
+            : []),
+          ...(fal
+            ? [{ id: "fal" as const, provider: "Fal.ai", run: () => startFal(fal, data.prompt, data.duration, data.aspectRatio, signedPhoto) }]
+            : []),
+          ...(px
+            ? [
+                {
+                  id: "pixverse" as const,
+                  provider: "PixVerse",
+                  run: async () =>
+                    photoPath
+                      ? startPixverseFromPhoto(px, data.prompt, data.duration, await readInputPhoto(context, photoPath))
+                      : startPixverse(px, data.prompt, data.duration, data.aspectRatio),
+                },
+              ]
+            : []),
+        ];
+        const { provider, result: externalId } = await runRouted("video", "La génération vidéo", attempts, { detailed });
+        const jobId = await insertVideoJob({
+          userId: context.userId,
+          externalId,
+          prompt: data.prompt,
+          creditCost: AI_CREDIT_COSTS.video,
+          ...(photoPath ? { inputPath: photoPath } : {}),
+        });
+        return { jobId, provider };
       });
-      return { jobId, provider };
-    });
+    } catch (e) {
+      // Échec avant la création de la tâche : la photo temporaire n'a plus d'utilité.
+      await deleteInputPhoto(context, photoPath);
+      throw e;
+    }
   });
 
 /** Les tâches vidéo sont créées par le serveur uniquement (le navigateur n'a plus le droit d'en écrire). */

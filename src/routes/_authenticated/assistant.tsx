@@ -16,7 +16,8 @@ import {
 import { ASSISTANT_MESSAGE_MAX, attachmentProblem } from "@/lib/assistant-rules";
 
 export const Route = createFileRoute("/_authenticated/assistant")({
-  validateSearch: z.object({ c: z.string().optional() }),
+  // `q` pré-remplit la question (jamais envoyée automatiquement : aucun crédit dépensé sans appui sur Envoyer).
+  validateSearch: z.object({ c: z.string().optional(), q: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "Assistant IA — PANU" },
@@ -71,7 +72,7 @@ function AssistantPage() {
   const remove = useServerFn(deleteAssistantConversation);
 
   const conversationId = search.c && /^[0-9a-f-]{36}$/i.test(search.c) ? search.c : undefined;
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => (search.q ?? "").slice(0, ASSISTANT_MESSAGE_MAX));
   const [attachment, setAttachment] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);

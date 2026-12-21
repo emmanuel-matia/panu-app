@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ActionButton } from "@/components/common/ActionButton";
 import { HomeHeader } from "@/components/home/HomeHeader";
 import { HomeShortcuts } from "@/components/home/HomeShortcuts";
+import { MagicBanner } from "@/components/home/MagicBanner";
 import { LiveNowRow } from "@/components/home/LiveNowRow";
 import { StoriesRow } from "@/components/home/StoriesRow";
 import { HomeSportBanner, HomeTrends } from "@/components/home/HomeEditorial";
@@ -55,6 +56,7 @@ function AccueilPage() {
         <StoriesRow />
         <LiveNowRow />
         <HomeShortcuts trending={trending} />
+        <MagicBanner />
       </div>
       <VideoPostList
         social

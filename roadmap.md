@@ -1,3 +1,9 @@
+# PANU MAGIC (21 déc.)
+- [x] Bouton « PANU MAGIC ✨ » dans l'en-tête de l'accueil, bannière fermable en haut du fil, espace PANU MAGIC regroupant les outils IA existants, écran Créer réservé à la création et à la publication. Essayé à l'écran en 360, 412 et 1280 px.
+- [x] Module vidéo : texte vers vidéo et image vers vidéo, formats 9:16 / 16:9, durée 5 ou 10 s, coût affiché, progression, aperçu, « Régénérer », « Télécharger », « Publier sur PANU », liste « Mes vidéos IA ». Refus pour crédits insuffisants et photo manquante essayés à l'écran.
+- [ ] Génération réelle d'une vidéo : impossible le 21 déc. — Magic Hour (65 crédits, 120 nécessaires), Google Gemini (quota vidéo à zéro), OpenRouter (solde nul). Attend la recharge d'un de ces comptes par le fondateur ; refaire ensuite un essai complet (texte et image), y compris aperçu, enregistrement et publication.
+- [ ] Sous-titrage : outil inexistant, affiché « Bientôt ».
+
 # Audience et fréquentation (21 déc.)
 - [x] Rubrique du fondateur : quatre cartes cliquables (Visiteurs, Membres inscrits, Utilisateurs actifs, Visiteurs uniques), pages détaillées avec recherche, pays, période, statut, pages, actualisation automatique (30 s) et manuelle, bouton Retour. Enregistrement réel des visites (membres par compte, anonymes par identifiant pseudonyme). Essayé à l'écran en 503 et 360 px avec le compte du fondateur ; refus d'un membre ordinaire contrôlé en base.
 - [x] Présence « en ligne » réparée (elle n'était jamais enregistrée).
