@@ -120,6 +120,18 @@ export function isAccountFailure(message: string | null | undefined): boolean {
   return /solde|quota|crédit|credit|clé .*refusée|refusé la demande|payment|paiement|billing|locked/i.test(message ?? "");
 }
 
+/**
+ * Message montré à l'utilisateur quand aucun fournisseur n'a répondu (jamais le détail du fournisseur).
+ * Si tous les essais ont buté sur un quota ou un solde, on le dit clairement.
+ */
+export function failureNotice(service: string, messages: readonly (string | null | undefined)[], blocked = false): string {
+  if (blocked) return `${service} a échoué : la demande a peut-être été refusée par un filtre de contenu. Reformulez-la.`;
+  if (messages.length > 0 && messages.every((m) => isAccountFailure(m))) {
+    return `${service} est indisponible : le quota de l'intelligence artificielle est atteint pour le moment. Réessayez plus tard.`;
+  }
+  return `${service} est indisponible pour le moment. Réessayez plus tard.`;
+}
+
 /** Déplace un fournisseur d'un cran dans l'ordre de priorité. */
 export function moveProvider(order: readonly AiProviderId[], provider: AiProviderId, direction: -1 | 1): AiProviderId[] {
   const i = order.indexOf(provider);

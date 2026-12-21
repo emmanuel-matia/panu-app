@@ -4,6 +4,7 @@ import {
   DEFAULT_AI_ENABLED,
   DEFAULT_AI_ROUTING,
   fullOrder,
+  failureNotice,
   isAccountFailure,
   moveProvider,
   planProviders,
@@ -82,5 +83,13 @@ describe("moteur IA multifournisseurs", () => {
     expect(moveProvider(["gemini", "openai", "cloudflare"], "cloudflare", -1)).toEqual(["gemini", "cloudflare", "openai"]);
     expect(moveProvider(["gemini", "openai"], "gemini", -1)).toEqual(["gemini", "openai"]);
     expect(planProviders({ order: ["fal", "pixverse"], enabled: { fal: true, pixverse: false }, available: ["fal", "pixverse"] })).toEqual(["fal"]);
+  });
+
+  it("annonce clairement un quota atteint, sans détail du fournisseur", () => {
+    expect(failureNotice("L'Assistant IA", ["Gemini : quota atteint ou trop de demandes. limit: 0", "OpenAI : solde épuisé sur votre compte OpenAI, il faut le recharger."])).toBe(
+      "L'Assistant IA est indisponible : le quota de l'intelligence artificielle est atteint pour le moment. Réessayez plus tard.",
+    );
+    expect(failureNotice("L'Assistant IA", ["Gemini : quota atteint", "Cloudflare n'a pas répondu à temps."])).toBe("L'Assistant IA est indisponible pour le moment. Réessayez plus tard.");
+    expect(failureNotice("L'image", ["Gemini a bloqué cette demande."], true)).toContain("filtre de contenu");
   });
 });

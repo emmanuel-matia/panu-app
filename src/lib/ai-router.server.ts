@@ -2,6 +2,7 @@
 import {
   AI_PROVIDER_LABELS,
   DEFAULT_AI_ENABLED,
+  failureNotice,
   fullOrder,
   isAccountFailure,
   isAiProvider,
@@ -135,9 +136,5 @@ export async function runRouted<T>(
   if (options?.detailed && events.length > 0) {
     throw new Error(`${service} a échoué. ${events.map((e) => e.message ?? "").filter(Boolean).join(" · ")}`.slice(0, 700));
   }
-  throw new Error(
-    blocked
-      ? `${service} a échoué : la demande a peut-être été refusée par un filtre de contenu. Reformulez-la.`
-      : `${service} est indisponible pour le moment. Réessayez plus tard.`,
-  );
+  throw new Error(failureNotice(service, events.map((e) => e.message), blocked));
 }

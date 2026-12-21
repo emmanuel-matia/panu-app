@@ -5,6 +5,7 @@ import { Bot, History, Loader2, Paperclip, Plus, Send, Trash2, X } from "lucide-
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
+import { DictationButton, ListenButton } from "@/components/ai/AssistantVoice";
 import { CreditsBadge } from "@/components/ai/CreditsBadge";
 import { AppShell } from "@/components/layout/AppShell";
 import {
@@ -191,7 +192,7 @@ function AssistantPage() {
               ))}
             </div>
             <CreditsBadge />
-            <p className="text-xs leading-relaxed text-muted-foreground">Chaque réponse coûte 1 crédit ; aucun crédit n'est retenu si l'assistant ne répond pas. L'assistant peut se tromper : vérifiez les informations importantes et les sources avant de les utiliser.</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">Chaque réponse coûte 1 crédit, la dictée au micro 1 crédit et l'écoute d'une réponse 2 crédits ; aucun crédit n'est retenu si l'assistant ne répond pas. L'assistant peut se tromper : vérifiez les informations importantes et les sources avant de les utiliser.</p>
           </section>
         ) : (
           <ol className="space-y-3" aria-live="polite">
@@ -201,6 +202,7 @@ function AssistantPage() {
                 <div className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "bg-brand text-primary-foreground" : "border border-border bg-surface text-foreground"}`}>
                   {m.attachmentName ? <p className="mb-1 flex items-center gap-1 text-xs opacity-80"><Paperclip className="size-3 shrink-0" /><span className="min-w-0 truncate">{m.attachmentName}</span></p> : null}
                   <p className="break-words whitespace-pre-wrap">{m.content}</p>
+                  {m.role === "assistant" ? <ListenButton reply={m.content} onError={setError} /> : null}
                 </div>
               </li>
             ))}
@@ -226,9 +228,15 @@ function AssistantPage() {
               <button type="button" aria-label="Retirer la pièce jointe" onClick={() => setAttachment(null)}><X className="size-4" /></button>
             </p>
           ) : null}
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2">
+          <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-end gap-1.5">
             <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => void pickFile(e.target.files?.[0])} />
             <button type="button" className={iconBtn} aria-label="Joindre une photo ou un PDF" disabled={ask.isPending} onClick={() => fileInput.current?.click()}><Paperclip className="size-5" /></button>
+            <DictationButton
+              className={iconBtn}
+              disabled={ask.isPending}
+              onError={setError}
+              onText={(spoken) => setText((current) => `${current}${current.trim() ? " " : ""}${spoken}`.slice(0, ASSISTANT_MESSAGE_MAX))}
+            />
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}

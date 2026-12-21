@@ -12,6 +12,8 @@ import {
   ASSISTANT_MESSAGE_MAX,
   attachmentProblem,
   conversationTitle,
+  DICTATION_MAX_BASE64,
+  looksLikeWav,
 } from "./assistant-rules";
 import { withCredits } from "./credits.server";
 
@@ -135,6 +137,31 @@ export const sendAssistantMessage = createServerFn({ method: "POST" })
       }
       await supabaseAdmin.from("assistant_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
       return { conversationId, reply: result, provider };
+    });
+  });
+
+/**
+ * Dictée : transcrit la question enregistrée au micro (1 crédit texte, rendu si rien n'est compris).
+ * Le son est lu par Gemini puis oublié : il n'est jamais enregistré par PANU.
+ */
+export const transcribeDictation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({ audio: z.string().min(100).max(DICTATION_MAX_BASE64).regex(/^[A-Za-z0-9+/]+=*$/).refine(looksLikeWav, "Enregistrement illisible.") })
+      .parse(input),
+  )
+  .handler(async ({ data, context }): Promise<{ text: string }> => {
+    const chat: Chat = {
+      system:
+        "Tu es un outil de transcription. Tu écris mot à mot ce qui est dit dans l'enregistrement, dans la langue parlée, " +
+        "sans commentaire, sans traduction et sans répondre à la question. Si rien n'est audible, réponds par une chaîne vide.",
+      user: "Transcris cet enregistrement.",
+      attachment: { mime: "audio/wav", data: data.audio },
+    };
+    return withCredits(context, "text", async () => {
+      const { result } = await runRouted("vision", "La dictée", textAttempts(chat));
+      return { text: result.slice(0, ASSISTANT_MESSAGE_MAX) };
     });
   });
 
