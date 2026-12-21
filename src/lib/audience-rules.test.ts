@@ -51,10 +51,10 @@ describe("audience", () => {
 });
 
 describe("actualisation automatique", () => {
-  it("se fait toutes les 3 secondes, sans toucher aux 30 minutes d'une visite ni aux 3 minutes d'activité", async () => {
+  it("se fait toutes les 30 secondes, sans toucher aux 30 minutes d'une visite ni aux 3 minutes d'activité", async () => {
     const r = await import("./audience-rules");
-    expect(r.AUDIENCE_REFRESH_SECONDS).toBe(3);
-    expect(r.AUDIENCE_REFRESH_LABEL).toBe("Actualisation automatique — toutes les 3 secondes");
+    expect(r.AUDIENCE_REFRESH_SECONDS).toBe(30);
+    expect(r.AUDIENCE_REFRESH_LABEL).toBe("Actualisation automatique — toutes les 30 secondes");
     expect(r.VISIT_GAP_MINUTES).toBe(30);
     expect(r.ACTIVE_WINDOW_MINUTES).toBe(3);
   });

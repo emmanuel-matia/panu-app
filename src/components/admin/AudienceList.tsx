@@ -73,7 +73,7 @@ export function AudienceList({ list, filters, onChange }: { list: AudienceListId
   useEffect(() => setDraft(filters.q ?? ""), [filters.q]);
   const period = parsePeriod(list, filters.periode);
   const page = Math.max(filters.page ?? 0, 0);
-  // Sert seulement à la liste des pays, qui change rarement : inutile de la redemander toutes les 3 secondes.
+  // Sert seulement à la liste des pays, qui change rarement : inutile de la redemander à chaque actualisation.
   const summary = useAudienceSummary("7j", 60_000);
   const avatars = useRef<AvatarCache>(new Map());
   const q = useQuery({

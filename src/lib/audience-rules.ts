@@ -9,7 +9,7 @@ export function parseAudienceList(value: unknown): AudienceListId | null {
 
 export const AUDIENCE_PAGE = 30;
 /** Rythme de l'actualisation automatique de la rubrique. Sans rapport avec la durée d'une visite (30 minutes). */
-export const AUDIENCE_REFRESH_SECONDS = 3;
+export const AUDIENCE_REFRESH_SECONDS = 30;
 export const AUDIENCE_REFRESH_LABEL = `Actualisation automatique — toutes les ${AUDIENCE_REFRESH_SECONDS} secondes`;
 /** Un membre est « actif » s'il a utilisé PANU dans les 3 dernières minutes (même définition que la présence en ligne). */
 export const ACTIVE_WINDOW_MINUTES = 3;
@@ -115,7 +115,7 @@ export function pageCount(total: number, size: number = AUDIENCE_PAGE): number {
   return Math.max(Math.ceil(total / size), 1);
 }
 
-/** Photos déjà reçues par l'écran : à 3 secondes d'intervalle, on ne redemande pas un lien pour la même photo. */
+/** Photos déjà reçues par l'écran : d'une actualisation à l'autre, on ne redemande pas un lien pour la même photo. */
 export type AvatarCache = Map<string, { url: string; at: number }>;
 export const AVATAR_KEEP_MS = 10 * 60_000;
 export const AVATAR_KNOWN_MAX = 200;
