@@ -56,7 +56,7 @@ export function accountStatusLabel(value: string): string {
 
 /** Rubriques de l'espace d'administration. */
 export type AdminTab =
-  | "apercu" | "utilisateurs" | "certifications" | "administrateurs"
+  | "apercu" | "audience" | "utilisateurs" | "certifications" | "administrateurs"
   | "videos" | "commentaires" | "signalements" | "suppressions"
   | "cadeaux" | "coins" | "passerelle" | "paiements" | "abonnements"
   | "ia" | "integrite" | "notifications" | "modeles" | "partage" | "journal";
@@ -65,7 +65,10 @@ export type AdminTab =
 type TabAccess = "founder" | "staff" | AdminPermission;
 
 export const ADMIN_GROUPS: { title: string; tabs: { id: AdminTab; label: string; access: TabAccess }[] }[] = [
-  { title: "Tableau de bord", tabs: [{ id: "apercu", label: "Vue générale", access: "staff" }] },
+  { title: "Tableau de bord", tabs: [
+    { id: "apercu", label: "Vue générale", access: "staff" },
+    { id: "audience", label: "Audience et fréquentation", access: "founder" },
+  ] },
   { title: "Gestion des utilisateurs", tabs: [
     { id: "utilisateurs", label: "Tous les comptes", access: "users_view" },
     { id: "certifications", label: "Validation des comptes et pays", access: "founder" },

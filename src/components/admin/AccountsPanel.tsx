@@ -47,7 +47,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   return <div className="flex justify-between gap-3 py-1 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 text-right font-medium text-foreground">{children}</dd></div>;
 }
 
-function AccountDetail({ id, canSuspend }: { id: string; canSuspend: boolean }) {
+export function AccountDetail({ id, canSuspend }: { id: string; canSuspend: boolean }) {
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
   const q = useQuery({

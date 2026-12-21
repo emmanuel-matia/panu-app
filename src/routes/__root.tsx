@@ -16,6 +16,7 @@ import { AuthProvider } from "../hooks/useAuth";
 import { Toaster } from "../components/ui/sonner";
 import { NetworkBanner } from "../components/common/NetworkBanner";
 import { PrefsEffects } from "../components/layout/PrefsEffects";
+import { AudienceBeacon } from "../components/layout/AudienceBeacon";
 import { ConsentBanner } from "../components/layout/ConsentBanner";
 import { SuspendedGate } from "../components/layout/SuspendedGate";
 import { IntegrityBridge } from "../components/layout/IntegrityBridge";
@@ -186,6 +187,7 @@ function RootComponent() {
         <LiveInviteBridge />
         <CallBridge />
         <PrefsEffects />
+        <AudienceBeacon />
         <ConsentBanner />
         <SuspendedGate />
         <IntegrityBridge />

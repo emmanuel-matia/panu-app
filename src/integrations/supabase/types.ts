@@ -383,6 +383,78 @@ export type Database = {
           },
         ]
       }
+      audience_visit_days: {
+        Row: {
+          day: string
+          visitor_id: string
+          visits: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          visitor_id: string
+          visits?: number
+        }
+        Update: {
+          day?: string
+          visitor_id?: string
+          visits?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audience_visit_days_visitor_id_fkey"
+            columns: ["visitor_id"]
+            isOneToOne: false
+            referencedRelation: "audience_visitors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audience_visitors: {
+        Row: {
+          country_code: string | null
+          device: string | null
+          first_seen_at: string
+          id: string
+          key_hash: string | null
+          label: number
+          last_seen_at: string
+          user_id: string | null
+          visits: number
+        }
+        ComputedFields: never
+        Insert: {
+          country_code?: string | null
+          device?: string | null
+          first_seen_at?: string
+          id?: string
+          key_hash?: string | null
+          label?: number
+          last_seen_at?: string
+          user_id?: string | null
+          visits?: number
+        }
+        Update: {
+          country_code?: string | null
+          device?: string | null
+          first_seen_at?: string
+          id?: string
+          key_hash?: string | null
+          label?: number
+          last_seen_at?: string
+          user_id?: string | null
+          visits?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audience_visitors_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       biometric_consents: {
         Row: {
           granted_at: string
@@ -4955,6 +5027,44 @@ export type Database = {
       ai_admin_state: { Args: Record<PropertyKey, never>; Returns: Json }
       assert_sensitive: { Args: Record<PropertyKey, never>; Returns: undefined }
       assert_step_up: { Args: Record<PropertyKey, never>; Returns: undefined }
+      audience_list: {
+        Args: {
+          _country?: string
+          _from?: string
+          _kind: string
+          _limit?: number
+          _offset?: number
+          _q?: string
+          _status?: string
+          _to?: string
+        }
+        Returns: {
+          account_status: string
+          avatar_url: string
+          country_code: string
+          device: string
+          display_name: string
+          first_seen_at: string
+          label: number
+          last_seen_at: string
+          registered_at: string
+          row_id: string
+          total: number
+          user_id: string
+          username: string
+          visits: number
+        }[]
+      }
+      audience_record_visit: {
+        Args: {
+          _country: string
+          _device: string
+          _key_hash: string
+          _user_id: string
+        }
+        Returns: undefined
+      }
+      audience_summary: { Args: { _from: string; _to: string }; Returns: Json }
       boost_audience_size: {
         Args: {
           _age_max: number

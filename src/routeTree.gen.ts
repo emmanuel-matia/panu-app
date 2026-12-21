@@ -79,6 +79,7 @@ import { Route as AuthenticatedEspaceCreateurStatistiquesRouteImport } from './r
 import { Route as AuthenticatedParametresSectionRouteImport } from './routes/_authenticated/parametres_.$section'
 import { Route as AuthenticatedProfilModifierRouteImport } from './routes/_authenticated/profil_.modifier'
 import { Route as ApiPublicLiveLeaveRouteImport } from './routes/api/public/live-leave'
+import { Route as AuthenticatedAdminAudienceListeRouteImport } from './routes/_authenticated/admin_.audience.$liste'
 import { Route as AuthenticatedCreerModeleSlugRouteImport } from './routes/_authenticated/creer_.modele.$slug'
 import { Route as ApiPublicCoinsPlayRefundsRouteImport } from './routes/api/public/coins/play-refunds'
 import { Route as ApiPublicModerationRunRouteImport } from './routes/api/public/moderation/run'
@@ -460,6 +461,12 @@ const ApiPublicLiveLeaveRoute = ApiPublicLiveLeaveRouteImport.update({
   path: '/api/public/live-leave',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminAudienceListeRoute =
+  AuthenticatedAdminAudienceListeRouteImport.update({
+    id: '/admin_/audience/$liste',
+    path: '/admin/audience/$liste',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCreerModeleSlugRoute =
   AuthenticatedCreerModeleSlugRouteImport.update({
     id: '/creer_/modele/$slug',
@@ -596,6 +603,7 @@ export interface FileRoutesByFullPath {
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
+  '/admin/audience/$liste': typeof AuthenticatedAdminAudienceListeRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
@@ -679,6 +687,7 @@ export interface FileRoutesByTo {
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
+  '/admin/audience/$liste': typeof AuthenticatedAdminAudienceListeRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
@@ -764,6 +773,7 @@ export interface FileRoutesById {
   '/_authenticated/parametres_/$section': typeof AuthenticatedParametresSectionRoute
   '/_authenticated/profil_/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
+  '/_authenticated/admin_/audience/$liste': typeof AuthenticatedAdminAudienceListeRoute
   '/_authenticated/creer_/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
@@ -849,6 +859,7 @@ export interface FileRouteTypes {
     | '/parametres/$section'
     | '/profil/modifier'
     | '/api/public/live-leave'
+    | '/admin/audience/$liste'
     | '/creer/modele/$slug'
     | '/api/public/coins/play-refunds'
     | '/api/public/moderation/run'
@@ -932,6 +943,7 @@ export interface FileRouteTypes {
     | '/parametres/$section'
     | '/profil/modifier'
     | '/api/public/live-leave'
+    | '/admin/audience/$liste'
     | '/creer/modele/$slug'
     | '/api/public/coins/play-refunds'
     | '/api/public/moderation/run'
@@ -1016,6 +1028,7 @@ export interface FileRouteTypes {
     | '/_authenticated/parametres_/$section'
     | '/_authenticated/profil_/modifier'
     | '/api/public/live-leave'
+    | '/_authenticated/admin_/audience/$liste'
     | '/_authenticated/creer_/modele/$slug'
     | '/api/public/coins/play-refunds'
     | '/api/public/moderation/run'
@@ -1570,6 +1583,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLiveLeaveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin_/audience/$liste': {
+      id: '/_authenticated/admin_/audience/$liste'
+      path: '/admin/audience/$liste'
+      fullPath: '/admin/audience/$liste'
+      preLoaderRoute: typeof AuthenticatedAdminAudienceListeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/creer_/modele/$slug': {
       id: '/_authenticated/creer_/modele/$slug'
       path: '/creer/modele/$slug'
@@ -1694,6 +1714,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEspaceCreateurStatistiquesRoute: typeof AuthenticatedEspaceCreateurStatistiquesRoute
   AuthenticatedParametresSectionRoute: typeof AuthenticatedParametresSectionRoute
   AuthenticatedProfilModifierRoute: typeof AuthenticatedProfilModifierRoute
+  AuthenticatedAdminAudienceListeRoute: typeof AuthenticatedAdminAudienceListeRoute
   AuthenticatedCreerModeleSlugRoute: typeof AuthenticatedCreerModeleSlugRoute
 }
 
@@ -1742,6 +1763,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedEspaceCreateurStatistiquesRoute,
   AuthenticatedParametresSectionRoute: AuthenticatedParametresSectionRoute,
   AuthenticatedProfilModifierRoute: AuthenticatedProfilModifierRoute,
+  AuthenticatedAdminAudienceListeRoute: AuthenticatedAdminAudienceListeRoute,
   AuthenticatedCreerModeleSlugRoute: AuthenticatedCreerModeleSlugRoute,
 }
 

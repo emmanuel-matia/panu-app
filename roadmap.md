@@ -1,3 +1,9 @@
+# Audience et fréquentation (21 déc.)
+- [x] Rubrique du fondateur : quatre cartes cliquables (Visiteurs, Membres inscrits, Utilisateurs actifs, Visiteurs uniques), pages détaillées avec recherche, pays, période, statut, pages, actualisation automatique (30 s) et manuelle, bouton Retour. Enregistrement réel des visites (membres par compte, anonymes par identifiant pseudonyme). Essayé à l'écran en 503 et 360 px avec le compte du fondateur ; refus d'un membre ordinaire contrôlé en base.
+- [x] Présence « en ligne » réparée (elle n'était jamais enregistrée).
+- [ ] Textes officiels Confidentialité et Cookies : mention de cette mesure d'audience propre à PANU, à valider par le fondateur.
+- [ ] Pays des visiteurs : non essayé (visible seulement sur le site publié).
+
 # Profil officiel (20 déc., nuit)
 - [x] Nouvelle présentation pour tous les comptes : en-tête PANU, couverture et photo avec boutons caméra et recadrage, identité, pays seul, catégorie principale avec liste des autres, quatre compteurs réels (dont J'aime reçus), onglets Publications / Photos / Reels / Stories, grand bouton Créer avec son menu, accès Espace Créateur. Essayé à l'écran en 503 et 360 px avec le compte du fondateur et sans connexion.
 - [x] Catalogue de catégories (13 groupes, recherche, quatre au plus), catégorie personnalisée validée par l'équipe dans l'Espace Fondateur (Modération), type de compte à l'inscription et dans « Modifier le profil », pays détecté modifiable. Règles contrôlées en base dans un essai annulé ; l'enregistrement réel depuis le formulaire et le remplacement réel d'une photo n'ont pas été faits sur le compte du fondateur.

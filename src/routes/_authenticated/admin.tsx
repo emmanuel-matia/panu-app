@@ -22,6 +22,7 @@ import { VerificationsAdmin } from "@/features/verification/VerificationsAdmin";
 import { GiftsAdmin } from "@/features/gifts/GiftsAdmin";
 import { CommentsPanel, ContentHistoryPanel, ContentPanel } from "@/components/admin/ContentPanel";
 import { AccountsPanel } from "@/components/admin/AccountsPanel";
+import { AudiencePanel } from "@/components/admin/AudiencePanel";
 import { OwnerOverview } from "@/components/admin/OwnerOverview";
 import { OwnerShell } from "@/components/admin/OwnerShell";
 import { PermissionsPanel } from "@/components/admin/PermissionsPanel";
@@ -96,6 +97,7 @@ function AdminPage() {
       ) : null}
       {current !== "apercu" ? <h2 className="font-display text-lg font-bold text-foreground">{tabLabel(current)}</h2> : null}
       {current === "apercu" ? (founder ? <><PaymentModeBanner /><OwnerOverview /></> : <OverviewPanel role={role.data} />) : null}
+      {current === "audience" ? <AudiencePanel /> : null}
       {current === "utilisateurs" ? <AccountsPanel role={role.data} permissions={permissions.data ?? []} /> : null}
       {current === "certifications" ? <VerificationsAdmin /> : null}
       {current === "administrateurs" ? <><AdminsPanel /><PermissionsPanel /></> : null}

@@ -79,12 +79,13 @@ export function PrefsEffects() {
       if (pending.current >= FLUSH_SECONDS) void flush();
     }, 1000);
 
+    // Une requête n'est envoyée que lorsqu'on attend sa réponse : sans `.then`, la présence n'était jamais enregistrée.
     const presence = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void supabase.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", userId);
+        void supabase.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", userId).then(() => undefined);
       }
     }, 60_000);
-    void supabase.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", userId);
+    void supabase.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", userId).then(() => undefined);
 
     const onHide = () => {
       if (document.visibilityState === "hidden") void flush();
