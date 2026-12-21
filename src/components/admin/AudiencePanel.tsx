@@ -4,7 +4,7 @@ import { ChevronRight, Eye, Loader2, RefreshCw, UserCheck, UserPlus, Users, type
 import { useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { ACTIVE_WINDOW_MINUTES, AUDIENCE_PERIODS, VISIT_GAP_MINUTES, periodRange, type AudienceListId } from "@/lib/audience-rules";
+import { ACTIVE_WINDOW_MINUTES, AUDIENCE_PERIODS, AUDIENCE_REFRESH_LABEL, AUDIENCE_REFRESH_SECONDS, VISIT_GAP_MINUTES, periodRange, type AudienceListId } from "@/lib/audience-rules";
 
 export type AudienceSummary = {
   visitors_total: number; visitors_anonymous: number; visits_total: number; members_total: number; members_period: number;
@@ -12,13 +12,35 @@ export type AudienceSummary = {
 };
 
 const nf = new Intl.NumberFormat("fr-FR");
-export const AUDIENCE_REFRESH_MS = 30_000;
+export const AUDIENCE_REFRESH_MS = AUDIENCE_REFRESH_SECONDS * 1000;
 const PERIODS = AUDIENCE_PERIODS.uniques;
 
-export function useAudienceSummary(period: string) {
+const clock = (ms: number) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/** Rappel du rythme et heure de la dernière actualisation réussie ; signale une tentative échouée sans effacer les données. */
+export function AudienceRefreshNote({ updatedAt, failed }: { updatedAt: number; failed: boolean }) {
+  return (
+    <p className="text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+        <span aria-hidden className={`size-2 rounded-full ${failed ? "bg-destructive" : "bg-primary"}`} />{AUDIENCE_REFRESH_LABEL}
+      </span>
+      <span className="block">
+        {updatedAt > 0 ? `Dernière actualisation réussie à ${clock(updatedAt)}` : "Première actualisation en cours…"}
+        {failed ? " · la dernière tentative a échoué, nouvel essai automatique" : ""}
+      </span>
+    </p>
+  );
+}
+
+/**
+ * Compteurs de la rubrique. Le rafraîchissement s'arrête de lui-même quand l'écran est quitté ou que l'onglet
+ * n'est plus visible, et deux demandes identiques ne partent jamais en même temps.
+ */
+export function useAudienceSummary(period: string, everyMs: number = AUDIENCE_REFRESH_MS) {
   return useQuery({
     queryKey: ["admin", "audience", "summary", period],
-    refetchInterval: AUDIENCE_REFRESH_MS,
+    refetchInterval: everyMs,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       const range = periodRange(period, new Date());
       const { data, error } = await supabase.rpc("audience_summary", { _from: range.from ?? new Date().toISOString(), _to: range.to ?? new Date().toISOString() });
@@ -52,7 +74,7 @@ export function AudiencePanel() {
   const [period, setPeriod] = useState(PERIODS[0]!.id);
   const q = useAudienceSummary(period);
   if (q.isPending) return <div className="flex justify-center py-16"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>;
-  if (q.isError || !q.data) return <p role="alert" className="p-4 text-sm text-destructive">Statistiques d'audience indisponibles.</p>;
+  if (!q.data) return <p role="alert" className="p-4 text-sm text-destructive">Statistiques d'audience indisponibles.</p>;
   const d = q.data;
   const periodLabel = PERIODS.find((p) => p.id === period)?.label.toLowerCase() ?? "";
 
@@ -65,8 +87,8 @@ export function AudiencePanel() {
         <button type="button" onClick={() => void q.refetch()} disabled={q.isFetching} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border px-4 text-xs font-semibold text-surface-foreground hover:bg-muted disabled:opacity-50">
           <RefreshCw aria-hidden className={`size-3.5 ${q.isFetching ? "animate-spin" : ""}`} />Actualiser
         </button>
-        <p className="text-xs text-muted-foreground" aria-live="polite">Mis à jour à {new Date(q.dataUpdatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} · actualisation automatique toutes les 30 secondes</p>
       </div>
+      <AudienceRefreshNote updatedAt={q.dataUpdatedAt} failed={q.isError} />
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Card list="visiteurs" icon={Eye} value={d.visitors_total} label="Visiteurs" note={`${nf.format(d.visits_total)} visite(s) · dont ${nf.format(d.visitors_anonymous)} anonyme(s)`} />

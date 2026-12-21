@@ -1,16 +1,16 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, RefreshCw, UserRound, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { EmptyState } from "@/components/common/EmptyState";
 import { ACCOUNT_STATUSES, accountStatusLabel } from "@/lib/admin-rules";
-import { AUDIENCE_NOTES, AUDIENCE_PERIODS, VISITOR_STATUSES, pageCount, parsePeriod, type AudienceListId } from "@/lib/audience-rules";
+import { AUDIENCE_NOTES, AUDIENCE_PERIODS, VISITOR_STATUSES, knownAvatars, pageCount, parsePeriod, resolveAvatar, type AudienceListId, type AvatarCache } from "@/lib/audience-rules";
 import { listAudience, type AudienceRow } from "@/lib/audience.functions";
 import { countryFlag, findCountry } from "@/lib/countries";
 
 import { AccountDetail } from "./AccountsPanel";
-import { AUDIENCE_REFRESH_MS, useAudienceSummary } from "./AudiencePanel";
+import { AUDIENCE_REFRESH_MS, AudienceRefreshNote, useAudienceSummary } from "./AudiencePanel";
 
 export type AudienceFilters = { q?: string; pays?: string; periode?: string; statut?: string; page?: number };
 
@@ -73,17 +73,26 @@ export function AudienceList({ list, filters, onChange }: { list: AudienceListId
   useEffect(() => setDraft(filters.q ?? ""), [filters.q]);
   const period = parsePeriod(list, filters.periode);
   const page = Math.max(filters.page ?? 0, 0);
-  const summary = useAudienceSummary("7j");
+  // Sert seulement à la liste des pays, qui change rarement : inutile de la redemander toutes les 3 secondes.
+  const summary = useAudienceSummary("7j", 60_000);
+  const avatars = useRef<AvatarCache>(new Map());
   const q = useQuery({
     queryKey: ["admin", "audience", list, filters.q ?? "", filters.pays ?? "", period, filters.statut ?? "", page],
     placeholderData: keepPreviousData,
     refetchInterval: AUDIENCE_REFRESH_MS,
-    queryFn: () => fetchList({ data: {
-      list, period, page,
-      ...(filters.q ? { q: filters.q } : {}),
-      ...(filters.pays ? { country: filters.pays } : {}),
-      ...(filters.statut ? { status: filters.statut } : {}),
-    } }),
+    refetchIntervalInBackground: false,
+    queryFn: async () => {
+      const known = knownAvatars(avatars.current, Date.now());
+      const result = await fetchList({ data: {
+        list, period, page,
+        ...(filters.q ? { q: filters.q } : {}),
+        ...(filters.pays ? { country: filters.pays } : {}),
+        ...(filters.statut ? { status: filters.statut } : {}),
+        ...(known.length > 0 ? { known } : {}),
+      } });
+      const now = Date.now();
+      return { ...result, rows: result.rows.map((r) => ({ ...r, avatarUrl: resolveAvatar(avatars.current, r.avatarPath, r.avatarUrl, now) })) };
+    },
   });
   const set = (patch: AudienceFilters) => { setOpen(null); onChange({ page: 0, ...patch }); };
   const statuses = list === "visiteurs" || list === "uniques" ? VISITOR_STATUSES : ACCOUNT_STATUSES;
@@ -113,12 +122,13 @@ export function AudienceList({ list, filters, onChange }: { list: AudienceListId
         <button type="button" className={btn} disabled={q.isFetching} onClick={() => void q.refetch()}>
           <RefreshCw aria-hidden className={`size-3.5 ${q.isFetching ? "animate-spin" : ""}`} />Actualiser
         </button>
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          {q.data ? `${nf.format(total)} résultat(s) · page ${page + 1} sur ${pages} · mis à jour à ${new Date(q.dataUpdatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : "Chargement…"}
+        <p className="text-xs text-muted-foreground">
+          {q.data ? `${nf.format(total)} résultat(s) · page ${page + 1} sur ${pages}` : "Chargement…"}
         </p>
       </div>
+      <AudienceRefreshNote updatedAt={q.dataUpdatedAt} failed={q.isError} />
       {q.isPending ? <div className="flex justify-center py-10"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
-        : q.isError ? <p role="alert" className="p-4 text-sm text-destructive">{q.error.message}</p>
+        : !q.data ? <p role="alert" className="p-4 text-sm text-destructive">{q.error?.message ?? "Liste indisponible."}</p>
         : q.data.rows.length === 0 ? <EmptyState icon={Users} title="Aucun résultat" description="Personne ne correspond à ces critères pour l'instant." />
         : (
           <>

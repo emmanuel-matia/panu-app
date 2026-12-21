@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import { AUDIENCE_LISTS, AUDIENCE_PAGE, parsePeriod, periodRange, visitorPseudonym } from "./audience-rules";
+import { AUDIENCE_LISTS, AUDIENCE_PAGE, AVATAR_KNOWN_MAX, parsePeriod, periodRange, visitorPseudonym } from "./audience-rules";
 import { trackVisit } from "./audience.server";
 import { AVATAR_THUMB_PX, signStoragePaths } from "./supabase-public.server";
 
@@ -14,7 +14,9 @@ export const recordVisit = createServerFn({ method: "POST" }).handler(async () =
 });
 
 export type AudienceRow = {
-  id: string; userId: string | null; username: string | null; name: string | null; avatarUrl: string | null;
+  id: string; userId: string | null; username: string | null; name: string | null;
+  /** `avatarUrl` est nul quand l'écran a déjà le lien de `avatarPath` (voir `known`). */
+  avatarPath: string | null; avatarUrl: string | null;
   pseudonym: string | null; countryCode: string | null; device: string | null;
   firstSeen: string | null; lastSeen: string | null; visits: number; registeredAt: string | null; status: string;
 };
@@ -26,6 +28,8 @@ const listInput = z.object({
   status: z.string().max(30).optional(),
   period: z.string().max(10).optional(),
   page: z.number().int().min(0).max(100000).default(0),
+  /** Photos dont l'écran possède déjà un lien valide : elles ne sont pas signées à nouveau. */
+  known: z.array(z.string().max(300)).max(AVATAR_KNOWN_MAX).optional(),
 });
 
 /**
@@ -49,9 +53,10 @@ export const listAudience = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     const list = rows ?? [];
+    const known = new Set(data.known ?? []);
     const signed = await signStoragePaths(
       "avatars",
-      list.flatMap((r) => (r.avatar_url && r.user_id ? [{ path: r.avatar_url, ownerId: r.user_id }] : [])),
+      list.flatMap((r) => (r.avatar_url && r.user_id && !known.has(r.avatar_url) ? [{ path: r.avatar_url, ownerId: r.user_id }] : [])),
       undefined,
       AVATAR_THUMB_PX,
     );
@@ -59,6 +64,7 @@ export const listAudience = createServerFn({ method: "POST" })
       total: Number(list[0]?.total ?? 0),
       rows: list.map((r) => ({
         id: r.row_id, userId: r.user_id ?? null, username: r.username ?? null, name: r.display_name ?? null,
+        avatarPath: r.avatar_url ?? null,
         avatarUrl: r.avatar_url ? (signed.get(r.avatar_url) ?? null) : null,
         pseudonym: r.user_id ? null : visitorPseudonym(Number(r.label)),
         countryCode: r.country_code ?? null, device: r.device ?? null,

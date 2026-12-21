@@ -49,3 +49,25 @@ describe("audience", () => {
     expect(pageCount(31)).toBe(2);
   });
 });
+
+describe("actualisation automatique", () => {
+  it("se fait toutes les 3 secondes, sans toucher aux 30 minutes d'une visite ni aux 3 minutes d'activité", async () => {
+    const r = await import("./audience-rules");
+    expect(r.AUDIENCE_REFRESH_SECONDS).toBe(3);
+    expect(r.AUDIENCE_REFRESH_LABEL).toBe("Actualisation automatique — toutes les 3 secondes");
+    expect(r.VISIT_GAP_MINUTES).toBe(30);
+    expect(r.ACTIVE_WINDOW_MINUTES).toBe(3);
+  });
+
+  it("ne redemande pas une photo déjà reçue, sauf si elle a changé ou si son lien est trop ancien", async () => {
+    const r = await import("./audience-rules");
+    const cache: import("./audience-rules").AvatarCache = new Map();
+    expect(r.knownAvatars(cache, 0)).toEqual([]);
+    expect(r.resolveAvatar(cache, "u1/a.jpg", "https://x/a", 0)).toBe("https://x/a");
+    expect(r.knownAvatars(cache, 3000)).toEqual(["u1/a.jpg"]);
+    expect(r.resolveAvatar(cache, "u1/a.jpg", null, 3000)).toBe("https://x/a");
+    expect(r.resolveAvatar(cache, "u1/b.jpg", null, 3000)).toBeNull();
+    expect(r.resolveAvatar(cache, null, null, 3000)).toBeNull();
+    expect(r.knownAvatars(cache, r.AVATAR_KEEP_MS)).toEqual([]);
+  });
+});

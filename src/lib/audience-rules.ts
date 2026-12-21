@@ -8,6 +8,9 @@ export function parseAudienceList(value: unknown): AudienceListId | null {
 }
 
 export const AUDIENCE_PAGE = 30;
+/** Rythme de l'actualisation automatique de la rubrique. Sans rapport avec la durée d'une visite (30 minutes). */
+export const AUDIENCE_REFRESH_SECONDS = 3;
+export const AUDIENCE_REFRESH_LABEL = `Actualisation automatique — toutes les ${AUDIENCE_REFRESH_SECONDS} secondes`;
 /** Un membre est « actif » s'il a utilisé PANU dans les 3 dernières minutes (même définition que la présence en ligne). */
 export const ACTIVE_WINDOW_MINUTES = 3;
 /** Une nouvelle visite est comptée après 30 minutes sans activité. */
@@ -110,4 +113,25 @@ export function deviceLabel(userAgent: string): string | null {
 
 export function pageCount(total: number, size: number = AUDIENCE_PAGE): number {
   return Math.max(Math.ceil(total / size), 1);
+}
+
+/** Photos déjà reçues par l'écran : à 3 secondes d'intervalle, on ne redemande pas un lien pour la même photo. */
+export type AvatarCache = Map<string, { url: string; at: number }>;
+export const AVATAR_KEEP_MS = 10 * 60_000;
+export const AVATAR_KNOWN_MAX = 200;
+
+/** Oublie les liens trop anciens et renvoie les photos que le serveur n'a pas besoin de signer à nouveau. */
+export function knownAvatars(cache: AvatarCache, now: number): string[] {
+  for (const [path, entry] of cache) if (now - entry.at >= AVATAR_KEEP_MS) cache.delete(path);
+  return [...cache.keys()].slice(-AVATAR_KNOWN_MAX);
+}
+
+/** Lien à afficher pour une photo : le nouveau s'il vient d'être fourni, sinon celui déjà reçu. */
+export function resolveAvatar(cache: AvatarCache, path: string | null, fresh: string | null, now: number): string | null {
+  if (!path) return null;
+  if (fresh) {
+    cache.set(path, { url: fresh, at: now });
+    return fresh;
+  }
+  return cache.get(path)?.url ?? null;
 }
