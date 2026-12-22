@@ -69,7 +69,7 @@ export async function checkPawaPayPayout(environment: PawaPayEnvironment, id: st
   } catch { return null; }
 }
 /** Single writer of a pawaPay status: the database decides what it changes and ignores a status already final. */
-export async function applyPawaPayOutcome(id: string, environment: PawaPayEnvironment, o: PawaPayOutcome): Promise<{ found: boolean; status?: string }> {
+export async function applyPawaPayOutcome(id: string, environment: PawaPayEnvironment, o: PawaPayOutcome): Promise<{ found: boolean; status?: string | undefined }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.rpc("payout_transfer_apply", {
     _id: id, _environment: environment, _status: o.status,
