@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { creatorContentsInputSchema, creatorContentsSchema, creatorOverviewSchema } from "./creator-rules";
 import { z } from "zod";
-import { creatorSourcesSchema, sourceAdminSchema, sourceSetInputSchema } from "./monetization-sources";
+import { creatorSourcesSchema, sourceAdminSchema, sourceSetInputSchema, sourceSwitchesSchema, switchSetInputSchema } from "./monetization-sources";
 import { creatorDashboardSchema, creatorEarningsSchema, dashboardInputSchema, earningsInputSchema } from "./creator-dashboard-rules";
 
 /** The caller's own tier progress and account conditions, computed by the database from real rows. */
@@ -52,4 +52,18 @@ export const setCreatorSource = createServerFn({ method: "POST" }).middleware([r
   const { data: result, error } = await context.supabase.rpc("creator_source_set", { _user: data.userId, _source: data.source, _status: data.status, _reason: data.reason });
   if (error) throw new Error(error.message);
   return creatorSourcesSchema.parse(result);
+});
+
+/** The founder's general switch for each revenue source; every signed-in member can read it, never change it. */
+export const getSourceSwitches = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data, error } = await context.supabase.rpc("monetization_switches");
+  if (error) throw new Error("L’état des sources ne peut pas être confirmé pour l’instant.");
+  return sourceSwitchesSchema.parse(data);
+});
+
+/** Founder only: the database re-checks the founder and the security confirmation, then records the change in the audit log. */
+export const setSourceSwitch = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => switchSetInputSchema.parse(input)).handler(async ({ context, data }) => {
+  const { data: result, error } = await context.supabase.rpc("monetization_switch_set", { _source: data.source, _enabled: data.enabled });
+  if (error) throw new Error(error.message);
+  return sourceSwitchesSchema.parse(result);
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { periodTotals } from "./creator-dashboard-rules";
-import { COUNTER_LINES, FOUNDER_SOURCE_IDS, counterEmpty, counterMoney, MONETIZATION_SOURCES, sourceStatus } from "./monetization-sources";
+import { COUNTER_LINES, FOUNDER_SOURCE_IDS, SWITCH_SOURCE_IDS, counterEmpty, counterMoney, MONETIZATION_SOURCES, sourceStatus } from "./monetization-sources";
 
 const money = [
   { kind: "post" as const, currency: "USD", exponent: 2, minor: "300", held_minor: "100", entries: 2 },
@@ -24,8 +24,8 @@ describe("Sources de monétisation : classification du fondateur", () => {
   it("suit la décision du fondateur pour chaque compte", () => {
     const paying = { group: "fondateur", earning: true, open: false } as const;
     const closed = { group: "fondateur", earning: false, open: false } as const;
-    expect(sourceStatus(closed)).toBe("attente");
-    expect(sourceStatus(closed, { status: "inactive", decided: false })).toBe("attente");
+    expect(sourceStatus(closed)).toBe("desactivee");
+    expect(sourceStatus(closed, { status: "inactive", decided: false })).toBe("desactivee");
     expect(sourceStatus(closed, { status: "inactive", decided: true })).toBe("desactivee");
     expect(sourceStatus(paying, { status: "active", decided: false })).toBe("active");
     expect(sourceStatus(paying, { status: "suspended", decided: true })).toBe("suspendue");
@@ -33,6 +33,17 @@ describe("Sources de monétisation : classification du fondateur", () => {
   });
   it("ne montre pas comme rémunératrice une source autorisée dont le système n’est pas ouvert", () => {
     expect(sourceStatus({ group: "fondateur", earning: false, open: false }, { status: "active", decided: true })).toBe("autorisee");
+  });
+  it("fait passer l’interrupteur général du fondateur avant tout le reste", () => {
+    const paying = { group: "fondateur", earning: true, open: false } as const;
+    expect(sourceStatus(paying, { status: "active" }, false)).toBe("desactivee");
+    expect(sourceStatus(paying, { status: "active" }, true)).toBe("active");
+    expect(sourceStatus(paying, { status: "suspended" }, true)).toBe("suspendue");
+    expect(sourceStatus({ group: "auto", earning: false, open: false }, undefined, false)).toBe("desactivee");
+    expect(sourceStatus({ group: "auto", earning: false, open: false }, undefined, true)).toBe("automatique");
+    expect(sourceStatus({ group: "dev", earning: false, open: false }, undefined, true)).toBe("developpement");
+    expect(SWITCH_SOURCE_IDS).not.toContain("live_acces");
+    for (const id of FOUNDER_SOURCE_IDS) expect(SWITCH_SOURCE_IDS).toContain(id);
   });
   it("garde les sources automatiques hors du contrôle par compte", () => {
     expect(sourceStatus({ group: "auto", earning: false, open: true })).toBe("accessible");
@@ -55,7 +66,9 @@ describe("Compteur global des revenus", () => {
   });
   it("n’affiche aucun montant pour une source sans système de paiement réel", () => {
     for (const l of COUNTER_LINES.filter((x) => !x.kinds.length)) expect(counterMoney({ money }, l)).toEqual([]);
-    expect(counterEmpty(COUNTER_LINES.find((l) => l.id === "abonnements")!)).toBe("Non activé");
+    expect(counterEmpty(COUNTER_LINES.find((l) => l.id === "abonnements")!)).toBe("Désactivée");
+    expect(counterEmpty(COUNTER_LINES.find((l) => l.id === "abonnements")!, [{ source: "abonnements", status: "active", decided: false }], [{ source: "abonnements", enabled: true }])).toBe("Pas encore ouvert");
+    expect(counterEmpty(COUNTER_LINES.find((l) => l.id === "pub_lives")!, [], [{ source: "pub_lives", enabled: false }])).toBe("Désactivée");
     expect(counterEmpty(COUNTER_LINES.find((l) => l.id === "ventes")!)).toBe("Aucun gain");
     expect(counterEmpty(COUNTER_LINES.find((l) => l.id === "cadeaux_hors_live")!, [{ source: "cadeaux_publications", status: "suspended", decided: true }])).toBe("Suspendue");
   });

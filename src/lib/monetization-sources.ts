@@ -4,7 +4,7 @@ import { sumMoney, type CreatorDashboard, type MoneyLine } from "./creator-dashb
 /** The founder's classification of revenue sources (20 Dec. 2026). */
 export const SOURCE_GROUPS = [
   { id: "auto", label: "Activation automatique", intro: "Ces sources n’attendent aucune autorisation : elles s’ouvrent d’elles-mêmes dès que leurs conditions sont réunies." },
-  { id: "fondateur", label: "Activation par le fondateur", intro: "Le fondateur de PANU active, suspend et réactive chacune de ces sources, compte par compte. Vous ne pouvez pas les activer vous-même." },
+  { id: "fondateur", label: "Activation par le fondateur", intro: "Le fondateur de PANU active et désactive lui-même chacune de ces sources. Vous ne pouvez pas les activer vous-même." },
   { id: "dev", label: "En développement", intro: "Ces programmes ne sont pas encore en service et ne rapportent rien pour l’instant." },
 ] as const;
 export type SourceGroup = (typeof SOURCE_GROUPS)[number]["id"];
@@ -18,7 +18,7 @@ export const MONETIZATION_SOURCES = [
   { id: "pub_lives", group: "auto", label: "Publicités pendant les Lives", earning: false, open: false, note: "Se déclenchera d’elle-même quand les conditions de diffusion seront réunies. PANU ne diffuse pas encore de publicité : aucun gain pour l’instant." },
   { id: "partenariats", group: "auto", label: "Partenariats et contenus sponsorisés", earning: false, open: true, note: "Accès libre. PANU n’enregistre encore aucun paiement de partenariat : aucun gain n’est compté ici pour l’instant." },
   { id: "ventes", group: "auto", label: "Ventes commerciales et commissions", earning: false, open: false, note: "S’activera d’elle-même pour les transactions éligibles. Aucune vente n’est encore traitée par PANU." },
-  { id: "cadeaux_publications", group: "fondateur", label: "Cadeaux virtuels reçus sur les publications", earning: true, open: false, note: "Cadeaux reçus sur vos publications et votre profil. Activée par défaut ; le fondateur peut la désactiver ou la suspendre pour un compte." },
+  { id: "cadeaux_publications", group: "fondateur", label: "Cadeaux virtuels reçus sur les publications", earning: true, open: false, note: "Cadeaux reçus sur vos publications et votre profil. Activée par défaut ; le fondateur peut la désactiver." },
   { id: "abonnements", group: "fondateur", label: "Abonnements des fans", earning: false, open: false, note: "Les abonnements payants aux créateurs ne sont pas encore ouverts." },
   { id: "pub_videos", group: "fondateur", label: "Publicités sur les vidéos", earning: false, open: false, note: "PANU ne diffuse pas encore de publicité dans les vidéos." },
   { id: "reels", group: "fondateur", label: "Revenus des Reels et relais", earning: false, open: false, note: "La rémunération des Reels et des relais n’est pas encore ouverte." },
@@ -35,6 +35,13 @@ export type SourceId = MonetizationSource["id"];
 /** The six sources the founder switches account by account; the database holds the same list. */
 export const FOUNDER_SOURCE_IDS = ["cadeaux_publications", "abonnements", "pub_videos", "reels", "reutilisation", "modeles"] as const;
 export type FounderSourceId = (typeof FOUNDER_SOURCE_IDS)[number];
+/** The sources the founder switches on or off for the whole platform; the database holds the same list. Dev sources and Live access are not switches. */
+export const SWITCH_SOURCE_IDS = ["cadeaux_publications", "abonnements", "pub_videos", "pub_lives", "reels", "reutilisation", "modeles", "partenariats", "ventes"] as const;
+export type SwitchSourceId = (typeof SWITCH_SOURCE_IDS)[number];
+export const isSwitchSource = (id: string): id is SwitchSourceId => (SWITCH_SOURCE_IDS as readonly string[]).includes(id);
+export const sourceSwitchesSchema = z.array(z.object({ source: z.enum(SWITCH_SOURCE_IDS), enabled: z.boolean() }));
+export type SourceSwitch = z.infer<typeof sourceSwitchesSchema>[number];
+export const switchSetInputSchema = z.object({ source: z.enum(SWITCH_SOURCE_IDS), enabled: z.boolean() });
 export const FOUNDER_STATES = ["active", "inactive", "suspended"] as const;
 export type FounderState = (typeof FOUNDER_STATES)[number];
 export const FOUNDER_STATE_LABELS: Record<FounderState, string> = { active: "Activée", inactive: "Désactivée", suspended: "Suspendue" };
@@ -44,27 +51,26 @@ export type CreatorSourceState = z.infer<typeof creatorSourcesSchema>[number];
 export const sourceSetInputSchema = z.object({ userId: z.string().uuid(), source: z.enum(FOUNDER_SOURCE_IDS), status: z.enum(FOUNDER_STATES), reason: z.string().trim().max(300).default("") });
 export const sourceAdminSchema = z.array(z.object({ id: z.string().uuid(), username: z.string().nullable(), display_name: z.string().nullable(), sources: creatorSourcesSchema }));
 
-export type SourceStatus = "accessible" | "automatique" | "active" | "autorisee" | "attente" | "desactivee" | "suspendue" | "developpement";
+export type SourceStatus = "accessible" | "automatique" | "active" | "autorisee" | "desactivee" | "suspendue" | "developpement";
 export const SOURCE_STATUS_LABELS: Record<SourceStatus, string> = {
   accessible: "Accessible",
   automatique: "Automatique",
   active: "Activée pour votre compte",
   autorisee: "Autorisée · pas encore ouverte",
-  attente: "En attente de l’autorisation du fondateur",
   desactivee: "Désactivée par le fondateur",
   suspendue: "Suspendue par le fondateur",
   developpement: "En développement",
 };
 /**
- * What the member sees for one source. A founder-reserved source follows the founder's decision for this account;
- * it reads "activée" only when a real paying system stands behind it, and waits for the founder when no decision is known.
+ * What the member sees for one source. The founder's general switch comes first (`enabled`), then his decision for this account;
+ * a source reads "activée" only when a real paying system stands behind it, and never reads as on while its state is unknown.
  */
-export function sourceStatus(s: Pick<MonetizationSource, "group" | "earning" | "open">, state?: Pick<CreatorSourceState, "status" | "decided">): SourceStatus {
+export function sourceStatus(s: Pick<MonetizationSource, "group" | "earning" | "open">, state?: Pick<CreatorSourceState, "status"> & { decided?: boolean }, enabled?: boolean): SourceStatus {
   if (s.group === "dev") return "developpement";
-  if (s.group === "auto") return s.open ? "accessible" : "automatique";
-  if (!state) return "attente";
+  if (s.group === "auto") return enabled === false ? "desactivee" : s.open ? "accessible" : "automatique";
+  if (!state || enabled === false) return "desactivee";
   if (state.status === "suspended") return "suspendue";
-  if (state.status === "inactive") return state.decided ? "desactivee" : "attente";
+  if (state.status === "inactive") return "desactivee";
   return s.earning ? "active" : "autorisee";
 }
 
@@ -86,12 +92,12 @@ export function counterMoney(data: Pick<CreatorDashboard, "money">, line: Counte
   return line.kinds.length ? sumMoney(data.money.filter((m) => line.kinds.includes(m.kind))) : [];
 }
 /** Text of a counter line without any amount: never a zero in an invented currency. */
-export function counterEmpty(line: CounterLine, states: readonly CreatorSourceState[] = []): string {
+export function counterEmpty(line: CounterLine, states: readonly CreatorSourceState[] = [], switches: readonly SourceSwitch[] = []): string {
   const source = MONETIZATION_SOURCES.find((s) => s.id === line.source);
   if (!source) return "Aucun gain";
-  const status = sourceStatus(source, states.find((x) => x.source === source.id));
+  const status = sourceStatus(source, states.find((x) => x.source === source.id), switches.find((x) => x.source === source.id)?.enabled);
   if (status === "suspendue") return "Suspendue";
   if (status === "desactivee") return "Désactivée";
   if (line.kinds.length) return "Aucun gain";
-  return status === "attente" ? "Non activé" : status === "autorisee" ? "Pas encore ouvert" : "Aucun gain";
+  return status === "autorisee" ? "Pas encore ouvert" : "Aucun gain";
 }

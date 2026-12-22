@@ -2542,6 +2542,28 @@ export type Database = {
         }
         Relationships: []
       }
+      monetization_source_switches: {
+        Row: {
+          enabled: boolean
+          source: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled: boolean
+          source: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          source?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           actor_id: string | null
@@ -5778,6 +5800,19 @@ export type Database = {
       }
       monetization_country_set: {
         Args: { _active: boolean; _code: string }
+        Returns: Json
+      }
+      monetization_source_enabled: {
+        Args: { _source: string }
+        Returns: boolean
+      }
+      monetization_switch_set: {
+        Args: { _enabled: boolean; _source: string }
+        Returns: Json
+      }
+      monetization_switches: { Args: Record<PropertyKey, never>; Returns: Json }
+      monetization_switches_all: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       my_admin_permissions: {

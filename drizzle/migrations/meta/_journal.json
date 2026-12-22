@@ -708,6 +708,13 @@
       "when": 1797848195937,
       "tag": "0100_audience_visitors",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1797899524671,
+      "tag": "0101_monetization_source_switches",
+      "breakpoints": true
     }
   ]
 }
