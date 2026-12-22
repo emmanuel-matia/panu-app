@@ -14,15 +14,24 @@ const eventSchema = z.object({
   remittanceId: z.string().max(64).optional(),
   paymentId: z.string().max(64).optional(),
   status: z.string().max(64).optional(),
+  amount: z.union([z.string().max(32), z.number()]).transform(String).optional(),
+  currency: z.string().max(8).optional(),
+  providerTransactionId: z.string().max(160).optional(),
+  failureReason: z.object({ failureCode: z.string().max(80).optional(), failureMessage: z.string().max(600).optional() }).passthrough().optional(),
 }).passthrough();
 
 type PawaPayEvent = z.infer<typeof eventSchema>;
 
+export type PawaPayPayoutEvent = { payoutId: string; status: string; amount?: string; currency?: string; providerTransactionId?: string; failureCode?: string; failureMessage?: string };
+type Environment = keyof typeof PAWAPAY_PUBLIC_KEYS_URLS;
 type ReceiveOptions = {
   callbackUrl?: string;
-  publicKeysUrl?: string;
+  /** Tests only: a fixed key set, attributed to `environment` (production by default). */
   publicKeys?: ReadonlyMap<string, string>;
+  environment?: Environment;
   now?: number;
+  /** Called only for a payout notification whose signature was verified; a throw asks pawaPay to send it again. */
+  onPayout?: (event: PawaPayPayoutEvent, environment: Environment) => Promise<void>;
 };
 
 const publicKeysSchema = z.array(z.object({
@@ -186,25 +195,22 @@ export async function receivePawaPayWebhook(request: Request, options: ReceiveOp
   if (rawBody.byteLength > MAX_BODY_BYTES) return new Response("Payload too large", { status: 413 });
   const callbackUrl = options.callbackUrl ?? PAWAPAY_CALLBACK_URL;
 
-  let publicKeys = options.publicKeys;
-  if (!publicKeys) {
-    try {
-      publicKeys = await retrievePublicKeys(options.publicKeysUrl ?? PAWAPAY_PUBLIC_KEYS_URLS.production);
-    } catch (error) {
-      console.error("pawaPay public keys unavailable", error instanceof Error ? error.message : "Error");
+  // The signing key tells which environment sent the notification: a sandbox callback can never pass for a real one.
+  const sets: { environment: Environment; keys: ReadonlyMap<string, string> }[] = [];
+  if (options.publicKeys) sets.push({ environment: options.environment ?? "production", keys: options.publicKeys });
+  else {
+    const loaded = await Promise.allSettled((["production", "sandbox"] as const).map(async (environment) => ({ environment, keys: await retrievePublicKeys(PAWAPAY_PUBLIC_KEYS_URLS[environment]) })));
+    for (const result of loaded) if (result.status === "fulfilled") sets.push(result.value);
+    if (!sets.length) {
+      console.error("pawaPay public keys unavailable");
       return new Response("Public keys unavailable", { status: 503 });
     }
   }
-
-  const verified = await verifyPawaPayCallback({
-    method: request.method,
-    callbackUrl,
-    headers: request.headers,
-    rawBody,
-    publicKeys,
-    ...(options.now === undefined ? {} : { now: options.now }),
-  });
-  if (!verified) return new Response("Invalid signature", { status: 401 });
+  let environment: Environment | null = null;
+  for (const set of sets) {
+    if (await verifyPawaPayCallback({ method: request.method, callbackUrl, headers: request.headers, rawBody, publicKeys: set.keys, ...(options.now === undefined ? {} : { now: options.now }) })) { environment = set.environment; break; }
+  }
+  if (!environment) return new Response("Invalid signature", { status: 401 });
 
   let event: PawaPayEvent;
   try {
@@ -214,6 +220,18 @@ export async function receivePawaPayWebhook(request: Request, options: ReceiveOp
   }
 
   // Never log the payload: it can contain phone numbers, names, customer messages and metadata.
-  console.info("pawaPay webhook received", JSON.stringify(eventSummary(event)));
+  console.info("pawaPay webhook received", JSON.stringify({ ...eventSummary(event), environment }));
+  if (options.onPayout && event.payoutId && event.status && /^[0-9a-f-]{36}$/i.test(event.payoutId)) {
+    try {
+      await options.onPayout({
+        payoutId: event.payoutId, status: event.status,
+        ...(event.amount ? { amount: event.amount } : {}), ...(event.currency ? { currency: event.currency } : {}), ...(event.providerTransactionId ? { providerTransactionId: event.providerTransactionId } : {}),
+        ...(event.failureReason?.failureCode ? { failureCode: event.failureReason.failureCode } : {}), ...(event.failureReason?.failureMessage ? { failureMessage: event.failureReason.failureMessage } : {}),
+      }, environment);
+    } catch (error) {
+      console.error("pawaPay payout notification not applied", error instanceof Error ? error.message : "Error");
+      return new Response("Not applied", { status: 500 });
+    }
+  }
   return Response.json({ received: true }, { status: 200, headers: { "Cache-Control": "no-store" } });
 }

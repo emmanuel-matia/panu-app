@@ -2948,6 +2948,10 @@ export type Database = {
           min_followers: number
           min_views: number
           monthly_max: number
+          paused: boolean
+          paused_at: string | null
+          paused_by: string | null
+          paused_note: string
           updated_at: string
           views_window_days: number
         }
@@ -2963,6 +2967,10 @@ export type Database = {
           min_followers: number
           min_views: number
           monthly_max: number
+          paused?: boolean
+          paused_at?: string | null
+          paused_by?: string | null
+          paused_note?: string
           updated_at?: string
           views_window_days: number
         }
@@ -2977,10 +2985,87 @@ export type Database = {
           min_followers?: number
           min_views?: number
           monthly_max?: number
+          paused?: boolean
+          paused_at?: string | null
+          paused_by?: string | null
+          paused_note?: string
           updated_at?: string
           views_window_days?: number
         }
         Relationships: []
+      }
+      payout_transfers: {
+        Row: {
+          amount: string
+          created_at: string
+          created_by: string
+          currency: string
+          environment: string
+          failure_code: string | null
+          failure_message: string | null
+          finished_at: string | null
+          id: string
+          operator: string
+          phone: string
+          provider_status: string
+          provider_transaction_id: string | null
+          request_id: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: string
+          created_at?: string
+          created_by: string
+          currency: string
+          environment: string
+          failure_code?: string | null
+          failure_message?: string | null
+          finished_at?: string | null
+          id?: string
+          operator: string
+          phone: string
+          provider_status?: string
+          provider_transaction_id?: string | null
+          request_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: string
+          created_at?: string
+          created_by?: string
+          currency?: string
+          environment?: string
+          failure_code?: string | null
+          failure_message?: string | null
+          finished_at?: string | null
+          id?: string
+          operator?: string
+          phone?: string
+          provider_status?: string
+          provider_transaction_id?: string | null
+          request_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payout_transfers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payout_transfers_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "payout_requests"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       phone_contacts: {
         Row: {
@@ -6012,6 +6097,11 @@ export type Database = {
       payout_hold_release: { Args: Record<PropertyKey, never>; Returns: Json }
       payout_hold_status: { Args: Record<PropertyKey, never>; Returns: Json }
       payout_month_count: { Args: { _user: string }; Returns: number }
+      payout_pause_set: {
+        Args: { _note?: string; _paused: boolean }
+        Returns: Json
+      }
+      payout_pause_state: { Args: Record<PropertyKey, never>; Returns: Json }
       payout_request: {
         Args: {
           _account: string
@@ -6026,6 +6116,36 @@ export type Database = {
         Returns: Json
       }
       payout_summary: { Args: Record<PropertyKey, never>; Returns: Json }
+      payout_transfer_admin_list: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      payout_transfer_apply: {
+        Args: {
+          _amount?: string
+          _currency?: string
+          _environment: string
+          _failure_code?: string
+          _failure_message?: string
+          _id: string
+          _provider_tx?: string
+          _status: string
+        }
+        Returns: Json
+      }
+      payout_transfer_begin: {
+        Args: { _environment: string; _request: string }
+        Returns: Json
+      }
+      payout_transfer_test_begin: {
+        Args: {
+          _amount: string
+          _currency: string
+          _operator: string
+          _phone: string
+        }
+        Returns: Json
+      }
       phone_key: { Args: { _raw: string }; Returns: string }
       plan_create: {
         Args: {
