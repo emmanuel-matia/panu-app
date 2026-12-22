@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPayoutAmount, holdReleaseState, holdStatusSchema, nextPayoutDay, payoutActionsFor, payoutDecisionSchema, payoutEligible, payoutIsOpen, payoutMonthlyLeft, PAYOUT_METHODS } from "./payouts-rules";
+import { checkPayoutAmount, holdReleaseState, holdStatusSchema, nextPayoutDay, payoutActionsFor, payoutDecisionSchema, payoutEligible, payoutIsOpen, payoutMonthlyLeft, PAYOUT_METHODS, PAYOUT_METHODS_CLOSED, payoutCriterionText, payoutPhone, payoutRequestSchema } from "./payouts-rules";
 
 const usd = (available: string) => ({ exponent: 2, available_minor: available, minimum_minor: "2000" });
 
@@ -29,7 +29,22 @@ describe("retraits des créateurs", () => {
   });
   it("propose les services demandés par le fondateur", () => {
     const all = PAYOUT_METHODS.flatMap((m) => [...m.services]);
-    for (const s of ["Airtel Money", "M-Pesa", "Orange Money", "Afrimoney", "Moko Afrika"]) expect(all).toContain(s);
+    for (const s of ["Airtel Money", "M-Pesa", "Orange Money", "Afrimoney", "Moko Afrika", "Illicocash (Rawbank)", "Virement bancaire local"]) expect(all).toContain(s);
+  });
+  it("ne propose ni carte ni retrait cash tant qu'aucun prestataire ne les verse", () => {
+    const all: string[] = PAYOUT_METHODS.flatMap((m) => [...m.services]);
+    for (const s of PAYOUT_METHODS_CLOSED) expect(all).not.toContain(s);
+  });
+  it("demande le numéro du bénéficiaire dans la demande Mobile Money, pas ailleurs", () => {
+    const base = { requestId: "11111111-1111-4111-8111-111111111111", currency: "USD", amountMinor: "2000", provider: "M-Pesa", country: "CD", holder: "Jean K." };
+    expect(payoutRequestSchema.safeParse({ ...base, method: "mobile_money", account: "mon compte" }).success).toBe(false);
+    const ok = payoutRequestSchema.safeParse({ ...base, method: "mobile_money", account: "+243 81 234-56 78" });
+    expect(ok.success && ok.data.account).toBe("+243812345678");
+    expect(payoutRequestSchema.safeParse({ ...base, method: "bank_transfer", provider: "Virement bancaire local", account: "CD08 0000 1234 Rawbank" }).success).toBe(true);
+    expect(payoutPhone("12345")).toBeNull();
+  });
+  it("ne demande plus de téléphone vérifié", () => {
+    expect(payoutCriterionText({ key: "contact", state: "met", email: true }).label).toBe("E-mail vérifié");
   });
   it("limite à 2 retraits par mois", () => {
     expect(payoutMonthlyLeft(0, 2)).toBe(2);

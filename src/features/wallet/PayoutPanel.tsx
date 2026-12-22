@@ -9,7 +9,7 @@ import { formatGiftMoney } from "@/lib/gifts-data";
 import { cancelPayout, getPayouts, requestPayout } from "@/lib/payouts.functions";
 import { COUNTRIES, countryFlag, findCountry } from "@/lib/countries";
 import { getVerification } from "@/lib/verification.functions";
-import { checkPayoutAmount, OTHER_SERVICE, PAYOUT_METHODS, PAYOUT_TERRITORY_SOON, payoutMethodsFor, PAYOUT_STATUS_LABELS, payoutCriterionText, payoutEligible, payoutIsOpen, payoutMonthlyLeft, payoutRequestSchema, nextPayoutDay } from "@/lib/payouts-rules";
+import { checkPayoutAmount, OTHER_SERVICE, PAYOUT_METHODS, PAYOUT_METHODS_CLOSED, PAYOUT_TERRITORY_SOON, payoutMethodsFor, PAYOUT_STATUS_LABELS, payoutCriterionText, payoutEligible, payoutIsOpen, payoutMonthlyLeft, payoutRequestSchema, nextPayoutDay } from "@/lib/payouts-rules";
 import { CoinField, CoinSelect } from "./CoinControls";
 
 /** Creator side of manual withdrawals: real balances, one open request, paid by the founder by hand. */
@@ -26,7 +26,7 @@ export function PayoutPanel() {
   const [currency, setCurrency] = useState("");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<string>("mobile_money");
-  const [service, setService] = useState<string>("Airtel Money");
+  const [service, setService] = useState<string>("M-Pesa");
   const [other, setOther] = useState("");
   const [country, setCountry] = useState("");
   // Le pays détecté pré-remplit le pays du compte et les moyens proposés.
@@ -84,7 +84,8 @@ export function PayoutPanel() {
       <CoinSelect label="Service" value={service} onChange={setService} options={[...def.services.map((s) => ({ value: s, label: s })), { value: OTHER_SERVICE, label: "Autre service de mon pays" }]} />
       {service === OTHER_SERVICE ? <CoinField label="Nom du service"><Input required maxLength={60} value={other} onChange={(e) => setOther(e.target.value)} /></CoinField> : null}
       <CoinField label="Nom du titulaire du compte"><Input required maxLength={120} value={holder} onChange={(e) => setHolder(e.target.value)} /></CoinField>
-      <CoinField label={def.accountLabel}><Input required maxLength={120} value={account} onChange={(e) => setAccount(e.target.value)} /></CoinField>
+      <CoinField label={def.accountLabel}><Input required maxLength={120} inputMode={def.phone ? "tel" : "text"} autoComplete="off" value={account} onChange={(e) => setAccount(e.target.value)} /></CoinField>
+      <p className="text-xs text-muted-foreground">{PAYOUT_METHODS_CLOSED.join(" et ")} : pas encore disponibles pour les retraits.</p>
       <div className="flex gap-2"><Button type="submit" size="sm" disabled={submit.isPending}>{submit.isPending ? "Envoi…" : "Envoyer la demande"}</Button><Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>Fermer</Button></div>
     </form> : null}
     {requests.length ? <div><h4 className="text-xs font-semibold text-muted-foreground">Mes demandes de retrait</h4><ul className="divide-y divide-border">{requests.map((r) => <li key={r.id} className="space-y-1 py-2 text-sm">

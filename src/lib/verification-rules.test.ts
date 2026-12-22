@@ -48,7 +48,7 @@ describe("countries and withdrawal methods", () => {
     expect(isAfricanCountry("CD")).toBe(true);
     expect(payoutMethodsFor("CD").map((m) => m.value)).toContain("mobile_money");
     expect(payoutMethodsFor("FR").map((m) => m.value)).toEqual(["bank_transfer"]);
-    expect(payoutMethodsFor("FR")[0]?.services).toContain("Carte Visa / Mastercard");
+    expect(payoutMethodsFor("FR")[0]?.services).toContain("Virement bancaire international");
   });
   it("tells a member outside the active countries that monetization is coming", () => {
     expect(payoutCriterionText({ key: "territory", state: "unmet", missing: false, country: "Gabon" }).detail).toBe(PAYOUT_TERRITORY_SOON);

@@ -608,3 +608,8 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [ ] Attend le fondateur : autoriser sur son compte dans l'Espace Fondateur, faire un premier achat réel (100 Coins, 1 USD), puis activer pour tous.
 - [ ] Après ce premier achat : vérifier la confirmation automatique en production, le crédit unique et le montant net.
 - [ ] Décision du fondateur : avantages réels de Premium et de Pro (aujourd'hui : accès aux publications réservées, que seuls le fondateur et ses testeurs peuvent créer ; Pro n'ajoute rien à Premium).
+
+## Retraits réels via pawaPay (choisi par le fondateur le 22 déc. 2026)
+- [ ] Attend le fondateur : compte marchand pawaPay ouvert et validé pour la RDC, jeton d'API (sandbox puis production), portefeuille pawaPay approvisionné.
+- [ ] Brancher pawaPay (M-Pesa, Airtel, Orange en RDC) : envoi déclenché par « Lancer le paiement » après approbation, référence prestataire, relecture du statut + rappel signé, notification au créateur, « Payée » seulement sur confirmation de pawaPay.
+- [ ] Sans prestataire à ce jour : Afrimoney, Illicocash, virement bancaire (versés à la main), carte bancaire et retrait cash (fermés).

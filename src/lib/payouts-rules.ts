@@ -2,12 +2,23 @@ import { z } from "zod";
 import { toMinorUnits } from "./coins-rules";
 import { isAfricanCountry } from "./countries";
 
-/** Withdrawal methods chosen by the founder; every payout is paid by hand, none is automated. */
+/**
+ * Receiving means, taken from the founder's OPTGateway payment page. No disbursement provider is connected:
+ * every payout is still paid by the founder and confirmed with the transfer reference. `phone` means the
+ * beneficiary's number is asked in the request itself (never required in the profile).
+ */
 export const PAYOUT_METHODS = [
-  { value: "mobile_money", label: "Mobile Money", services: ["Airtel Money", "M-Pesa", "Orange Money", "Afrimoney"], accountLabel: "Numéro Mobile Money (avec indicatif du pays)" },
-  { value: "aggregator", label: "Plateforme de paiement", services: ["Moko Afrika"], accountLabel: "Numéro ou identifiant du compte" },
-  { value: "bank_transfer", label: "Banque ou transfert international", services: ["Virement bancaire local", "Virement bancaire international", "Carte Visa / Mastercard", "Service de transfert d’argent", "Portefeuille numérique"], accountLabel: "IBAN, numéro de compte ou identifiant" },
+  { value: "mobile_money", label: "Mobile Money", services: ["M-Pesa", "Orange Money", "Airtel Money", "Afrimoney"], accountLabel: "Numéro Mobile Money du bénéficiaire (avec indicatif, ex. +243…)", phone: true },
+  { value: "aggregator", label: "Portefeuille électronique", services: ["Illicocash (Rawbank)", "Moko Afrika"], accountLabel: "Numéro du compte (avec indicatif, ex. +243…)", phone: true },
+  { value: "bank_transfer", label: "Virement bancaire", services: ["Virement bancaire local", "Virement bancaire international"], accountLabel: "IBAN ou numéro de compte, avec le nom de la banque", phone: false },
 ] as const;
+/** Asked for by the founder, but no provider that really pays them out is connected: listed, never selectable. */
+export const PAYOUT_METHODS_CLOSED = ["Carte bancaire", "Retrait Cash"] as const;
+/** A beneficiary number: international format, 9 to 15 digits; spaces, dots and dashes are ignored. */
+export function payoutPhone(input: string): string | null {
+  const digits = input.replace(/[\s.\-()]/g, "");
+  return /^\+?\d{9,15}$/.test(digits) ? digits : null;
+}
 export const OTHER_SERVICE = "__autre__";
 export const PAYOUT_TERRITORY_SOON = "La monétisation arrive bientôt dans votre pays";
 /** Local Mobile Money first in Africa; elsewhere only card, bank and transfer are offered. "Other service" stays available everywhere. */
@@ -69,7 +80,10 @@ export const payoutRequestSchema = z.object({
   country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "Code pays à deux lettres requis (ex. CD)"),
   holder: z.string().trim().min(2, "Indiquez le nom du titulaire du compte").max(120),
   account: z.string().trim().min(4, "Indiquez le numéro ou l’identifiant du compte").max(120),
-});
+}).superRefine((v, ctx) => {
+  const def = PAYOUT_METHODS.find((m) => m.value === v.method);
+  if (def?.phone && !payoutPhone(v.account)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["account"], message: "Numéro du bénéficiaire invalide : indiquez-le avec l’indicatif du pays (ex. +243 81 234 56 78)" });
+}).transform((v) => { const def = PAYOUT_METHODS.find((m) => m.value === v.method); return def?.phone ? { ...v, account: payoutPhone(v.account) ?? v.account } : v; });
 export const payoutDecisionSchema = z.object({
   id: z.string().uuid(), action: z.enum(PAYOUT_ACTIONS), reference: z.string().trim().max(160).default(""), note: z.string().trim().max(300).default(""),
 }).superRefine((v, ctx) => {
@@ -100,7 +114,7 @@ export function payoutCriterionText(c: PayoutCriterion): { label: string; detail
     case "followers": return { label: `Au moins ${count(c.required)} abonnés`, detail: `${count(c.current)} abonnés actuellement` };
     case "views": return { label: `Au moins ${count(c.required)} vues sur ${c.days ?? 60} jours`, detail: `${count(c.current)} vues sur la période` };
     case "warnings": return { label: `Aucun avertissement pendant ${c.days ?? 90} jours`, detail: c.state === "met" ? "Aucun avertissement" : `${count(c.current)} avertissement(s) sur la période` };
-    case "contact": return { label: "Téléphone et e-mail vérifiés", detail: `E-mail ${c.email ? "vérifié" : "non vérifié"} · téléphone ${c.phone ? "vérifié" : "non vérifié"}` };
+    case "contact": return { label: "E-mail vérifié", detail: c.email ? "E-mail vérifié · le numéro du bénéficiaire est demandé dans la demande de retrait" : "Confirmez votre adresse e-mail" };
     case "kyc": return { label: "Identité (KYC) validée", detail: c.state === "met" ? "Identité validée par l’équipe PANU" : "Validée avec votre demande Panu Verified" };
     default: return { label: c.key, detail: "Condition inconnue" };
   }
