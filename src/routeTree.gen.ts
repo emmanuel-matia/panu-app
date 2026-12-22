@@ -86,6 +86,7 @@ import { Route as ApiPublicCoinsPlayRefundsRouteImport } from './routes/api/publ
 import { Route as ApiPublicModerationRunRouteImport } from './routes/api/public/moderation/run'
 import { Route as ApiPublicOgPostIdRouteImport } from './routes/api/public/og.$postId'
 import { Route as ApiPublicPaymentsOptgatewayRouteImport } from './routes/api/public/payments/optgateway'
+import { Route as ApiPublicPaymentsPawapayRouteImport } from './routes/api/public/payments/pawapay'
 import { Route as ApiPublicPushCallActionRouteImport } from './routes/api/public/push/call-action'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api/public/push/dispatch'
 import { Route as ApiPublicPushReceiptRouteImport } from './routes/api/public/push/receipt'
@@ -501,6 +502,12 @@ const ApiPublicPaymentsOptgatewayRoute =
     path: '/api/public/payments/optgateway',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicPaymentsPawapayRoute =
+  ApiPublicPaymentsPawapayRouteImport.update({
+    id: '/api/public/payments/pawapay',
+    path: '/api/public/payments/pawapay',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPushCallActionRoute = ApiPublicPushCallActionRouteImport.update({
   id: '/api/public/push/call-action',
   path: '/api/public/push/call-action',
@@ -616,6 +623,7 @@ export interface FileRoutesByFullPath {
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
   '/api/public/payments/optgateway': typeof ApiPublicPaymentsOptgatewayRoute
+  '/api/public/payments/pawapay': typeof ApiPublicPaymentsPawapayRoute
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
@@ -701,6 +709,7 @@ export interface FileRoutesByTo {
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
   '/api/public/payments/optgateway': typeof ApiPublicPaymentsOptgatewayRoute
+  '/api/public/payments/pawapay': typeof ApiPublicPaymentsPawapayRoute
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
@@ -788,6 +797,7 @@ export interface FileRoutesById {
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
   '/api/public/payments/optgateway': typeof ApiPublicPaymentsOptgatewayRoute
+  '/api/public/payments/pawapay': typeof ApiPublicPaymentsPawapayRoute
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
@@ -875,6 +885,7 @@ export interface FileRouteTypes {
     | '/api/public/moderation/run'
     | '/api/public/og/$postId'
     | '/api/public/payments/optgateway'
+    | '/api/public/payments/pawapay'
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
@@ -960,6 +971,7 @@ export interface FileRouteTypes {
     | '/api/public/moderation/run'
     | '/api/public/og/$postId'
     | '/api/public/payments/optgateway'
+    | '/api/public/payments/pawapay'
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
@@ -1046,6 +1058,7 @@ export interface FileRouteTypes {
     | '/api/public/moderation/run'
     | '/api/public/og/$postId'
     | '/api/public/payments/optgateway'
+    | '/api/public/payments/pawapay'
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
@@ -1094,6 +1107,7 @@ export interface RootRouteChildren {
   ApiPublicModerationRunRoute: typeof ApiPublicModerationRunRoute
   ApiPublicOgPostIdRoute: typeof ApiPublicOgPostIdRoute
   ApiPublicPaymentsOptgatewayRoute: typeof ApiPublicPaymentsOptgatewayRoute
+  ApiPublicPaymentsPawapayRoute: typeof ApiPublicPaymentsPawapayRoute
   ApiPublicPushCallActionRoute: typeof ApiPublicPushCallActionRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicPushReceiptRoute: typeof ApiPublicPushReceiptRoute
@@ -1644,6 +1658,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsOptgatewayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/payments/pawapay': {
+      id: '/api/public/payments/pawapay'
+      path: '/api/public/payments/pawapay'
+      fullPath: '/api/public/payments/pawapay'
+      preLoaderRoute: typeof ApiPublicPaymentsPawapayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/push/call-action': {
       id: '/api/public/push/call-action'
       path: '/api/public/push/call-action'
@@ -1830,6 +1851,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicModerationRunRoute: ApiPublicModerationRunRoute,
   ApiPublicOgPostIdRoute: ApiPublicOgPostIdRoute,
   ApiPublicPaymentsOptgatewayRoute: ApiPublicPaymentsOptgatewayRoute,
+  ApiPublicPaymentsPawapayRoute: ApiPublicPaymentsPawapayRoute,
   ApiPublicPushCallActionRoute: ApiPublicPushCallActionRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicPushReceiptRoute: ApiPublicPushReceiptRoute,
