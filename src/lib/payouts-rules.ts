@@ -112,3 +112,17 @@ export function payoutEligible(criteria: readonly PayoutCriterion[]): boolean {
 export function payoutMonthlyLeft(monthCount: number, monthlyMax: number): number {
   return Math.max(0, monthlyMax - Math.max(0, monthCount));
 }
+
+/** Founder's one-time release of the earnings still retained by the former 7-day delay (`payout_hold_status`). */
+const minorString = z.union([z.string().regex(/^\d+$/), z.number().int().nonnegative().safe()]).transform(String);
+export const holdStatusSchema = z.object({
+  hold_days: z.number().int(), released_at: z.string().nullable(), suspended_count: z.coerce.number().int(),
+  waiting: z.array(z.object({ currency: z.string(), exponent: z.number().int(), earnings: z.coerce.number().int(), creators: z.coerce.number().int(), creator_minor: minorString, panu_minor: minorString })),
+});
+export type HoldStatus = z.infer<typeof holdStatusSchema>;
+export type HoldReleaseState = "released" | "nothing_waiting" | "waiting";
+/** "released": the founder lifted the delay; "nothing_waiting": the delay still exists but retains no earning; "waiting": earnings are retained by it. */
+export function holdReleaseState(s: Pick<HoldStatus, "released_at" | "waiting">): HoldReleaseState {
+  if (s.released_at) return "released";
+  return s.waiting.some((w) => w.earnings > 0) ? "waiting" : "nothing_waiting";
+}

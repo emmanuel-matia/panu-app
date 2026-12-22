@@ -121,7 +121,7 @@ export function TreasuryAdmin() {
         <div><dt className="text-xs text-muted-foreground">Déjà retiré par PANU</dt><dd className="font-semibold text-foreground">{formatGiftMoney(b.withdrawn_minor, b.exponent, b.currency)}</dd></div>
       </dl>
       {BigInt(b.refunded_minor) > 0n ? <p className="text-xs text-muted-foreground">Commissions annulées par des achats remboursés : {formatGiftMoney(b.refunded_minor, b.exponent, b.currency)} (non comptées).</p> : null}
-      {BigInt(b.pending_minor) > 0n ? <p className="text-xs text-muted-foreground">« En attente » réunit les cadeaux reçus avant le 22 décembre 2026, libérés 7 jours après leur réception, et les transactions suspendues.</p> : null}
+      {BigInt(b.pending_minor) > 0n ? <p className="text-xs text-muted-foreground">« En attente » réunit les anciens gains que vous n’avez pas encore libérés (Revenus et retraits → Libération des revenus) et les transactions suspendues pour vérification.</p> : null}
       <WithdrawForm balance={b} />
     </section>)}
     <section className="space-y-2" aria-labelledby="treasury-withdrawals">

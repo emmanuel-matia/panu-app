@@ -2942,6 +2942,8 @@ export type Database = {
           hold_applies_before: string | null
           hold_days: number
           id: boolean
+          legacy_hold_released_at: string | null
+          legacy_hold_released_by: string | null
           min_age: number
           min_followers: number
           min_views: number
@@ -2955,6 +2957,8 @@ export type Database = {
           hold_applies_before?: string | null
           hold_days: number
           id?: boolean
+          legacy_hold_released_at?: string | null
+          legacy_hold_released_by?: string | null
           min_age: number
           min_followers: number
           min_views: number
@@ -2967,6 +2971,8 @@ export type Database = {
           hold_applies_before?: string | null
           hold_days?: number
           id?: boolean
+          legacy_hold_released_at?: string | null
+          legacy_hold_released_by?: string | null
           min_age?: number
           min_followers?: number
           min_views?: number
@@ -6003,6 +6009,8 @@ export type Database = {
       }
       payout_cancel: { Args: { _id: string }; Returns: Json }
       payout_eligibility: { Args: { _user: string }; Returns: Json }
+      payout_hold_release: { Args: Record<PropertyKey, never>; Returns: Json }
+      payout_hold_status: { Args: Record<PropertyKey, never>; Returns: Json }
       payout_month_count: { Args: { _user: string }; Returns: number }
       payout_request: {
         Args: {

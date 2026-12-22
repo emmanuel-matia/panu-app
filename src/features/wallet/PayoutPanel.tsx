@@ -69,7 +69,7 @@ export function PayoutPanel() {
     </li>; })}</ul>{!eligible ? <p className="mt-2 text-xs text-muted-foreground">Le retrait s’ouvre lorsque toutes les conditions sont remplies.</p> : null}</div>
     {!balances.length ? <p className="text-sm text-muted-foreground">Aucun revenu à retirer pour l’instant.</p> : <ul className="divide-y divide-border">{balances.map((b) => <li key={`${b.currency}:${b.exponent}`} className="space-y-0.5 py-2 text-sm">
       <p>Disponible : <b className="text-gold">{formatGiftMoney(BigInt(b.available_minor) < 0n ? "0" : b.available_minor, b.exponent, b.currency)}</b></p>
-      {BigInt(b.held_minor) > 0n ? <p className="text-xs text-muted-foreground">En attente (gains reçus avant le 22 décembre 2026 ou en cours de vérification) : {formatGiftMoney(b.held_minor, b.exponent, b.currency)}</p> : null}
+      {BigInt(b.held_minor) > 0n ? <p className="text-xs text-muted-foreground">En attente (gains pas encore libérés par PANU ou en cours de vérification) : {formatGiftMoney(b.held_minor, b.exponent, b.currency)}</p> : null}
       <p className="text-xs text-muted-foreground">En cours de retrait : {formatGiftMoney(b.reserved_minor, b.exponent, b.currency)} · Déjà versé : {formatGiftMoney(b.paid_minor, b.exponent, b.currency)}</p>
       {b.minimum_minor === null ? <p className="text-xs text-muted-foreground">Les retraits ne sont pas encore ouverts dans cette devise.</p> : null}
     </li>)}</ul>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPayoutAmount, nextPayoutDay, payoutActionsFor, payoutDecisionSchema, payoutEligible, payoutIsOpen, payoutMonthlyLeft, PAYOUT_METHODS } from "./payouts-rules";
+import { checkPayoutAmount, holdReleaseState, holdStatusSchema, nextPayoutDay, payoutActionsFor, payoutDecisionSchema, payoutEligible, payoutIsOpen, payoutMonthlyLeft, PAYOUT_METHODS } from "./payouts-rules";
 
 const usd = (available: string) => ({ exponent: 2, available_minor: available, minimum_minor: "2000" });
 
@@ -64,5 +64,13 @@ describe("retraits des créateurs", () => {
     expect(day("2026-12-15T10:00:00Z")).toBe("2026-12-15");
     expect(day("2026-12-22T10:00:00Z")).toBe("2026-12-31");
     expect(day("2027-02-20T10:00:00Z")).toBe("2027-02-28");
+  });
+  it("libération des anciens gains : en attente tant que le fondateur n'a pas libéré, puis définitivement libérés", () => {
+    const row = { currency: "USD", exponent: 2, earnings: 63, creators: 12, creator_minor: "108933", panu_minor: 46718 };
+    const parsed = holdStatusSchema.parse({ hold_days: 7, released_at: null, suspended_count: 0, waiting: [row] });
+    expect(parsed.waiting[0]?.panu_minor).toBe("46718");
+    expect(holdReleaseState(parsed)).toBe("waiting");
+    expect(holdReleaseState({ released_at: null, waiting: [] })).toBe("nothing_waiting");
+    expect(holdReleaseState({ released_at: "2026-12-22T08:00:00Z", waiting: [] })).toBe("released");
   });
 });

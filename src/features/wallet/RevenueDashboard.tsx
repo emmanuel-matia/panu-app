@@ -64,7 +64,7 @@ export function RevenueDashboard() {
             <Source label="Part des pubs du fil" state="PANU ne diffuse pas encore de publicité"><span className="text-xs text-muted-foreground">Non ouvert</span></Source>
           </ul>
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">Partage : {d.gift_creator_percent !== null ? `${d.gift_creator_percent.toLocaleString("fr-FR")} % des cadeaux pour vous` : "part des cadeaux non définie"}, calculés sur l’argent réellement encaissé après frais ; {FAN_SUBSCRIPTION_CREATOR_PERCENT} % des abonnements fans à leur ouverture. Un gain reste {d.hold_days} jours en sécurité avant d’être retirable. Un achat remboursé retire les gains correspondants.</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">Partage : {d.gift_creator_percent !== null ? `${d.gift_creator_percent.toLocaleString("fr-FR")} % des cadeaux pour vous` : "part des cadeaux non définie"}, calculés sur l’argent réellement encaissé après frais ; {FAN_SUBSCRIPTION_CREATOR_PERCENT} % des abonnements fans à leur ouverture. Un gain confirmé est retirable sans délai, sauf s’il est affiché « en attente » ou suspendu pour vérification. Un achat remboursé retire les gains correspondants.</p>
         <Button asChild size="sm" variant="outline"><Link to="/parametres/$section" params={{ section: "paiements" }}>Retirer mes gains</Link></Button>
       </>;
     })()}

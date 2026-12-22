@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Banknote, ShieldCheck } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Banknote, ShieldCheck, Unlock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { useStepUp } from "@/components/security/StepUp";
 import { formatGiftMoney } from "@/lib/gifts-data";
 import { isStepUpRequiredError } from "@/lib/passkey-rules";
-import { decidePayout, getAdminPayouts } from "@/lib/payouts.functions";
-import { nextPayoutDay, PAYOUT_ACTION_LABELS, PAYOUT_METHODS, PAYOUT_STATUS_LABELS, payoutActionsFor, payoutDecisionSchema, type AdminPayout, type PayoutAction } from "@/lib/payouts-rules";
+import { decidePayout, getAdminPayouts, getHoldStatus, releaseHeldEarnings } from "@/lib/payouts.functions";
+import { holdReleaseState, nextPayoutDay, PAYOUT_ACTION_LABELS, PAYOUT_METHODS, PAYOUT_STATUS_LABELS, payoutActionsFor, payoutDecisionSchema, type AdminPayout, type PayoutAction } from "@/lib/payouts-rules";
 import { CoinField } from "./CoinControls";
 
 const DONE: Record<string, string> = { approved: "Demande approuvée", blocked: "Demande bloquée", requested: "Demande débloquée", processing: "Paiement lancé", paid: "Paiement confirmé", rejected: "Demande refusée" };
@@ -47,15 +48,53 @@ function Row({ r }: { r: AdminPayout }) {
   </li>;
 }
 
+/** Founder only: one-time release of the earnings still retained by the former 7-day delay. No amount is changed, only its availability. */
+function HoldRelease() {
+  const fetch = useServerFn(getHoldStatus);
+  const release = useServerFn(releaseHeldEarnings);
+  const cache = useQueryClient();
+  const stepUp = useStepUp();
+  const [confirming, setConfirming] = useState(false);
+  const q = useQuery({ queryKey: ["admin", "payouts", "hold"], queryFn: () => fetch() });
+  const m = useMutation({ mutationFn: () => release(), onSuccess: () => {
+    setConfirming(false); toast.success("Anciens gains libérés");
+    for (const key of [["admin", "payouts"], ["admin", "treasury"], ["payouts"]]) void cache.invalidateQueries({ queryKey: key });
+  }, onError: (error) => { if (isStepUpRequiredError(error.message)) stepUp.request(() => m.mutate()); else toast.error(error.message); } });
+  const d = q.data;
+  const state = d ? holdReleaseState(d) : null;
+  const on = state === "released" || state === "nothing_waiting";
+  return <section aria-labelledby="hold-release" className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+    {stepUp.dialog}
+    <h2 id="hold-release" className="flex items-center gap-2 text-lg font-semibold tracking-normal"><Unlock className="text-gold" />Libération des revenus</h2>
+    {q.isPending ? <p className="text-sm text-muted-foreground">Chargement…</p> : q.isError || !d ? <p role="alert" className="text-sm text-destructive">État inaccessible : {q.error?.message}</p> : <>
+      <dl className="space-y-1 text-sm">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><dt className="min-w-0 text-muted-foreground">Délai de {d.hold_days} jours</dt><dd className={`shrink-0 font-semibold ${state === "released" ? "text-accent" : "text-foreground"}`}>{state === "released" ? "Désactivé" : "Actif sur les anciens gains"}</dd></div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><dt className="min-w-0 text-muted-foreground">Anciens gains</dt><dd className={`shrink-0 font-semibold ${on ? "text-accent" : "text-foreground"}`}>{state === "released" && d.released_at ? `Libérés le ${new Date(d.released_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}` : state === "nothing_waiting" ? "Aucun gain retenu" : "Retenus"}</dd></div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><dt className="min-w-0 text-muted-foreground">Retraits des revenus bloqués</dt><dd className={`shrink-0 font-semibold ${on ? "text-accent" : "text-foreground"}`}>{on ? "Activés" : "Pas encore activés"}</dd></div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><dt className="min-w-0 text-muted-foreground">Transactions suspendues pour vérification</dt><dd className="shrink-0 font-semibold text-foreground">{d.suspended_count}</dd></div>
+      </dl>
+      {state === "waiting" ? <>
+        <ul className="space-y-1 text-sm">{d.waiting.map((w) => <li key={`${w.currency}:${w.exponent}`}>{w.earnings} gain{w.earnings > 1 ? "s" : ""} retenu{w.earnings > 1 ? "s" : ""} pour {w.creators} créateur{w.creators > 1 ? "s" : ""} : <b className="text-gold">{formatGiftMoney(w.creator_minor, w.exponent, w.currency)}</b> pour les créateurs et <b className="text-gold">{formatGiftMoney(w.panu_minor, w.exponent, w.currency)}</b> pour PANU.</li>)}</ul>
+        {!confirming ? <Button onClick={() => setConfirming(true)}>Libérer les anciens gains</Button> : <div className="space-y-2 rounded-xl border border-border p-3">
+          <p className="text-sm text-foreground">Cette action désactive le délai de {d.hold_days} jours et active les retraits des revenus bloqués : ces montants deviennent disponibles tout de suite, pour les créateurs et pour PANU. Elle est définitive.</p>
+          <div className="flex flex-wrap gap-2"><Button disabled={m.isPending} onClick={() => m.mutate()}>{m.isPending ? "Libération…" : "Confirmer la libération"}</Button><Button variant="outline" onClick={() => setConfirming(false)}>Annuler</Button></div>
+        </div>}
+      </> : null}
+      <p className="text-xs leading-relaxed text-muted-foreground">Aucun montant n’est modifié ni crédité une seconde fois : seul l’état « en attente » devient « disponible ». Les transactions suspendues restent suspendues, et aucun argent ne sort sans votre approbation de chaque demande de retrait.</p>
+      <Button asChild size="sm" variant="outline"><Link to="/admin" search={{ onglet: "tresorerie" }}>Suspendre une transaction suspecte</Link></Button>
+    </>}
+  </section>;
+}
+
 /** Founder only: manual review and payment of creator withdrawal requests. The database enforces every rule. */
 export function PayoutsAdmin() {
   const fetch = useServerFn(getAdminPayouts);
   const q = useQuery({ queryKey: ["admin", "payouts"], queryFn: () => fetch() });
-  return <section className="space-y-3 border-t border-border pt-5">
+  return <div className="space-y-5"><HoldRelease /><section className="space-y-3 border-t border-border pt-5">
     <h2 className="flex items-center gap-2 text-lg font-semibold tracking-normal"><Banknote className="text-gold" />Retraits des créateurs</h2>
     <p className="text-xs leading-relaxed text-muted-foreground">Aucun retrait ne part sans vous : vérifiez la demande, approuvez-la ou bloquez-la, lancez le paiement, puis confirmez-le avec la référence du versement réellement effectué. « Payée » est définitif et inscrit au journal.</p>
     <p className="text-xs leading-relaxed text-muted-foreground">Versements regroupés le 15 et le dernier jour du mois — prochain : {nextPayoutDay(new Date()).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" })}. Un paiement exceptionnel reste possible à tout moment.</p>
     {q.isPending ? <p className="py-6 text-sm text-muted-foreground">Chargement des demandes…</p> : q.isError || !q.data ? <p role="alert" className="text-sm text-destructive">Demandes inaccessibles : {q.error?.message}</p> : !q.data.length ? <p className="py-6 text-sm text-muted-foreground">Aucune demande de retrait.</p> : <ul className="divide-y divide-border">{q.data.map((r) => <Row key={r.id} r={r} />)}</ul>}
     <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4 shrink-0" />Réservé au fondateur. Confirmation de sécurité requise.</p>
-  </section>;
+  </section></div>;
 }

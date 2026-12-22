@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { adminPayoutsSchema, payoutDecisionSchema, payoutRequestSchema, payoutSummarySchema } from "./payouts-rules";
+import { adminPayoutsSchema, holdStatusSchema, payoutDecisionSchema, payoutRequestSchema, payoutSummarySchema } from "./payouts-rules";
 
 export const getPayouts = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.rpc("payout_summary");
@@ -27,4 +27,15 @@ export const decidePayout = createServerFn({ method: "POST" }).middleware([requi
   const { data: result, error } = await context.supabase.rpc("payout_admin_decide", { _id: data.id, _action: data.action, _reference: data.reference, _note: data.note });
   if (error) throw new Error(error.message);
   return z.object({ id: z.string().uuid(), status: z.string() }).parse(result);
+});
+// Founder only: the database re-checks the founder and, for the release, the security confirmation.
+export const getHoldStatus = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data, error } = await context.supabase.rpc("payout_hold_status");
+  if (error) throw new Error(error.message);
+  return holdStatusSchema.parse(data);
+});
+export const releaseHeldEarnings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data, error } = await context.supabase.rpc("payout_hold_release");
+  if (error) throw new Error(error.message);
+  return holdStatusSchema.parse(data);
 });

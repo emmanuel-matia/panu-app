@@ -729,6 +729,13 @@
       "when": 1797924471099,
       "tag": "0103_treasury_cancel_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797925725172,
+      "tag": "0104_payout_hold_release",
+      "breakpoints": true
     }
   ]
 }
