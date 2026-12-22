@@ -27,7 +27,7 @@ export function CoinsPage() {
   const startPlay = useServerFn(startPlayPurchase);
   const confirmPlay = useServerFn(confirmPlayPurchase);
   const cache = useQueryClient();
-  const q = useQuery({ queryKey: ["panu-coins"], queryFn: () => fetchCoins(), refetchOnWindowFocus: true });
+  const q = useQuery({ queryKey: ["panu-coins"], queryFn: () => fetchCoins(), refetchOnWindowFocus: true, refetchInterval: 60_000 });
   const [country, setCountry] = useState("CD");
   const [currency, setCurrency] = useState("");
   const [priceId, setPriceId] = useState("");

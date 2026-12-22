@@ -1,3 +1,12 @@
+# Trésorerie PANU et système financier (22 déc.)
+- [x] Rubrique « Trésorerie et revenus PANU » du fondateur : total des commissions, solde disponible, en attente, historique des commissions avec références, retrait des revenus de PANU, historique des retraits. Affichage essayé à l'écran en 412 px ; retraits et suspension essayés à blanc en base (annulés).
+- [x] Gains de cadeaux disponibles sans délai (70 % / 30 %) pour les cadeaux reçus à partir du 22 déc. ; anciens gains inchangés, libérés à la fin de leurs 7 jours (réponse du fondateur). Suspension d'une transaction suspecte par le fondateur.
+- [x] Retrait des gains de cadeaux sans minimum d'abonnés, de vues ni de territoire. Téléphone et e-mail vérifiés conservés (réponse du fondateur) : presque aucun compte ne peut demander un retrait tant que les SMS ne sont pas ouverts.
+- [x] Retraits : approuver, bloquer, débloquer, lancer le paiement, confirmer, refuser ; versements le 15 et le dernier jour du mois.
+- [x] Packs : le prix s'enregistre avec le pack, un pack actif sans prix est refusé, l'administration indique « En boutique » ou « Sans prix ».
+- [ ] Sept packs actifs n'ont pas de prix et restent absents de la boutique (2500, 5000, 10000 PANU Coins, PANU FOULE, REINE PANU, PANU CERTIFIÉ, PANU MATIA) : attend leurs prix, à saisir par le fondateur dans Gestion des Coins → Packs.
+- [ ] Parcours complet avec un vrai paiement d'un membre et un vrai retrait : non fait (aucun paiement réel de membre possible aujourd'hui).
+
 # PANU MAGIC (21 déc.)
 - [x] Bouton « PANU MAGIC ✨ » dans l'en-tête de l'accueil, bannière fermable en haut du fil, espace PANU MAGIC regroupant les outils IA existants, écran Créer réservé à la création et à la publication. Essayé à l'écran en 360, 412 et 1280 px.
 - [x] Module vidéo : texte vers vidéo et image vers vidéo, formats 9:16 / 16:9, durée 5 ou 10 s, coût affiché, progression, aperçu, « Régénérer », « Télécharger », « Publier sur PANU », liste « Mes vidéos IA ». Refus pour crédits insuffisants et photo manquante essayés à l'écran.

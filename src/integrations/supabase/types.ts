@@ -1647,6 +1647,45 @@ export type Database = {
         }
         Relationships: []
       }
+      gift_send_holds: {
+        Row: {
+          placed_at: string
+          placed_by: string
+          reason: string
+          release_note: string
+          released_at: string | null
+          released_by: string | null
+          send_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          placed_at?: string
+          placed_by: string
+          reason: string
+          release_note?: string
+          released_at?: string | null
+          released_by?: string | null
+          send_id: string
+        }
+        Update: {
+          placed_at?: string
+          placed_by?: string
+          reason?: string
+          release_note?: string
+          released_at?: string | null
+          released_by?: string | null
+          send_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_send_holds_send_id_fkey"
+            columns: ["send_id"]
+            isOneToOne: true
+            referencedRelation: "gift_sends"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gift_sends: {
         Row: {
           animation: string
@@ -2900,6 +2939,7 @@ export type Database = {
       payout_rules: {
         Row: {
           clean_days: number
+          hold_applies_before: string | null
           hold_days: number
           id: boolean
           min_age: number
@@ -2912,6 +2952,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           clean_days: number
+          hold_applies_before?: string | null
           hold_days: number
           id?: boolean
           min_age: number
@@ -2923,6 +2964,7 @@ export type Database = {
         }
         Update: {
           clean_days?: number
+          hold_applies_before?: string | null
           hold_days?: number
           id?: boolean
           min_age?: number
@@ -4275,6 +4317,58 @@ export type Database = {
           },
         ]
       }
+      treasury_withdrawals: {
+        Row: {
+          amount_minor: number
+          cancel_note: string
+          cancelled_at: string | null
+          cancelled_by: string | null
+          created_at: string
+          created_by: string
+          currency: string
+          destination: string
+          exponent: number
+          id: string
+          method: string
+          note: string
+          reference: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          cancel_note?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by: string
+          currency: string
+          destination: string
+          exponent: number
+          id?: string
+          method: string
+          note?: string
+          reference: string
+          status?: string
+        }
+        Update: {
+          amount_minor?: number
+          cancel_note?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string
+          currency?: string
+          destination?: string
+          exponent?: number
+          id?: string
+          method?: string
+          note?: string
+          reference?: string
+          status?: string
+        }
+        Relationships: []
+      }
       two_factor_codes: {
         Row: {
           attempts: number
@@ -5383,9 +5477,17 @@ export type Database = {
       }
       gift_admin_save: { Args: { _data: Json }; Returns: string }
       gift_catalogue_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      gift_earning_held: {
+        Args: { _created: string; _send: string }
+        Returns: boolean
+      }
       gift_find_recipient: { Args: { _username: string }; Returns: Json }
       gift_history: {
         Args: { _direction?: string; _offset?: number }
+        Returns: Json
+      }
+      gift_hold_set: {
+        Args: { _hold: boolean; _reason?: string; _send: string }
         Returns: Json
       }
       gift_notification_context: {
@@ -6112,6 +6214,34 @@ export type Database = {
       touch_private_call: {
         Args: { _connected?: boolean; _id: string }
         Returns: undefined
+      }
+      treasury_balances: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          available_minor: number
+          currency: string
+          exponent: number
+          pending_minor: number
+          refunded_minor: number
+          total_minor: number
+          withdrawn_minor: number
+        }[]
+      }
+      treasury_summary: { Args: Record<PropertyKey, never>; Returns: Json }
+      treasury_withdraw: {
+        Args: {
+          _amount_minor: number
+          _currency: string
+          _destination: string
+          _method: string
+          _note?: string
+          _reference: string
+        }
+        Returns: Json
+      }
+      treasury_withdrawal_cancel: {
+        Args: { _id: string; _note: string }
+        Returns: Json
       }
       two_factor_gate: { Args: Record<PropertyKey, never>; Returns: undefined }
       unread_notifications_count: {

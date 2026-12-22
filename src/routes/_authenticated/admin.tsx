@@ -17,6 +17,7 @@ import { TemplatesPanel } from "@/components/admin/TemplatesPanel";
 import { SharePanel } from "@/components/admin/SharePanel";
 import { CoinsAdmin } from "@/features/wallet/CoinsAdmin";
 import { PayoutsAdmin } from "@/features/wallet/PayoutsAdmin";
+import { TreasuryAdmin } from "@/features/wallet/TreasuryAdmin";
 import { PaymentGatewayAdmin, PaymentModeBanner } from "@/features/wallet/PaymentGatewayAdmin";
 import { VerificationsAdmin } from "@/features/verification/VerificationsAdmin";
 import { GiftsAdmin } from "@/features/gifts/GiftsAdmin";
@@ -108,6 +109,7 @@ function AdminPage() {
       {current === "cadeaux" ? <GiftsAdmin /> : null}
       {current === "coins" ? <CoinsAdmin /> : null}
       {current === "passerelle" ? <PaymentGatewayAdmin /> : null}
+      {current === "tresorerie" ? <TreasuryAdmin /> : null}
       {current === "paiements" ? <PayoutsAdmin /> : null}
       {current === "abonnements" ? <PlansPanel /> : null}
       {current === "ia" ? <AiProvidersPanel /> : null}

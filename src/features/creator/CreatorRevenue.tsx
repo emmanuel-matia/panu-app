@@ -19,7 +19,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   return <section className="rounded-2xl border border-border bg-surface p-4"><h3 className="text-sm font-semibold text-foreground">{title}</h3>{children}</section>;
 }
 function ClosedMoney() {
-  return <><Row label="Revenus générés">{<span className="font-normal text-muted-foreground">{CLOSED}</span>}</Row><Row label="Revenus en attente">{<span className="font-normal text-muted-foreground">{CLOSED}</span>}</Row><Row label="Revenus validés">{<span className="font-normal text-muted-foreground">{CLOSED}</span>}</Row></>;
+  return <><Row label="Revenus générés">{<span className="font-normal text-muted-foreground">{CLOSED}</span>}</Row><Row label="Revenus en attente">{<span className="font-normal text-muted-foreground">{CLOSED}</span>}</Row><Row label="Revenus disponibles">{<span className="font-normal text-muted-foreground">{CLOSED}</span>}</Row></>;
 }
 
 function History({ rows }: { rows: readonly CreatorEarning[] }) {
@@ -89,8 +89,8 @@ export function CreatorRevenue({ search, category, onChange }: { search: PeriodS
           <Card title="Cadeaux virtuels reçus">
             <dl className="mt-1 divide-y divide-border">
               <Row label="Revenus générés"><MoneyLines lines={lines} empty="Aucun gain" className="font-normal" /></Row>
-              <Row label={`Revenus en attente (sécurité ${d.hold_days} j)`}><MoneyLines lines={lines} pick="held" empty="Aucun gain" className="font-normal" /></Row>
-              <Row label="Revenus validés"><MoneyLines lines={lines} pick="validated" empty="Aucun gain" className="font-normal" /></Row>
+              <Row label="Revenus en attente"><MoneyLines lines={lines} pick="held" empty="Aucun gain" className="font-normal" /></Row>
+              <Row label="Revenus disponibles"><MoneyLines lines={lines} pick="validated" empty="Aucun gain" className="font-normal" /></Row>
               <Row label="Cadeaux reçus">{nf(total)}</Row>
               <Row label="Valeur des cadeaux">{coins.toLocaleString("fr-FR")} Coins</Row>
               {(["post", "profile", "live"] as const).map((k) => { const g = d.gifts.find((x) => x.kind === k); return <Row key={k} label={GIFT_ORIGIN_LABELS[k]}>{nf(g?.gifts ?? 0)} cadeau{(g?.gifts ?? 0) > 1 ? "x" : ""}</Row>; })}

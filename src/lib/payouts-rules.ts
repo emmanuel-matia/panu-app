@@ -15,8 +15,32 @@ export function payoutMethodsFor(countryCode: string | null | undefined) {
   return isAfricanCountry(countryCode) ? PAYOUT_METHODS : PAYOUT_METHODS.filter((m) => m.value === "bank_transfer");
 }
 export const PAYOUT_STATUS_LABELS: Record<string, string> = {
-  requested: "En cours de vérification", approved: "Approuvée, versement à venir", paid: "Payée", rejected: "Refusée", cancelled: "Annulée",
+  requested: "En cours de vérification", approved: "Approuvée, versement à venir", blocked: "Bloquée temporairement", processing: "Paiement lancé", paid: "Payée", rejected: "Refusée", cancelled: "Annulée",
 };
+/** A request in one of these states reserves its amount and forbids a second one. */
+export const PAYOUT_OPEN_STATUSES = ["requested", "approved", "blocked", "processing"] as const;
+export function payoutIsOpen(status: string): boolean {
+  return (PAYOUT_OPEN_STATUSES as readonly string[]).includes(status);
+}
+/** What the founder may do from each state; the database enforces the same transitions. */
+export const PAYOUT_ACTIONS = ["approve", "block", "unblock", "launch", "pay", "reject"] as const;
+export type PayoutAction = (typeof PAYOUT_ACTIONS)[number];
+export const PAYOUT_ACTION_LABELS: Record<PayoutAction, string> = { approve: "Approuver", block: "Bloquer", unblock: "Débloquer", launch: "Lancer le paiement", pay: "Confirmer le paiement", reject: "Refuser" };
+export function payoutActionsFor(status: string): PayoutAction[] {
+  switch (status) {
+    case "requested": return ["approve", "block", "reject"];
+    case "approved": return ["launch", "pay", "block", "reject"];
+    case "blocked": return ["unblock", "reject"];
+    case "processing": return ["pay", "reject"];
+    default: return [];
+  }
+}
+/** Payments are grouped on the 15th and the last day of each month; the founder may still pay exceptionally at any time. */
+export function nextPayoutDay(today: Date): Date {
+  const y = today.getUTCFullYear(); const m = today.getUTCMonth(); const d = today.getUTCDate();
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, d <= 15 ? 15 : last));
+}
 const integerString = z.union([z.string().regex(/^-?\d+$/), z.number().int().safe()]).transform(String);
 const balanceSchema = z.object({ currency: z.string(), exponent: z.number().int(), earned_minor: integerString, held_minor: integerString, reserved_minor: integerString, paid_minor: integerString, available_minor: integerString, minimum_minor: integerString.nullable() });
 const requestSchema = z.object({
@@ -47,8 +71,9 @@ export const payoutRequestSchema = z.object({
   account: z.string().trim().min(4, "Indiquez le numéro ou l’identifiant du compte").max(120),
 });
 export const payoutDecisionSchema = z.object({
-  id: z.string().uuid(), action: z.enum(["approve", "reject", "pay"]), reference: z.string().trim().max(160).default(""), note: z.string().trim().max(300).default(""),
+  id: z.string().uuid(), action: z.enum(PAYOUT_ACTIONS), reference: z.string().trim().max(160).default(""), note: z.string().trim().max(300).default(""),
 }).superRefine((v, ctx) => {
+  if (v.action === "block" && v.note.length < 4) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["note"], message: "Indiquez le motif du blocage" });
   if (v.action === "reject" && v.note.length < 4) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["note"], message: "Indiquez le motif du refus" });
   if (v.action === "pay" && v.reference.length < 4) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reference"], message: "Référence du versement requise (4 à 160 caractères)" });
 });

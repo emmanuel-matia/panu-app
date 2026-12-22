@@ -23,7 +23,7 @@ export type CreatorDashboard = z.infer<typeof creatorDashboardSchema>;
 export const creatorEarningsSchema = z.array(z.object({
   id: z.string().uuid(), created_at: z.string(), kind: giftKind, gift_name: z.string(), quantity: z.number().int(), sender_username: z.string().nullable(),
   coins: integerString, currency: z.string(), exponent: z.number().int(), net_minor: integerString, creator_minor: integerString, panu_minor: integerString,
-  state: z.enum(["held", "validated", "refunded"]),
+  state: z.enum(["held", "validated", "refunded", "suspended"]),
 }));
 export type CreatorEarning = z.infer<typeof creatorEarningsSchema>[number];
 
@@ -137,5 +137,5 @@ export function moneySeries(rows: CreatorDashboard["daily_money"], currency: str
   for (let d = fromDay, i = 0; d <= toDay && i < 400; d = nextDay(d), i += 1) out.push({ day: d, minor: totals.get(d) ?? 0n });
   return out;
 }
-export const EARNING_STATE_LABELS: Record<CreatorEarning["state"], string> = { held: "En attente", validated: "Validé", refunded: "Annulé (achat remboursé)" };
+export const EARNING_STATE_LABELS: Record<CreatorEarning["state"], string> = { held: "En attente", validated: "Disponible", refunded: "Annulé (achat remboursé)", suspended: "Suspendu pour vérification" };
 export const GIFT_ORIGIN_LABELS: Record<z.infer<typeof giftKind>, string> = { live: "En direct", post: "Sur une publication", profile: "Sur le profil" };

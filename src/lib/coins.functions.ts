@@ -44,7 +44,10 @@ export const saveCoinsConfig = createServerFn({ method: "POST" }).middleware([re
     const payload = data.kind === "price" ? (() => {
       const p = priceConfigSchema.parse(data.data);
       return { ...p, amount_minor: toMinorUnits(p.amount, p.exponent) };
-    })() : data.kind === "pack" ? packConfigSchema.parse(data.data) : channelConfigSchema.parse(data.data);
+    })() : data.kind === "pack" ? (() => {
+      const { amount, ...p } = packConfigSchema.parse(data.data);
+      return amount !== undefined && p.exponent !== undefined ? { ...p, amount_minor: toMinorUnits(amount, p.exponent) } : p;
+    })() : channelConfigSchema.parse(data.data);
     const { data: id, error } = await context.supabase.rpc("coin_admin_save", { _kind: data.kind, _data: payload });
     if (error) throw new Error(error.message);
     return { id };

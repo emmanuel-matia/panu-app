@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPayoutAmount, payoutDecisionSchema, payoutEligible, payoutMonthlyLeft, PAYOUT_METHODS } from "./payouts-rules";
+import { checkPayoutAmount, nextPayoutDay, payoutActionsFor, payoutDecisionSchema, payoutEligible, payoutIsOpen, payoutMonthlyLeft, PAYOUT_METHODS } from "./payouts-rules";
 
 const usd = (available: string) => ({ exponent: 2, available_minor: available, minimum_minor: "2000" });
 
@@ -43,5 +43,26 @@ describe("retraits des créateurs", () => {
     expect(payoutEligible([met("age"), { key: "followers", state: "unmet" }])).toBe(false);
     expect(payoutEligible([met("age"), { key: "kyc", state: "unavailable" }])).toBe(false);
     expect(payoutEligible([])).toBe(false);
+  });
+  it("le fondateur peut approuver, bloquer, lancer, confirmer ou refuser selon l'état", () => {
+    expect(payoutActionsFor("requested")).toEqual(["approve", "block", "reject"]);
+    expect(payoutActionsFor("approved")).toEqual(["launch", "pay", "block", "reject"]);
+    expect(payoutActionsFor("blocked")).toEqual(["unblock", "reject"]);
+    expect(payoutActionsFor("processing")).toEqual(["pay", "reject"]);
+    expect(payoutActionsFor("paid")).toEqual([]);
+    const id = "11111111-1111-4111-8111-111111111111";
+    expect(payoutDecisionSchema.safeParse({ id, action: "block" }).success).toBe(false);
+    expect(payoutDecisionSchema.safeParse({ id, action: "block", note: "Vérification du compte" }).success).toBe(true);
+  });
+  it("une demande bloquée ou en cours de paiement reste une demande en cours", () => {
+    expect(["requested", "approved", "blocked", "processing"].every(payoutIsOpen)).toBe(true);
+    expect(["paid", "rejected", "cancelled"].some(payoutIsOpen)).toBe(false);
+  });
+  it("regroupe les versements le 15 et le dernier jour du mois", () => {
+    const day = (iso: string) => nextPayoutDay(new Date(iso)).toISOString().slice(0, 10);
+    expect(day("2026-12-03T10:00:00Z")).toBe("2026-12-15");
+    expect(day("2026-12-15T10:00:00Z")).toBe("2026-12-15");
+    expect(day("2026-12-22T10:00:00Z")).toBe("2026-12-31");
+    expect(day("2027-02-20T10:00:00Z")).toBe("2027-02-28");
   });
 });

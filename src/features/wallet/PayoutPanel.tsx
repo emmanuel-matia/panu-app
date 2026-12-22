@@ -9,7 +9,7 @@ import { formatGiftMoney } from "@/lib/gifts-data";
 import { cancelPayout, getPayouts, requestPayout } from "@/lib/payouts.functions";
 import { COUNTRIES, countryFlag, findCountry } from "@/lib/countries";
 import { getVerification } from "@/lib/verification.functions";
-import { checkPayoutAmount, OTHER_SERVICE, PAYOUT_METHODS, PAYOUT_TERRITORY_SOON, payoutMethodsFor, PAYOUT_STATUS_LABELS, payoutCriterionText, payoutEligible, payoutMonthlyLeft, payoutRequestSchema } from "@/lib/payouts-rules";
+import { checkPayoutAmount, OTHER_SERVICE, PAYOUT_METHODS, PAYOUT_TERRITORY_SOON, payoutMethodsFor, PAYOUT_STATUS_LABELS, payoutCriterionText, payoutEligible, payoutIsOpen, payoutMonthlyLeft, payoutRequestSchema, nextPayoutDay } from "@/lib/payouts-rules";
 import { CoinField, CoinSelect } from "./CoinControls";
 
 /** Creator side of manual withdrawals: real balances, one open request, paid by the founder by hand. */
@@ -44,7 +44,7 @@ export function PayoutPanel() {
   const monthLeft = payoutMonthlyLeft(q.data.month_count, rules.monthly_max);
   const withdrawable = balances.filter((b) => b.minimum_minor !== null);
   const balance = withdrawable.find((b) => b.currency === currency) ?? withdrawable[0];
-  const hasOpen = balance ? requests.some((r) => r.currency === balance.currency && ["requested", "approved"].includes(r.status)) : false;
+  const hasOpen = balance ? requests.some((r) => r.currency === balance.currency && payoutIsOpen(r.status)) : false;
   const canAsk = Boolean(eligible && monthLeft > 0 && balance && balance.minimum_minor !== null && !hasOpen && BigInt(balance.available_minor) >= BigInt(balance.minimum_minor));
   const methods = payoutMethodsFor(country || detected);
   const def = methods.find((m) => m.value === method) ?? methods[0] ?? PAYOUT_METHODS[0];
@@ -61,7 +61,7 @@ export function PayoutPanel() {
   }
   return <div className="space-y-3 border-t border-border py-3">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><p className="min-w-0 text-sm font-medium text-foreground">Retraits</p><span className="shrink-0 rounded-full border border-gold/50 px-2 py-0.5 text-xs text-gold">Traités à la main</span></div>
-    <p className="text-xs leading-relaxed text-muted-foreground">Minimum de retrait : {minimumText || "non défini"}. Maximum : {rules.monthly_max} retraits par mois ({monthLeft} restant{monthLeft > 1 ? "s" : ""} ce mois-ci). Un gain devient retirable {rules.hold_days} jours après sa réception. Chaque demande est vérifiée puis payée manuellement par PANU ; aucun versement n’est automatique.</p>
+    <p className="text-xs leading-relaxed text-muted-foreground">Minimum de retrait : {minimumText || "non défini"}. Maximum : {rules.monthly_max} retraits par mois ({monthLeft} restant{monthLeft > 1 ? "s" : ""} ce mois-ci). Un gain de cadeau confirmé est disponible tout de suite. Chaque demande est vérifiée, approuvée puis payée manuellement par PANU ; aucun versement n’est automatique. Les versements sont regroupés le 15 et le dernier jour du mois (prochain : {nextPayoutDay(new Date()).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" })}).</p>
     {soon ? <p role="status" className="rounded-xl border border-gold/50 p-3 text-sm text-foreground">{PAYOUT_TERRITORY_SOON}. <span className="text-xs text-muted-foreground">Vous gardez l’accès complet à PANU ; seuls les retraits attendent l’ouverture de votre pays.</span></p> : null}
     <div><h4 className="text-xs font-semibold text-muted-foreground">Conditions de retrait</h4><ul aria-label="Conditions de retrait" className="divide-y divide-border">{eligibility.map((c) => { const t = payoutCriterionText(c); return <li key={c.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-2 text-sm">
       <div className="min-w-0"><p>{t.label}</p><p className="text-xs text-muted-foreground">{t.detail}</p></div>
@@ -69,7 +69,7 @@ export function PayoutPanel() {
     </li>; })}</ul>{!eligible ? <p className="mt-2 text-xs text-muted-foreground">Le retrait s’ouvre lorsque toutes les conditions sont remplies.</p> : null}</div>
     {!balances.length ? <p className="text-sm text-muted-foreground">Aucun revenu à retirer pour l’instant.</p> : <ul className="divide-y divide-border">{balances.map((b) => <li key={`${b.currency}:${b.exponent}`} className="space-y-0.5 py-2 text-sm">
       <p>Disponible : <b className="text-gold">{formatGiftMoney(BigInt(b.available_minor) < 0n ? "0" : b.available_minor, b.exponent, b.currency)}</b></p>
-      <p className="text-xs text-muted-foreground">En attente de sécurité ({rules.hold_days} jours) : {formatGiftMoney(b.held_minor, b.exponent, b.currency)}</p>
+      {BigInt(b.held_minor) > 0n ? <p className="text-xs text-muted-foreground">En attente (gains reçus avant le 22 décembre 2026 ou en cours de vérification) : {formatGiftMoney(b.held_minor, b.exponent, b.currency)}</p> : null}
       <p className="text-xs text-muted-foreground">En cours de retrait : {formatGiftMoney(b.reserved_minor, b.exponent, b.currency)} · Déjà versé : {formatGiftMoney(b.paid_minor, b.exponent, b.currency)}</p>
       {b.minimum_minor === null ? <p className="text-xs text-muted-foreground">Les retraits ne sont pas encore ouverts dans cette devise.</p> : null}
     </li>)}</ul>}

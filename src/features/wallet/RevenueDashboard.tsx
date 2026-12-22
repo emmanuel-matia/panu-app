@@ -42,7 +42,7 @@ export function RevenueDashboard() {
           return <div key={currency} className="space-y-3">
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-xl border border-border p-3"><dt className="text-xs text-muted-foreground">Solde disponible au retrait</dt><dd className="text-lg font-semibold text-gold">{money(shownAvailable(b?.available_minor ?? "0"))}</dd></div>
-              <div className="rounded-xl border border-border p-3"><dt className="text-xs text-muted-foreground">En sécurité ({d.hold_days} j)</dt><dd className="text-lg font-semibold text-foreground">{money(b?.held_minor ?? "0")}</dd></div>
+              <div className="rounded-xl border border-border p-3"><dt className="text-xs text-muted-foreground">En attente</dt><dd className="text-lg font-semibold text-foreground">{money(b?.held_minor ?? "0")}</dd></div>
               <div><dt className="text-xs text-muted-foreground">Total gagné</dt><dd className="font-semibold">{money(b?.earned_minor ?? "0")}</dd></div>
               <div><dt className="text-xs text-muted-foreground">En cours de retrait · déjà versé</dt><dd className="font-semibold">{money(b?.reserved_minor ?? "0")} · {money(b?.paid_minor ?? "0")}</dd></div>
             </dl>

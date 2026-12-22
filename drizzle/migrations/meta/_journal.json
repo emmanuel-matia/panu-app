@@ -715,6 +715,20 @@
       "when": 1797899524671,
       "tag": "0101_monetization_source_switches",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1797924386166,
+      "tag": "0102_treasury_instant_gift_split",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797924471099,
+      "tag": "0103_treasury_cancel_fix",
+      "breakpoints": true
     }
   ]
 }

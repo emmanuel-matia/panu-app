@@ -6,7 +6,23 @@ const integer = (max: number, min = 0) => z.coerce.number().int().min(min).max(m
 export const packConfigSchema = z.object({
   id: z.string().uuid().optional(), name: z.string().trim().min(1).max(80),
   coins: integer(1_000_000_000, 1), bonus: integer(1_000_000_000), popular: z.boolean(), active: z.boolean(),
+  // The shop price travels with the pack, so an active pack always has one and shows up in the shop.
+  amount: z.string().regex(/^\d{1,13}(\.\d{1,3})?$/, "Prix invalide").optional(),
+  country: countrySchema.optional(), currency: currencySchema.optional(), exponent: integer(3).optional(),
+}).superRefine((v, ctx) => {
+  if (v.amount === undefined) return;
+  if (!v.country || !v.currency || v.exponent === undefined) { ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["amount"], message: "Indiquez le pays et la devise du prix" }); return; }
+  try { if (BigInt(toMinorUnits(v.amount, v.exponent)) < 1n) throw new Error("Le prix doit être supérieur à zéro"); } catch (error) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["amount"], message: error instanceof Error ? error.message : "Prix invalide" });
+  }
 });
+export type PackShopState = "shop" | "no_price" | "off";
+/** Why a pack is or is not offered: the shop lists a pack only when it is active and has an active price. */
+export function packShopState(pack: { id: string; active: boolean }, prices: readonly { pack_id: string; active: boolean }[]): PackShopState {
+  if (!pack.active) return "off";
+  return prices.some((p) => p.pack_id === pack.id && p.active) ? "shop" : "no_price";
+}
+export const PACK_SHOP_LABELS: Record<PackShopState, string> = { shop: "En boutique", no_price: "Sans prix : absent de la boutique", off: "Désactivé" };
 export const priceConfigSchema = z.object({
   id: z.string().uuid().optional(), pack_id: z.string().uuid(), country: countrySchema, currency: currencySchema,
   amount: z.string().regex(/^\d{1,13}(\.\d{1,3})?$/, "Montant invalide"), exponent: integer(3),
