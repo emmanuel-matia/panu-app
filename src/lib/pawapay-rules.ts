@@ -56,6 +56,38 @@ export function parsePayoutOperators(input: unknown): { company: string; countri
   }
   return { company: (conf.companyName ?? "").trim(), countries };
 }
+export type AccountOperator = { country: string; prefix: string; code: string; currency: string };
+/** Every operator code of the account with its currency, whatever operation is enabled for it. */
+export function parseAccountOperators(input: unknown): AccountOperator[] {
+  const out: AccountOperator[] = [];
+  for (const c of activeConfSchema.parse(input).countries) {
+    const country = ISO3_TO_ISO2[c.country];
+    if (!country || !c.prefix || !/^\d{1,4}$/.test(c.prefix)) continue;
+    for (const p of c.providers) if (PAWAPAY_CODE.test(p.provider)) for (const cur of p.currencies) out.push({ country, prefix: c.prefix, code: p.provider, currency: cur.currency });
+  }
+  return out;
+}
+const SERVICE_WORDS: readonly (readonly [string, readonly string[]])[] = [
+  ["mpesa", ["VODACOM_MPESA_", "MPESA_", "VODACOM_"]], ["airtel", ["AIRTEL_"]], ["orange", ["ORANGE_"]], ["mtn", ["MTN_MOMO_"]], ["moov", ["MOOV_"]],
+  ["wave", ["WAVE_"]], ["ecocash", ["ECOCASH_"]], ["zamtel", ["ZAMTEL_"]], ["freemoney", ["FREE_"]],
+];
+export type OperatorResolution = { ok: true; code: string } | { ok: false; reason: string };
+/**
+ * The pawaPay operator of a withdrawal request. Older requests store the service by name ("Airtel Money"):
+ * it is matched to the account's own codes for the request's country and currency, and only when exactly one fits.
+ */
+export function resolvePayoutOperator(req: { method: string; provider: string; country: string; currency: string; account: string }, operators: readonly AccountOperator[]): OperatorResolution {
+  if (req.method !== "mobile_money") return { ok: false, reason: "Cette demande ne passe pas par Mobile Money : pawaPay ne peut pas la verser, payez-la à la main." };
+  const local = operators.filter((o) => o.country === req.country && o.currency === req.currency);
+  if (!local.length) return { ok: false, reason: `Votre compte pawaPay n’a aucun opérateur en ${req.currency} pour ce pays (${req.country}) : aucun versement n’a été envoyé.` };
+  const name = req.provider.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const prefixes = SERVICE_WORDS.find(([word]) => name.includes(word))?.[1] ?? [];
+  const found = isPawaPayOperator(req.provider) ? local.filter((o) => o.code === req.provider) : local.filter((o) => prefixes.some((p) => o.code.startsWith(p)));
+  const op = found.length === 1 ? found[0] : undefined;
+  if (!op) return { ok: false, reason: `« ${req.provider} » ne correspond à aucun opérateur de votre compte pawaPay pour ce pays : aucun versement n’a été envoyé.` };
+  if (!pawaPayPhone(req.account, op.prefix)) return { ok: false, reason: `Le numéro du bénéficiaire doit commencer par l’indicatif +${op.prefix} : aucun versement n’a été envoyé.` };
+  return { ok: true, code: op.code };
+}
 /** No conversion is ever invented: an operator is offered only when it pays in the currency of the member's earnings. */
 export function operatorsFor(countries: readonly PayoutOperatorCountry[], country: string, currency: string): { prefix: string; operators: PayoutOperator[] } | null {
   const c = countries.find((x) => x.country === country);

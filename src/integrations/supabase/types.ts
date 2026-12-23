@@ -6134,7 +6134,7 @@ export type Database = {
         Returns: Json
       }
       payout_transfer_begin: {
-        Args: { _environment: string; _request: string }
+        Args: { _environment: string; _operator?: string; _request: string }
         Returns: Json
       }
       payout_transfer_test_begin: {

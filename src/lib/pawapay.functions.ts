@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { pauseSchema, pauseStateSchema, sandboxTestSchema, transferSchema } from "./pawapay-rules";
-import { applyPawaPayOutcome, checkPawaPayPayout, connectPawaPay, initiatePawaPayPayout, pawaPayBalances } from "./pawapay.server";
+import { pauseSchema, pauseStateSchema, resolvePayoutOperator, sandboxTestSchema, transferSchema } from "./pawapay-rules";
+import { applyPawaPayOutcome, checkPawaPayPayout, connectPawaPay, initiatePawaPayPayout, pawaPayAccountOperators, pawaPayBalances } from "./pawapay.server";
+import { adminPayoutsSchema } from "./payouts-rules";
 
 const begun = z.object({ transfer: z.string().uuid(), amount: z.string(), currency: z.string(), operator: z.string(), phone: z.string() }).passthrough();
 const TEST_KEY = "La clé pawaPay enregistrée est une clé de test : aucun argent réel ne peut être envoyé. Remplacez-la par la clé de production.";
@@ -30,17 +31,39 @@ export const setPayoutPause = createServerFn({ method: "POST" }).middleware([req
   if (error) throw new Error(error.message);
   return { ok: true };
 });
+/** Founder only: pawaPay attempts of the withdrawal requests, without any call to pawaPay. */
+export const getPayoutTransfers = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data, error } = await context.supabase.rpc("payout_transfer_admin_list");
+  if (error) throw new Error(error.message);
+  return z.array(transferSchema).parse(data);
+});
+const NO_KEY = { missing: "Aucune clé pawaPay n’est enregistrée : aucun versement n’a été envoyé.", refused: "pawaPay refuse la clé enregistrée : aucun versement n’a été envoyé.", unreachable: "pawaPay ne répond pas pour l’instant : aucun versement n’a été envoyé." } as const;
+/**
+ * "Lancer le paiement": sends the real payout. Everything thrown here happens before pawaPay was asked, so the request stays approved.
+ * `sent` only when pawaPay took the payout; `rejected` carries pawaPay's own reason and the request is back to approved;
+ * `unknown` means pawaPay's answer never arrived: the attempt stays open and must be checked, never assumed failed.
+ */
 export const launchPawaPayPayout = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ requestId: z.string().uuid() }).parse(input)).handler(async ({ context, data }) => {
+  const { data: list, error: listError } = await context.supabase.rpc("payout_admin_list");
+  if (listError) throw new Error(listError.message);
+  const request = adminPayoutsSchema.parse(list).find((x) => x.id === data.requestId);
+  if (!request) throw new Error("Demande introuvable");
   const conn = await connectPawaPay();
-  if (!conn.environment) throw new Error("pawaPay ne répond pas pour l’instant : aucun versement n’a été envoyé.");
+  if (!conn.environment) throw new Error(NO_KEY[conn.reason]);
   if (conn.environment !== "production") throw new Error(TEST_KEY);
-  const { data: row, error } = await context.supabase.rpc("payout_transfer_begin", { _request: data.requestId, _environment: conn.environment });
+  const operators = await pawaPayAccountOperators(conn.environment);
+  if (!operators) throw new Error(NO_KEY.unreachable);
+  const operator = resolvePayoutOperator(request, operators);
+  if (!operator.ok) throw new Error(operator.reason);
+  const { data: row, error } = await context.supabase.rpc("payout_transfer_begin", { _request: data.requestId, _environment: conn.environment, _operator: operator.code });
   if (error) throw new Error(error.message);
   const t = begun.parse(row);
-  const result = await initiatePawaPayPayout(conn.environment, t);
-  if (!result) return { status: "created" };
+  let result = await initiatePawaPayPayout(conn.environment, t);
+  if (!result) { const state = await checkPawaPayPayout(conn.environment, t.transfer); if (state?.found) result = state.outcome; }
+  if (!result) return { outcome: "unknown" as const, payoutId: t.transfer };
   const applied = await applyPawaPayOutcome(t.transfer, conn.environment, result);
-  return { status: applied.status ?? "created" };
+  if (applied.status === "failed") return { outcome: "rejected" as const, payoutId: t.transfer, error: [result.failureCode, result.failureMessage].filter(Boolean).join(" — ") || `pawaPay a répondu ${result.status} sans motif` };
+  return { outcome: "sent" as const, payoutId: t.transfer, status: applied.status ?? "accepted" };
 });
 export const testPawaPayPayout = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => sandboxTestSchema.parse(input)).handler(async ({ context, data }) => {
   const conn = await connectPawaPay();

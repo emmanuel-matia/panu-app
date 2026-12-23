@@ -1,12 +1,13 @@
 import { z } from "zod";
-import { parsePayoutOperators, type PawaPayEnvironment, type PayoutOperatorCountry } from "./pawapay-rules";
+import { parseAccountOperators, parsePayoutOperators, type AccountOperator, type PawaPayEnvironment, type PayoutOperatorCountry } from "./pawapay-rules";
 
 const BASES: Record<PawaPayEnvironment, string> = { production: "https://api.pawapay.io", sandbox: "https://api.sandbox.pawapay.io" };
 export type PawaPayConnection = { environment: PawaPayEnvironment; company: string; countries: PayoutOperatorCountry[] };
 export type PawaPayOutcome = { status: string; amount?: string; currency?: string; providerTransactionId?: string; failureCode?: string; failureMessage?: string };
 
+/** The production key the founder registered comes first; the earlier test key is only a fallback. */
 function token(): string | null {
-  return process.env["GREEN_MATIA_PAYMENT_API"]?.trim() || null;
+  return process.env["PAWAPAY_API_TOKEN"]?.trim() || process.env["GREEN_MATIA_PAYMENT_API"]?.trim() || null;
 }
 async function call(environment: PawaPayEnvironment, path: string, init?: { method: "POST"; body: unknown }): Promise<{ status: number; json: unknown }> {
   const key = token();
@@ -40,6 +41,13 @@ export async function pawaPayBalances(environment: PawaPayEnvironment): Promise<
     return res.status === 200 ? balancesSchema.parse(res.json).balances.map(({ country, balance, currency }) => ({ country, balance, currency })) : null;
   } catch { return null; }
 }
+/** Operator codes that exist on the account, whatever operation they are enabled for: used to name the operator of a request, never to promise a payout. */
+export async function pawaPayAccountOperators(environment: PawaPayEnvironment): Promise<AccountOperator[] | null> {
+  try {
+    const res = await call(environment, "/v2/active-conf");
+    return res.status === 200 ? parseAccountOperators(res.json) : null;
+  } catch { return null; }
+}
 const failure = z.object({ failureCode: z.string().optional(), failureMessage: z.string().optional() }).passthrough().optional();
 const initiated = z.object({ status: z.string(), failureReason: failure }).passthrough();
 const payoutData = z.object({ status: z.string(), amount: z.union([z.string(), z.number()]).transform(String).optional(), currency: z.string().optional(), providerTransactionId: z.string().optional(), failureReason: failure }).passthrough();
@@ -55,8 +63,11 @@ export async function initiatePawaPayPayout(environment: PawaPayEnvironment, t: 
   try {
     const res = await call(environment, "/v2/payouts", { method: "POST", body: { payoutId: t.transfer, amount: t.amount, currency: t.currency, recipient: { type: "MMO", accountDetails: { phoneNumber: t.phone, provider: t.operator } } } });
     const parsed = initiated.safeParse(res.json);
-    if (!parsed.success || !["ACCEPTED", "REJECTED", "DUPLICATE_IGNORED"].includes(parsed.data.status)) return null;
-    return outcome(parsed.data);
+    if (parsed.success && ["ACCEPTED", "REJECTED", "DUPLICATE_IGNORED"].includes(parsed.data.status)) return outcome(parsed.data);
+    // A 4xx answer carrying pawaPay's reason (bad key, refused request) means the payout was not taken.
+    const refused = z.object({ failureReason: failure }).passthrough().safeParse(res.json);
+    if (res.status >= 400 && res.status < 500 && refused.success && refused.data.failureReason) return outcome({ status: "REJECTED", failureReason: refused.data.failureReason });
+    return null;
   } catch (error) { console.error("pawaPay payout initiation", error instanceof Error ? error.message : "Error"); return null; }
 }
 export async function checkPawaPayPayout(environment: PawaPayEnvironment, id: string): Promise<{ found: true; outcome: PawaPayOutcome } | { found: false } | null> {
@@ -69,7 +80,7 @@ export async function checkPawaPayPayout(environment: PawaPayEnvironment, id: st
   } catch { return null; }
 }
 /** Single writer of a pawaPay status: the database decides what it changes and ignores a status already final. */
-export async function applyPawaPayOutcome(id: string, environment: PawaPayEnvironment, o: PawaPayOutcome): Promise<{ found: boolean; status?: string | undefined }> {
+export async function applyPawaPayOutcome(id: string, environment: PawaPayEnvironment, o: PawaPayOutcome): Promise<{ found: boolean; status?: string | undefined; refused?: boolean | undefined }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.rpc("payout_transfer_apply", {
     _id: id, _environment: environment, _status: o.status,
@@ -77,5 +88,5 @@ export async function applyPawaPayOutcome(id: string, environment: PawaPayEnviro
     ...(o.failureCode ? { _failure_code: o.failureCode } : {}), ...(o.failureMessage ? { _failure_message: o.failureMessage } : {}),
   });
   if (error) throw new Error(error.message);
-  return z.object({ found: z.boolean(), status: z.string().optional() }).passthrough().parse(data);
+  return z.object({ found: z.boolean(), status: z.string().optional(), refused: z.boolean().optional() }).passthrough().parse(data);
 }

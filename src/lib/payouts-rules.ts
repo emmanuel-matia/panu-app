@@ -26,7 +26,7 @@ export function payoutMethodsFor(countryCode: string | null | undefined) {
   return isAfricanCountry(countryCode) ? PAYOUT_METHODS : PAYOUT_METHODS.filter((m) => m.value === "bank_transfer");
 }
 export const PAYOUT_STATUS_LABELS: Record<string, string> = {
-  requested: "En cours de vérification", approved: "Approuvée, versement à venir", blocked: "Bloquée temporairement", processing: "Paiement lancé", paid: "Payée", rejected: "Refusée", cancelled: "Annulée",
+  requested: "En cours de vérification", approved: "Approuvée, versement à venir", blocked: "Bloquée temporairement", processing: "Paiement lancé", paid: "Payée", rejected: "Refusée", cancelled: "Annulée", failed: "Versement échoué",
 };
 /** A request in one of these states reserves its amount and forbids a second one. */
 export const PAYOUT_OPEN_STATUSES = ["requested", "approved", "blocked", "processing"] as const;
