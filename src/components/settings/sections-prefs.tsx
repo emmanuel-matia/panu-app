@@ -132,7 +132,7 @@ export function AccessibilityPrefs() {
 
 export function TabBarPrefs() {
   const { prefs, save } = useSave();
-  const LABELS: Record<TabExtra, string> = { messages: "Messages", notifications: "Notifications", marketplace: "Marketplace", formations: "Formations" };
+  const LABELS: Record<TabExtra, string> = { messages: "Messages", notifications: "Notifications", marketplace: "PANU Market", formations: "Formations" };
   function toggle(id: TabExtra) {
     const on = prefs.tab_extras.includes(id);
     if (!on && prefs.tab_extras.length >= MAX_TAB_EXTRAS) {

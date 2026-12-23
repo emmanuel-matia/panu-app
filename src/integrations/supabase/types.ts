@@ -2470,6 +2470,792 @@ export type Database = {
           },
         ]
       }
+      market_cart_items: {
+        Row: {
+          color: string
+          created_at: string
+          id: string
+          product_id: string
+          quantity: number
+          size: string
+          user_id: string
+          variant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          created_at?: string
+          id?: string
+          product_id: string
+          quantity: number
+          size?: string
+          user_id: string
+          variant_id?: string | null
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          id?: string
+          product_id?: string
+          quantity?: number
+          size?: string
+          user_id?: string
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_cart_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "market_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_cart_items_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_cart_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "market_product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_categories: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          position?: number
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          position?: number
+        }
+        Relationships: []
+      }
+      market_favorites: {
+        Row: {
+          created_at: string
+          product_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          product_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          product_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_favorites_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "market_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_favorites_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_order_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: string
+          note: string
+          order_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string
+          order_id: string
+          status: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string
+          order_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_order_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "market_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_order_items: {
+        Row: {
+          color: string
+          id: string
+          image_path: string | null
+          name: string
+          order_id: string
+          product_id: string | null
+          quantity: number
+          size: string
+          unit_minor: number
+          variant_id: string | null
+          variant_label: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          id?: string
+          image_path?: string | null
+          name: string
+          order_id: string
+          product_id?: string | null
+          quantity: number
+          size?: string
+          unit_minor: number
+          variant_id?: string | null
+          variant_label?: string
+        }
+        Update: {
+          color?: string
+          id?: string
+          image_path?: string | null
+          name?: string
+          order_id?: string
+          product_id?: string | null
+          quantity?: number
+          size?: string
+          unit_minor?: number
+          variant_id?: string | null
+          variant_label?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "market_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "market_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_order_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "market_product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_orders: {
+        Row: {
+          buyer_id: string | null
+          buyer_note: string
+          checkout_id: string
+          commission_bps: number
+          commission_minor: number
+          created_at: string
+          currency: string
+          delivery_fee_minor: number
+          delivery_method: string
+          id: string
+          number: string
+          paid_at: string | null
+          payment_method: string
+          received_at: string | null
+          recipient_address: string
+          recipient_city: string
+          recipient_name: string
+          recipient_phone: string
+          seller_id: string | null
+          status: string
+          store_id: string | null
+          store_name: string
+          subtotal_minor: number
+          total_minor: number
+          tracking: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_id?: string | null
+          buyer_note?: string
+          checkout_id: string
+          commission_bps: number
+          commission_minor: number
+          created_at?: string
+          currency: string
+          delivery_fee_minor?: number
+          delivery_method: string
+          id?: string
+          number: string
+          paid_at?: string | null
+          payment_method?: string
+          received_at?: string | null
+          recipient_address?: string
+          recipient_city?: string
+          recipient_name: string
+          recipient_phone: string
+          seller_id?: string | null
+          status?: string
+          store_id?: string | null
+          store_name: string
+          subtotal_minor: number
+          total_minor: number
+          tracking?: string
+          updated_at?: string
+        }
+        Update: {
+          buyer_id?: string | null
+          buyer_note?: string
+          checkout_id?: string
+          commission_bps?: number
+          commission_minor?: number
+          created_at?: string
+          currency?: string
+          delivery_fee_minor?: number
+          delivery_method?: string
+          id?: string
+          number?: string
+          paid_at?: string | null
+          payment_method?: string
+          received_at?: string | null
+          recipient_address?: string
+          recipient_city?: string
+          recipient_name?: string
+          recipient_phone?: string
+          seller_id?: string | null
+          status?: string
+          store_id?: string | null
+          store_name?: string
+          subtotal_minor?: number
+          total_minor?: number
+          tracking?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_orders_buyer_id_fkey"
+            columns: ["buyer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_orders_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_orders_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "market_stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_payments: {
+        Row: {
+          amount_minor: number
+          buyer_id: string | null
+          created_at: string
+          currency: string
+          exponent: number
+          external_reference: string | null
+          id: string
+          order_id: string
+          paid_at: string | null
+          provider: string
+          refunded_at: string | null
+          session_id: string | null
+          session_url: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          buyer_id?: string | null
+          created_at?: string
+          currency: string
+          exponent?: number
+          external_reference?: string | null
+          id?: string
+          order_id: string
+          paid_at?: string | null
+          provider: string
+          refunded_at?: string | null
+          session_id?: string | null
+          session_url?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_minor?: number
+          buyer_id?: string | null
+          created_at?: string
+          currency?: string
+          exponent?: number
+          external_reference?: string | null
+          id?: string
+          order_id?: string
+          paid_at?: string | null
+          provider?: string
+          refunded_at?: string | null
+          session_id?: string | null
+          session_url?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_payments_buyer_id_fkey"
+            columns: ["buyer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_payments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "market_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_product_images: {
+        Row: {
+          id: string
+          path: string
+          position: number
+          product_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          path: string
+          position?: number
+          product_id: string
+        }
+        Update: {
+          id?: string
+          path?: string
+          position?: number
+          product_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "market_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_product_variants: {
+        Row: {
+          id: string
+          label: string
+          position: number
+          price_minor: number | null
+          product_id: string
+          stock: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          label: string
+          position?: number
+          price_minor?: number | null
+          product_id: string
+          stock?: number
+        }
+        Update: {
+          id?: string
+          label?: string
+          position?: number
+          price_minor?: number | null
+          product_id?: string
+          stock?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "market_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_products: {
+        Row: {
+          category_id: string | null
+          colors: string[]
+          condition: string
+          created_at: string
+          currency: string
+          delivery_note: string
+          description: string
+          hidden_at: string | null
+          hidden_by: string | null
+          hidden_reason: string | null
+          id: string
+          name: string
+          price_minor: number
+          promo_minor: number | null
+          sizes: string[]
+          sku: string
+          status: string
+          stock: number
+          store_id: string
+          updated_at: string
+          video_path: string | null
+          views: number
+        }
+        ComputedFields: never
+        Insert: {
+          category_id?: string | null
+          colors?: string[]
+          condition?: string
+          created_at?: string
+          currency: string
+          delivery_note?: string
+          description?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
+          id?: string
+          name: string
+          price_minor: number
+          promo_minor?: number | null
+          sizes?: string[]
+          sku?: string
+          status?: string
+          stock?: number
+          store_id: string
+          updated_at?: string
+          video_path?: string | null
+          views?: number
+        }
+        Update: {
+          category_id?: string | null
+          colors?: string[]
+          condition?: string
+          created_at?: string
+          currency?: string
+          delivery_note?: string
+          description?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
+          id?: string
+          name?: string
+          price_minor?: number
+          promo_minor?: number | null
+          sizes?: string[]
+          sku?: string
+          status?: string
+          stock?: number
+          store_id?: string
+          updated_at?: string
+          video_path?: string | null
+          views?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_products_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "market_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_products_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "market_stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_reports: {
+        Row: {
+          created_at: string
+          details: string
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          product_id: string | null
+          reason: string
+          reporter_id: string | null
+          resolution_note: string | null
+          status: string
+          store_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          details?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          product_id?: string | null
+          reason: string
+          reporter_id?: string | null
+          resolution_note?: string | null
+          status?: string
+          store_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          details?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          product_id?: string | null
+          reason?: string
+          reporter_id?: string | null
+          resolution_note?: string | null
+          status?: string
+          store_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_reports_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "market_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_reports_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "market_stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_reviews: {
+        Row: {
+          buyer_id: string
+          comment: string
+          created_at: string
+          id: string
+          product_id: string
+          rating: number
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_id: string
+          comment?: string
+          created_at?: string
+          id?: string
+          product_id: string
+          rating: number
+        }
+        Update: {
+          buyer_id?: string
+          comment?: string
+          created_at?: string
+          id?: string
+          product_id?: string
+          rating?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_reviews_buyer_id_fkey"
+            columns: ["buyer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_reviews_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "market_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      market_settings: {
+        Row: {
+          commission_bps: number
+          id: boolean
+          online_enabled: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          commission_bps?: number
+          id?: boolean
+          online_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          commission_bps?: number
+          id?: boolean
+          online_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      market_stores: {
+        Row: {
+          address: string
+          category_id: string | null
+          city: string
+          country: string
+          cover_path: string | null
+          created_at: string
+          currency: string
+          delivers: boolean
+          delivery_fee_minor: number
+          delivery_info: string
+          description: string
+          email: string
+          id: string
+          logo_path: string | null
+          name: string
+          owner_id: string
+          phone: string
+          pickup: boolean
+          reviewed_at: string | null
+          reviewed_by: string | null
+          slug: string
+          status: string
+          status_reason: string | null
+          updated_at: string
+          whatsapp: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          category_id?: string | null
+          city?: string
+          country?: string
+          cover_path?: string | null
+          created_at?: string
+          currency?: string
+          delivers?: boolean
+          delivery_fee_minor?: number
+          delivery_info?: string
+          description?: string
+          email?: string
+          id?: string
+          logo_path?: string | null
+          name: string
+          owner_id: string
+          phone?: string
+          pickup?: boolean
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          slug: string
+          status?: string
+          status_reason?: string | null
+          updated_at?: string
+          whatsapp?: string
+        }
+        Update: {
+          address?: string
+          category_id?: string | null
+          city?: string
+          country?: string
+          cover_path?: string | null
+          created_at?: string
+          currency?: string
+          delivers?: boolean
+          delivery_fee_minor?: number
+          delivery_info?: string
+          description?: string
+          email?: string
+          id?: string
+          logo_path?: string | null
+          name?: string
+          owner_id?: string
+          phone?: string
+          pickup?: boolean
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          slug?: string
+          status?: string
+          status_reason?: string | null
+          updated_at?: string
+          whatsapp?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_stores_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "market_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "market_stores_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       moderation_flags: {
         Row: {
           author_id: string
@@ -5966,6 +6752,135 @@ export type Database = {
         Args: { _phone: string }
         Returns: undefined
       }
+      market_admin: { Args: { _kind: string; _status?: string }; Returns: Json }
+      market_admin_category: {
+        Args: {
+          _active: boolean
+          _id: string
+          _name: string
+          _position: number
+        }
+        Returns: undefined
+      }
+      market_admin_commission: { Args: { _bps: number }; Returns: undefined }
+      market_admin_online: { Args: { _on: boolean }; Returns: undefined }
+      market_admin_payments: { Args: Record<PropertyKey, never>; Returns: Json }
+      market_admin_product: {
+        Args: { _hidden: boolean; _id: string; _reason?: string }
+        Returns: undefined
+      }
+      market_admin_report: {
+        Args: { _id: string; _note: string }
+        Returns: undefined
+      }
+      market_admin_store: {
+        Args: { _action: string; _id: string; _reason?: string }
+        Returns: undefined
+      }
+      market_card: { Args: { _pid: string; _viewer: string }; Returns: Json }
+      market_cart: { Args: Record<PropertyKey, never>; Returns: Json }
+      market_cart_set: {
+        Args: {
+          _color: string
+          _product: string
+          _quantity: number
+          _size: string
+          _variant: string
+        }
+        Returns: Json
+      }
+      market_catalogue: { Args: { _f?: Json }; Returns: Json }
+      market_checkout: { Args: { _p: Json }; Returns: Json }
+      market_checkout_online: { Args: { _p: Json }; Returns: Json }
+      market_favorite_set: {
+        Args: { _on: boolean; _product: string }
+        Returns: undefined
+      }
+      market_member: { Args: Record<PropertyKey, never>; Returns: string }
+      market_order_action: {
+        Args: { _action: string; _id: string; _note?: string }
+        Returns: Json
+      }
+      market_order_json: { Args: { _oid: string }; Returns: Json }
+      market_orders_list: { Args: { _role: string }; Returns: Json }
+      market_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      market_own_path: {
+        Args: { _path: string; _uid: string }
+        Returns: boolean
+      }
+      market_pay_access: { Args: Record<PropertyKey, never>; Returns: string }
+      market_pay_begin: {
+        Args: { _order: string; _provider: string; _uid: string }
+        Returns: {
+          amount_minor: number
+          buyer_id: string | null
+          created_at: string
+          currency: string
+          exponent: number
+          external_reference: string | null
+          id: string
+          order_id: string
+          paid_at: string | null
+          provider: string
+          refunded_at: string | null
+          session_id: string | null
+          session_url: string | null
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "market_payments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      market_pay_mode: { Args: { _uid: string }; Returns: string }
+      market_pay_refund: {
+        Args: { _id: string; _provider: string; _reference: string }
+        Returns: boolean
+      }
+      market_pay_session: {
+        Args: { _id: string; _session_id: string; _url: string }
+        Returns: undefined
+      }
+      market_pay_settle: {
+        Args: {
+          _amount_minor: number
+          _currency: string
+          _id: string
+          _provider: string
+          _reference: string
+        }
+        Returns: boolean
+      }
+      market_pay_state: {
+        Args: { _id: string; _provider: string; _state: string }
+        Returns: undefined
+      }
+      market_product: { Args: { _id: string }; Returns: Json }
+      market_product_save: { Args: { _p: Json }; Returns: string }
+      market_product_set: {
+        Args: { _action: string; _id: string; _value?: number }
+        Returns: undefined
+      }
+      market_report: {
+        Args: {
+          _details: string
+          _product: string
+          _reason: string
+          _store: string
+        }
+        Returns: undefined
+      }
+      market_review_save: {
+        Args: { _comment: string; _product: string; _rating: number }
+        Returns: undefined
+      }
+      market_seller: { Args: Record<PropertyKey, never>; Returns: Json }
+      market_seller_revenue: { Args: Record<PropertyKey, never>; Returns: Json }
+      market_store_public: { Args: { _slug: string }; Returns: Json }
+      market_store_save: { Args: { _p: Json }; Returns: Json }
       match_contacts: {
         Args: { _numbers: string[] }
         Returns: {

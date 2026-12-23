@@ -43,11 +43,11 @@ export function optKeyMode(key: string | undefined): OptKeyMode {
   return value.startsWith("sk_test_") ? "test" : value.startsWith("sk_live_") ? "live" : "missing";
 }
 
-export type OptKind = "coin" | "boost" | "plan";
+export type OptKind = "coin" | "boost" | "plan" | "market";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 export function optReference(kind: OptKind, id: string): string { return `PANU-${kind.toUpperCase()}-${id}`; }
 export function parseOptReference(reference: unknown): { kind: OptKind; id: string } | null {
-  const match = typeof reference === "string" ? new RegExp(`^PANU-(COIN|BOOST|PLAN)-(${UUID})$`).exec(reference) : null;
+  const match = typeof reference === "string" ? new RegExp(`^PANU-(COIN|BOOST|PLAN|MARKET)-(${UUID})$`).exec(reference) : null;
   return match?.[1] && match[2] ? { kind: match[1].toLowerCase() as OptKind, id: match[2] } : null;
 }
 export function sessionIdFromUrl(url: string | null | undefined, mode: OptMode = "test"): string | null {

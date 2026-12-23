@@ -615,3 +615,10 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [ ] Attend pawaPay : versements sortants non activés sur le compte réel, soldes à 0, rappels signés désactivés ; aucun versement réel envoyé à ce jour.
 - [ ] Écran du fondateur pour suspendre tous les retraits (la commande existe côté serveur, sans bouton).
 - [ ] Sans prestataire à ce jour : Afrimoney, Illicocash, virement bancaire (versés à la main), carte bancaire et retrait cash (fermés).
+
+## PANU Market (demandé le 23 déc. 2026)
+- [x] Base : boutiques, produits, photos, variantes, catégories, favoris, panier, commandes par vendeur, avis, signalements, commission (10 %, choisie par le fondateur).
+- [ ] Écrans : accueil du Market, fiche produit, boutique publique, panier et commande, mes commandes, espace vendeur, administration.
+- [ ] Paiement en ligne des commandes via OPTGateway (choisi par le fondateur le 23 déc. 2026) : session de paiement par commande, « Payée » seulement sur confirmation du prestataire, interrupteur du fondateur.
+- [ ] Notifications des commandes dans la cloche PANU.
+- [ ] Reversement aux vendeurs : attend un prestataire de versement réellement activé.

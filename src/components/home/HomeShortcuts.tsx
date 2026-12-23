@@ -7,7 +7,7 @@ import { useSettings } from "@/hooks/useSettings";
 const EXTRA = {
   messages: { to: "/messages", label: "Messages" },
   notifications: { to: "/notifications", label: "Notifications" },
-  marketplace: { to: "/marketplace", label: "Marketplace" },
+  marketplace: { to: "/marketplace", label: "PANU Market" },
   formations: { to: "/formations", label: "Formations" },
 } as const;
 const tile = "flex h-auto min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-surface px-0.5 py-1.5 text-foreground hover:bg-muted";
@@ -31,7 +31,7 @@ export function HomeShortcuts({ trending }: { trending: boolean }) {
             <DropdownMenuLabel>Les espaces PANU</DropdownMenuLabel>
             <DropdownMenuItem asChild><Link to="/assistant"><Bot /> Assistant IA</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/creer/montage"><Clapperboard /> Studio de montage</Link></DropdownMenuItem>
-            <DropdownMenuItem asChild><Link to="/marketplace"><ShoppingBag /> Marketplace</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/marketplace"><ShoppingBag /> PANU Market</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/formations"><GraduationCap /> Formations</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/decouvrir" search={{ categorie: "Afrique" }}>Afrique</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/decouvrir" search={{ categorie: "Business" }}>Business</Link></DropdownMenuItem>

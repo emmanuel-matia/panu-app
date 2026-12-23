@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Star } from "lucide-react";
+import { ChevronRight, Star, Store } from "lucide-react";
 
 import { ActionButton } from "@/components/common/ActionButton";
 import { useSettings } from "@/hooks/useSettings";
@@ -61,6 +61,14 @@ function OwnerTools() {
         <span className="min-w-0">
           <span className="block font-display text-base leading-tight font-bold text-foreground">Espace Créateur</span>
           <span className="block truncate text-xs text-muted-foreground">Accédez à tous vos outils professionnels</span>
+        </span>
+        <ChevronRight className="size-5 text-muted-foreground" aria-hidden="true" />
+      </Link>
+      <Link to="/marketplace/vendre" className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-3 hover:bg-muted">
+        <span className="flex size-10 items-center justify-center rounded-xl border border-border text-electric"><Store className="size-5" /></span>
+        <span className="min-w-0">
+          <span className="block font-display text-base leading-tight font-bold text-foreground">Ma boutique</span>
+          <span className="block truncate text-xs text-muted-foreground">Vendez vos produits sur PANU Market</span>
         </span>
         <ChevronRight className="size-5 text-muted-foreground" aria-hidden="true" />
       </Link>

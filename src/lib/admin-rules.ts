@@ -59,7 +59,7 @@ export type AdminTab =
   | "apercu" | "audience" | "utilisateurs" | "certifications" | "administrateurs"
   | "videos" | "commentaires" | "signalements" | "suppressions"
   | "cadeaux" | "coins" | "passerelle" | "tresorerie" | "paiements" | "abonnements"
-  | "ia" | "integrite" | "notifications" | "modeles" | "partage" | "journal";
+  | "market" | "ia" | "integrite" | "notifications" | "modeles" | "partage" | "journal";
 
 /** Qui ouvre une rubrique : le fondateur seul, toute l'équipe, ou une permission précise. */
 type TabAccess = "founder" | "staff" | AdminPermission;
@@ -90,6 +90,7 @@ export const ADMIN_GROUPS: { title: string; tabs: { id: AdminTab; label: string;
     { id: "paiements", label: "Revenus et retraits", access: "founder" },
     { id: "abonnements", label: "Offres des comptes", access: "founder" },
   ] },
+  { title: "PANU Market", tabs: [{ id: "market", label: "Boutiques, produits et commandes", access: "staff" }] },
   { title: "Paramètres système", tabs: [
     { id: "ia", label: "Fournisseurs IA", access: "founder" },
     { id: "integrite", label: "Sécurité Android", access: "founder" },

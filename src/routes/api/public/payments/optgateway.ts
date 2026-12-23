@@ -30,6 +30,13 @@ export const Route = createFileRoute("/api/public/payments/optgateway")({
         if (!subscription) return Response.json({ received: true, handled: false });
         if (event.type === "payment.refunded") await syncPlanRefund(subscription);
         else await syncPlan(subscription);
+      } else if (target.kind === "market") {
+        const { loadMarketPayment, syncMarketPayment, syncMarketRefund } = await import("@/lib/market-pay.server");
+        const payment = await loadMarketPayment(target.id);
+        if (!payment) return Response.json({ received: true, handled: false });
+        // The message only rings: the order becomes paid or refunded after PANU re-reads the payment at OPTGateway.
+        if (event.type === "payment.refunded") await syncMarketRefund(payment);
+        else await syncMarketPayment(payment);
       } else {
         const { loadBoost, syncBoost } = await import("@/lib/boost.server");
         const campaign = await loadBoost(target.id);

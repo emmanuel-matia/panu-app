@@ -77,11 +77,18 @@ import { Route as AuthenticatedEspaceCreateurPortefeuilleRouteImport } from './r
 import { Route as AuthenticatedEspaceCreateurRevenusRouteImport } from './routes/_authenticated/espace-createur_.revenus'
 import { Route as AuthenticatedEspaceCreateurSourcesRouteImport } from './routes/_authenticated/espace-createur_.sources'
 import { Route as AuthenticatedEspaceCreateurStatistiquesRouteImport } from './routes/_authenticated/espace-createur_.statistiques'
+import { Route as AuthenticatedMarketplaceCommandesRouteImport } from './routes/_authenticated/marketplace_.commandes'
+import { Route as AuthenticatedMarketplaceFavorisRouteImport } from './routes/_authenticated/marketplace_.favoris'
+import { Route as AuthenticatedMarketplacePanierRouteImport } from './routes/_authenticated/marketplace_.panier'
+import { Route as AuthenticatedMarketplaceVendreRouteImport } from './routes/_authenticated/marketplace_.vendre'
 import { Route as AuthenticatedParametresSectionRouteImport } from './routes/_authenticated/parametres_.$section'
 import { Route as AuthenticatedProfilModifierRouteImport } from './routes/_authenticated/profil_.modifier'
 import { Route as ApiPublicLiveLeaveRouteImport } from './routes/api/public/live-leave'
+import { Route as MarketplaceBoutiqueSlugRouteImport } from './routes/marketplace_.boutique.$slug'
+import { Route as MarketplaceProduitIdRouteImport } from './routes/marketplace_.produit.$id'
 import { Route as AuthenticatedAdminAudienceListeRouteImport } from './routes/_authenticated/admin_.audience.$liste'
 import { Route as AuthenticatedCreerModeleSlugRouteImport } from './routes/_authenticated/creer_.modele.$slug'
+import { Route as AuthenticatedMarketplaceVendreProduitRouteImport } from './routes/_authenticated/marketplace_.vendre_.produit'
 import { Route as ApiPublicCoinsPlayRefundsRouteImport } from './routes/api/public/coins/play-refunds'
 import { Route as ApiPublicModerationRunRouteImport } from './routes/api/public/moderation/run'
 import { Route as ApiPublicOgPostIdRouteImport } from './routes/api/public/og.$postId'
@@ -451,6 +458,30 @@ const AuthenticatedEspaceCreateurStatistiquesRoute =
     path: '/espace-createur/statistiques',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedMarketplaceCommandesRoute =
+  AuthenticatedMarketplaceCommandesRouteImport.update({
+    id: '/marketplace_/commandes',
+    path: '/marketplace/commandes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMarketplaceFavorisRoute =
+  AuthenticatedMarketplaceFavorisRouteImport.update({
+    id: '/marketplace_/favoris',
+    path: '/marketplace/favoris',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMarketplacePanierRoute =
+  AuthenticatedMarketplacePanierRouteImport.update({
+    id: '/marketplace_/panier',
+    path: '/marketplace/panier',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMarketplaceVendreRoute =
+  AuthenticatedMarketplaceVendreRouteImport.update({
+    id: '/marketplace_/vendre',
+    path: '/marketplace/vendre',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedParametresSectionRoute =
   AuthenticatedParametresSectionRouteImport.update({
     id: '/parametres_/$section',
@@ -468,6 +499,16 @@ const ApiPublicLiveLeaveRoute = ApiPublicLiveLeaveRouteImport.update({
   path: '/api/public/live-leave',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MarketplaceBoutiqueSlugRoute = MarketplaceBoutiqueSlugRouteImport.update({
+  id: '/marketplace_/boutique/$slug',
+  path: '/marketplace/boutique/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketplaceProduitIdRoute = MarketplaceProduitIdRouteImport.update({
+  id: '/marketplace_/produit/$id',
+  path: '/marketplace/produit/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminAudienceListeRoute =
   AuthenticatedAdminAudienceListeRouteImport.update({
     id: '/admin_/audience/$liste',
@@ -478,6 +519,12 @@ const AuthenticatedCreerModeleSlugRoute =
   AuthenticatedCreerModeleSlugRouteImport.update({
     id: '/creer_/modele/$slug',
     path: '/creer/modele/$slug',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMarketplaceVendreProduitRoute =
+  AuthenticatedMarketplaceVendreProduitRouteImport.update({
+    id: '/marketplace_/vendre_/produit',
+    path: '/marketplace/vendre/produit',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const ApiPublicCoinsPlayRefundsRoute =
@@ -614,11 +661,18 @@ export interface FileRoutesByFullPath {
   '/espace-createur/revenus': typeof AuthenticatedEspaceCreateurRevenusRoute
   '/espace-createur/sources': typeof AuthenticatedEspaceCreateurSourcesRoute
   '/espace-createur/statistiques': typeof AuthenticatedEspaceCreateurStatistiquesRoute
+  '/marketplace/commandes': typeof AuthenticatedMarketplaceCommandesRoute
+  '/marketplace/favoris': typeof AuthenticatedMarketplaceFavorisRoute
+  '/marketplace/panier': typeof AuthenticatedMarketplacePanierRoute
+  '/marketplace/vendre': typeof AuthenticatedMarketplaceVendreRoute
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
+  '/marketplace/boutique/$slug': typeof MarketplaceBoutiqueSlugRoute
+  '/marketplace/produit/$id': typeof MarketplaceProduitIdRoute
   '/admin/audience/$liste': typeof AuthenticatedAdminAudienceListeRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
+  '/marketplace/vendre/produit': typeof AuthenticatedMarketplaceVendreProduitRoute
   '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
@@ -700,11 +754,18 @@ export interface FileRoutesByTo {
   '/espace-createur/revenus': typeof AuthenticatedEspaceCreateurRevenusRoute
   '/espace-createur/sources': typeof AuthenticatedEspaceCreateurSourcesRoute
   '/espace-createur/statistiques': typeof AuthenticatedEspaceCreateurStatistiquesRoute
+  '/marketplace/commandes': typeof AuthenticatedMarketplaceCommandesRoute
+  '/marketplace/favoris': typeof AuthenticatedMarketplaceFavorisRoute
+  '/marketplace/panier': typeof AuthenticatedMarketplacePanierRoute
+  '/marketplace/vendre': typeof AuthenticatedMarketplaceVendreRoute
   '/parametres/$section': typeof AuthenticatedParametresSectionRoute
   '/profil/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
+  '/marketplace/boutique/$slug': typeof MarketplaceBoutiqueSlugRoute
+  '/marketplace/produit/$id': typeof MarketplaceProduitIdRoute
   '/admin/audience/$liste': typeof AuthenticatedAdminAudienceListeRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
+  '/marketplace/vendre/produit': typeof AuthenticatedMarketplaceVendreProduitRoute
   '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
@@ -788,11 +849,18 @@ export interface FileRoutesById {
   '/_authenticated/espace-createur_/revenus': typeof AuthenticatedEspaceCreateurRevenusRoute
   '/_authenticated/espace-createur_/sources': typeof AuthenticatedEspaceCreateurSourcesRoute
   '/_authenticated/espace-createur_/statistiques': typeof AuthenticatedEspaceCreateurStatistiquesRoute
+  '/_authenticated/marketplace_/commandes': typeof AuthenticatedMarketplaceCommandesRoute
+  '/_authenticated/marketplace_/favoris': typeof AuthenticatedMarketplaceFavorisRoute
+  '/_authenticated/marketplace_/panier': typeof AuthenticatedMarketplacePanierRoute
+  '/_authenticated/marketplace_/vendre': typeof AuthenticatedMarketplaceVendreRoute
   '/_authenticated/parametres_/$section': typeof AuthenticatedParametresSectionRoute
   '/_authenticated/profil_/modifier': typeof AuthenticatedProfilModifierRoute
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
+  '/marketplace_/boutique/$slug': typeof MarketplaceBoutiqueSlugRoute
+  '/marketplace_/produit/$id': typeof MarketplaceProduitIdRoute
   '/_authenticated/admin_/audience/$liste': typeof AuthenticatedAdminAudienceListeRoute
   '/_authenticated/creer_/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
+  '/_authenticated/marketplace_/vendre_/produit': typeof AuthenticatedMarketplaceVendreProduitRoute
   '/api/public/coins/play-refunds': typeof ApiPublicCoinsPlayRefundsRoute
   '/api/public/moderation/run': typeof ApiPublicModerationRunRoute
   '/api/public/og/$postId': typeof ApiPublicOgPostIdRoute
@@ -876,11 +944,18 @@ export interface FileRouteTypes {
     | '/espace-createur/revenus'
     | '/espace-createur/sources'
     | '/espace-createur/statistiques'
+    | '/marketplace/commandes'
+    | '/marketplace/favoris'
+    | '/marketplace/panier'
+    | '/marketplace/vendre'
     | '/parametres/$section'
     | '/profil/modifier'
     | '/api/public/live-leave'
+    | '/marketplace/boutique/$slug'
+    | '/marketplace/produit/$id'
     | '/admin/audience/$liste'
     | '/creer/modele/$slug'
+    | '/marketplace/vendre/produit'
     | '/api/public/coins/play-refunds'
     | '/api/public/moderation/run'
     | '/api/public/og/$postId'
@@ -962,11 +1037,18 @@ export interface FileRouteTypes {
     | '/espace-createur/revenus'
     | '/espace-createur/sources'
     | '/espace-createur/statistiques'
+    | '/marketplace/commandes'
+    | '/marketplace/favoris'
+    | '/marketplace/panier'
+    | '/marketplace/vendre'
     | '/parametres/$section'
     | '/profil/modifier'
     | '/api/public/live-leave'
+    | '/marketplace/boutique/$slug'
+    | '/marketplace/produit/$id'
     | '/admin/audience/$liste'
     | '/creer/modele/$slug'
+    | '/marketplace/vendre/produit'
     | '/api/public/coins/play-refunds'
     | '/api/public/moderation/run'
     | '/api/public/og/$postId'
@@ -1049,11 +1131,18 @@ export interface FileRouteTypes {
     | '/_authenticated/espace-createur_/revenus'
     | '/_authenticated/espace-createur_/sources'
     | '/_authenticated/espace-createur_/statistiques'
+    | '/_authenticated/marketplace_/commandes'
+    | '/_authenticated/marketplace_/favoris'
+    | '/_authenticated/marketplace_/panier'
+    | '/_authenticated/marketplace_/vendre'
     | '/_authenticated/parametres_/$section'
     | '/_authenticated/profil_/modifier'
     | '/api/public/live-leave'
+    | '/marketplace_/boutique/$slug'
+    | '/marketplace_/produit/$id'
     | '/_authenticated/admin_/audience/$liste'
     | '/_authenticated/creer_/modele/$slug'
+    | '/_authenticated/marketplace_/vendre_/produit'
     | '/api/public/coins/play-refunds'
     | '/api/public/moderation/run'
     | '/api/public/og/$postId'
@@ -1103,6 +1192,8 @@ export interface RootRouteChildren {
   ModelesIndexRoute: typeof ModelesIndexRoute
   SportIndexRoute: typeof SportIndexRoute
   ApiPublicLiveLeaveRoute: typeof ApiPublicLiveLeaveRoute
+  MarketplaceBoutiqueSlugRoute: typeof MarketplaceBoutiqueSlugRoute
+  MarketplaceProduitIdRoute: typeof MarketplaceProduitIdRoute
   ApiPublicCoinsPlayRefundsRoute: typeof ApiPublicCoinsPlayRefundsRoute
   ApiPublicModerationRunRoute: typeof ApiPublicModerationRunRoute
   ApiPublicOgPostIdRoute: typeof ApiPublicOgPostIdRoute
@@ -1595,6 +1686,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEspaceCreateurStatistiquesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/marketplace_/commandes': {
+      id: '/_authenticated/marketplace_/commandes'
+      path: '/marketplace/commandes'
+      fullPath: '/marketplace/commandes'
+      preLoaderRoute: typeof AuthenticatedMarketplaceCommandesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/marketplace_/favoris': {
+      id: '/_authenticated/marketplace_/favoris'
+      path: '/marketplace/favoris'
+      fullPath: '/marketplace/favoris'
+      preLoaderRoute: typeof AuthenticatedMarketplaceFavorisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/marketplace_/panier': {
+      id: '/_authenticated/marketplace_/panier'
+      path: '/marketplace/panier'
+      fullPath: '/marketplace/panier'
+      preLoaderRoute: typeof AuthenticatedMarketplacePanierRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/marketplace_/vendre': {
+      id: '/_authenticated/marketplace_/vendre'
+      path: '/marketplace/vendre'
+      fullPath: '/marketplace/vendre'
+      preLoaderRoute: typeof AuthenticatedMarketplaceVendreRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/parametres_/$section': {
       id: '/_authenticated/parametres_/$section'
       path: '/parametres/$section'
@@ -1616,6 +1735,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLiveLeaveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/marketplace_/boutique/$slug': {
+      id: '/marketplace_/boutique/$slug'
+      path: '/marketplace/boutique/$slug'
+      fullPath: '/marketplace/boutique/$slug'
+      preLoaderRoute: typeof MarketplaceBoutiqueSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketplace_/produit/$id': {
+      id: '/marketplace_/produit/$id'
+      path: '/marketplace/produit/$id'
+      fullPath: '/marketplace/produit/$id'
+      preLoaderRoute: typeof MarketplaceProduitIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin_/audience/$liste': {
       id: '/_authenticated/admin_/audience/$liste'
       path: '/admin/audience/$liste'
@@ -1628,6 +1761,13 @@ declare module '@tanstack/react-router' {
       path: '/creer/modele/$slug'
       fullPath: '/creer/modele/$slug'
       preLoaderRoute: typeof AuthenticatedCreerModeleSlugRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/marketplace_/vendre_/produit': {
+      id: '/_authenticated/marketplace_/vendre_/produit'
+      path: '/marketplace/vendre/produit'
+      fullPath: '/marketplace/vendre/produit'
+      preLoaderRoute: typeof AuthenticatedMarketplaceVendreProduitRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/public/coins/play-refunds': {
@@ -1753,10 +1893,15 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEspaceCreateurRevenusRoute: typeof AuthenticatedEspaceCreateurRevenusRoute
   AuthenticatedEspaceCreateurSourcesRoute: typeof AuthenticatedEspaceCreateurSourcesRoute
   AuthenticatedEspaceCreateurStatistiquesRoute: typeof AuthenticatedEspaceCreateurStatistiquesRoute
+  AuthenticatedMarketplaceCommandesRoute: typeof AuthenticatedMarketplaceCommandesRoute
+  AuthenticatedMarketplaceFavorisRoute: typeof AuthenticatedMarketplaceFavorisRoute
+  AuthenticatedMarketplacePanierRoute: typeof AuthenticatedMarketplacePanierRoute
+  AuthenticatedMarketplaceVendreRoute: typeof AuthenticatedMarketplaceVendreRoute
   AuthenticatedParametresSectionRoute: typeof AuthenticatedParametresSectionRoute
   AuthenticatedProfilModifierRoute: typeof AuthenticatedProfilModifierRoute
   AuthenticatedAdminAudienceListeRoute: typeof AuthenticatedAdminAudienceListeRoute
   AuthenticatedCreerModeleSlugRoute: typeof AuthenticatedCreerModeleSlugRoute
+  AuthenticatedMarketplaceVendreProduitRoute: typeof AuthenticatedMarketplaceVendreProduitRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1803,10 +1948,17 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedEspaceCreateurSourcesRoute,
   AuthenticatedEspaceCreateurStatistiquesRoute:
     AuthenticatedEspaceCreateurStatistiquesRoute,
+  AuthenticatedMarketplaceCommandesRoute:
+    AuthenticatedMarketplaceCommandesRoute,
+  AuthenticatedMarketplaceFavorisRoute: AuthenticatedMarketplaceFavorisRoute,
+  AuthenticatedMarketplacePanierRoute: AuthenticatedMarketplacePanierRoute,
+  AuthenticatedMarketplaceVendreRoute: AuthenticatedMarketplaceVendreRoute,
   AuthenticatedParametresSectionRoute: AuthenticatedParametresSectionRoute,
   AuthenticatedProfilModifierRoute: AuthenticatedProfilModifierRoute,
   AuthenticatedAdminAudienceListeRoute: AuthenticatedAdminAudienceListeRoute,
   AuthenticatedCreerModeleSlugRoute: AuthenticatedCreerModeleSlugRoute,
+  AuthenticatedMarketplaceVendreProduitRoute:
+    AuthenticatedMarketplaceVendreProduitRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -1847,6 +1999,8 @@ const rootRouteChildren: RootRouteChildren = {
   ModelesIndexRoute: ModelesIndexRoute,
   SportIndexRoute: SportIndexRoute,
   ApiPublicLiveLeaveRoute: ApiPublicLiveLeaveRoute,
+  MarketplaceBoutiqueSlugRoute: MarketplaceBoutiqueSlugRoute,
+  MarketplaceProduitIdRoute: MarketplaceProduitIdRoute,
   ApiPublicCoinsPlayRefundsRoute: ApiPublicCoinsPlayRefundsRoute,
   ApiPublicModerationRunRoute: ApiPublicModerationRunRoute,
   ApiPublicOgPostIdRoute: ApiPublicOgPostIdRoute,

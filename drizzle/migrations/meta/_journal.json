@@ -757,6 +757,20 @@
       "when": 1798011101708,
       "tag": "0107_pawapay_launch_retry",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1798062163043,
+      "tag": "0108_panu_market",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1798062422813,
+      "tag": "0109_panu_market_online_payments",
+      "breakpoints": true
     }
   ]
 }

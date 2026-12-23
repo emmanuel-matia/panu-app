@@ -20,6 +20,7 @@ import { PayoutsAdmin } from "@/features/wallet/PayoutsAdmin";
 import { TreasuryAdmin } from "@/features/wallet/TreasuryAdmin";
 import { PaymentGatewayAdmin, PaymentModeBanner } from "@/features/wallet/PaymentGatewayAdmin";
 import { VerificationsAdmin } from "@/features/verification/VerificationsAdmin";
+import { MarketAdmin } from "@/features/shop/MarketAdmin";
 import { GiftsAdmin } from "@/features/gifts/GiftsAdmin";
 import { CommentsPanel, ContentHistoryPanel, ContentPanel } from "@/components/admin/ContentPanel";
 import { AccountsPanel } from "@/components/admin/AccountsPanel";
@@ -112,6 +113,7 @@ function AdminPage() {
       {current === "tresorerie" ? <TreasuryAdmin /> : null}
       {current === "paiements" ? <PayoutsAdmin /> : null}
       {current === "abonnements" ? <PlansPanel /> : null}
+      {current === "market" ? <MarketAdmin founder={founder} /> : null}
       {current === "ia" ? <AiProvidersPanel /> : null}
       {current === "integrite" ? <IntegrityPanel /> : null}
       {current === "notifications" ? <PushAdminPanel founder={founder} /> : null}
