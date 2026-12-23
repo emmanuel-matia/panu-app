@@ -161,7 +161,7 @@ export function CommunicationHub({ tab, mode }: { tab: HubTab; mode: HubMode | u
                     <DropdownMenuItem asChild><Link to="/communication/parametres"><Settings /> Paramètres</Link></DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setNotice("groupes")}><Users /> Nouveau groupe</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setNotice("chaines")}><Megaphone /> Mes chaînes</DropdownMenuItem>
-                    <DropdownMenuItem asChild><Link to="/parametres/$section" params={{ section: "documents-legaux" }}><HelpCircle /> Aide et support</Link></DropdownMenuItem>
+                    <DropdownMenuItem asChild><Link to="/documents-legaux"><HelpCircle /> Aide et support</Link></DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setNotice("apropos")}><Info /> À propos</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

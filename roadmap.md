@@ -611,5 +611,7 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 
 ## Retraits réels via pawaPay (choisi par le fondateur le 22 déc. 2026)
 - [ ] Attend le fondateur : compte marchand pawaPay ouvert et validé pour la RDC, jeton d'API (sandbox puis production), portefeuille pawaPay approvisionné.
-- [ ] Brancher pawaPay (M-Pesa, Airtel, Orange en RDC) : envoi déclenché par « Lancer le paiement » après approbation, référence prestataire, relecture du statut + rappel signé, notification au créateur, « Payée » seulement sur confirmation de pawaPay.
+- [x] « Lancer le paiement » envoie le versement pawaPay après approbation (référence, relecture du statut, rappel signé, « Payée » seulement sur confirmation).
+- [ ] Attend pawaPay : versements sortants non activés sur le compte réel, soldes à 0, rappels signés désactivés ; aucun versement réel envoyé à ce jour.
+- [ ] Écran du fondateur pour suspendre tous les retraits (la commande existe côté serveur, sans bouton).
 - [ ] Sans prestataire à ce jour : Afrimoney, Illicocash, virement bancaire (versés à la main), carte bancaire et retrait cash (fermés).
