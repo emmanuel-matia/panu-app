@@ -59,7 +59,7 @@ export type AdminTab =
   | "apercu" | "audience" | "utilisateurs" | "certifications" | "administrateurs"
   | "videos" | "commentaires" | "signalements" | "suppressions"
   | "cadeaux" | "coins" | "passerelle" | "tresorerie" | "paiements" | "abonnements"
-  | "market" | "ia" | "integrite" | "notifications" | "modeles" | "partage" | "journal";
+  | "market" | "ia" | "assistant" | "integrite" | "notifications" | "modeles" | "partage" | "journal";
 
 /** Qui ouvre une rubrique : le fondateur seul, toute l'équipe, ou une permission précise. */
 type TabAccess = "founder" | "staff" | AdminPermission;
@@ -92,6 +92,7 @@ export const ADMIN_GROUPS: { title: string; tabs: { id: AdminTab; label: string;
   ] },
   { title: "PANU Market", tabs: [{ id: "market", label: "Boutiques, produits et commandes", access: "content_hide" }] },
   { title: "Paramètres système", tabs: [
+    { id: "assistant", label: "PANU Assistant IA", access: "founder" },
     { id: "ia", label: "Fournisseurs IA", access: "founder" },
     { id: "integrite", label: "Sécurité Android", access: "founder" },
     { id: "notifications", label: "Notifications", access: "staff" },
@@ -122,6 +123,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   admin_granted: "Rôle administrateur accordé",
   ai_provider_set: "Fournisseur IA activé ou désactivé",
   ai_route_set: "Priorité des fournisseurs IA modifiée",
+  assistant_settings_set: "Réglages de PANU Assistant IA modifiés",
   admin_revoked: "Rôle administrateur retiré",
   plan_changed: "Offre modifiée",
   post_removed: "Publication supprimée",

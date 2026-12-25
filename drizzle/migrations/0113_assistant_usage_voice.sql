@@ -1,0 +1,2 @@
+ALTER TABLE public.assistant_usage DROP CONSTRAINT assistant_usage_kind_check;
+ALTER TABLE public.assistant_usage ADD CONSTRAINT assistant_usage_kind_check CHECK (kind IN ('message','dictation','voice'));

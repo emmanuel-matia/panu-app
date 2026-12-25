@@ -27,6 +27,7 @@ import { GiftNotificationBridge } from '../features/gifts/GiftNotificationBridge
 import { LiveInviteBridge } from '../features/live/LiveInviteBridge';
 import { CallBridge } from '../features/communication/CallBridge';
 import { UniversalAccess } from "../components/layout/UniversalAccess";
+import { AssistantLauncher } from "../components/ai/AssistantLauncher";
 import { COMPAT_CHECK_SCRIPT } from "../lib/browser-compat";
 
 function NotFoundComponent() {
@@ -191,6 +192,7 @@ function RootComponent() {
         <AudienceBeacon />
         <ConsentBanner />
         <PhonePrompt />
+        <AssistantLauncher />
         <SuspendedGate />
         <IntegrityBridge />
         <UniversalAccess />

@@ -1,3 +1,10 @@
+# PANU Assistant IA indépendant (25 déc.)
+- [x] Assistant séparé des crédits : questions, dictée et écoute gratuites, même avec 0 crédit ; Studio IA et ses tarifs inchangés. Essayé à l'écran avec le compte du fondateur (0 crédit) : question, réponse, reprise, renommage, plein écran, suppression ; solde et historique des crédits inchangés.
+- [x] Bouton flottant déplaçable et fenêtre de conversation sur les pages principales, aide selon la rubrique.
+- [x] Rubrique « PANU Assistant IA » du fondateur : ouverture, limites par heure et par jour, modèle, membres actifs, conversations, consommation par fournisseur. Limites et fermeture contrôlées en base (essai annulé).
+- [ ] Non essayés à l'écran : écoute d'une réponse, dictée au micro, bouton Désactiver.
+- [ ] Coût en argent par fournisseur : non affiché, les fournisseurs ne le transmettent pas ; seuls les volumes sont suivis.
+
 # Trésorerie PANU et système financier (22 déc.)
 - [x] Rubrique « Trésorerie et revenus PANU » du fondateur : total des commissions, solde disponible, en attente, historique des commissions avec références, retrait des revenus de PANU, historique des retraits. Affichage essayé à l'écran en 412 px ; retraits et suspension essayés à blanc en base (annulés).
 - [x] Gains de cadeaux disponibles sans délai (70 % / 30 %) pour les cadeaux reçus à partir du 22 déc. ; anciens gains inchangés, libérés à la fin de leurs 7 jours (réponse du fondateur). Suspension d'une transaction suspecte par le fondateur.

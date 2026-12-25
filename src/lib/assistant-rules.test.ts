@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { attachmentProblem, conversationTitle, DICTATION_MAX_BASE64, looksLikeWav, recentTurns, speakableText } from "./assistant-rules";
+import { assistantPlacement, assistantRefusal, attachmentProblem, conversationTitle, DICTATION_MAX_BASE64, looksLikeWav, recentTurns, speakableText } from "./assistant-rules";
 
 describe("Assistant IA", () => {
   it("accepte images et PDF jusqu'à 4 Mo seulement", () => {
@@ -32,5 +32,34 @@ describe("Assistant IA", () => {
     expect(looksLikeWav("UklGRiQAAABXQVZF")).toBe(true);
     expect(looksLikeWav("GkXfo59ChoEB")).toBe(false);
     expect(DICTATION_MAX_BASE64).toBeLessThan(2_700_000);
+  });
+
+  it("cache le bouton flottant sur la connexion, l'assistant et les écrans plein écran", () => {
+    for (const path of ["/assistant", "/connexion", "/inscription", "/bienvenue", "/live/abc", "/creer/camera", "/admin"]) {
+      expect(assistantPlacement(path).visible).toBe(false);
+    }
+    for (const path of ["/", "/communication", "/profil", "/sport", "/parametres/appels", "/live", "/creer/publier"]) {
+      expect(assistantPlacement(path).visible).toBe(true);
+    }
+  });
+
+  it("reconnaît la rubrique où se trouve le membre", () => {
+    expect(assistantPlacement("/").context).toBe("accueil");
+    expect(assistantPlacement("/creer/publication").context).toBe("publications");
+    expect(assistantPlacement("/p/123").context).toBe("publications");
+    expect(assistantPlacement("/communication").context).toBe("messages");
+    expect(assistantPlacement("/communication", "appels").context).toBe("appels");
+    expect(assistantPlacement("/creer/video").context).toBe("videos");
+    expect(assistantPlacement("/profil/modifier").context).toBe("profil");
+    expect(assistantPlacement("/@emmanuel").context).toBe("profil");
+    expect(assistantPlacement("/sport/42").context).toBe("sport");
+    expect(assistantPlacement("/parametres/securite").context).toBe("parametres");
+    expect(assistantPlacement("/coins").context).toBe("general");
+  });
+
+  it("explique un refus sans jamais parler de crédits", () => {
+    for (const reason of ["disabled", "hour", "day", "autre"]) expect(assistantRefusal(reason)).not.toMatch(/crédit/i);
+    expect(assistantRefusal("hour")).toMatch(/heure/);
+    expect(assistantRefusal("day")).toMatch(/demain/);
   });
 });

@@ -101,7 +101,9 @@ export function textCapability(chat: Chat): AiCapability {
  * Adaptateurs de texte configurés pour cette demande. L'ordre réel est décidé par le moteur central.
  * Avec une pièce jointe : Gemini (images et PDF) et OpenAI (images) seulement.
  */
-export function textAttempts(chat: Chat): RoutedAttempt<string>[] {
+export function textAttempts(chat: Chat, options?: { geminiFirst?: "rapide" | "complet" }): RoutedAttempt<string>[] {
+  // « complet » : le modèle Gemini le plus complet passe avant le plus rapide (réglage de PANU Assistant IA).
+  const geminiModels = options?.geminiFirst === "complet" ? [...GEMINI_MODELS].reverse() : GEMINI_MODELS;
   const geminiKey = optionalKey("GEMINI_API_KEY");
   const cloudflareKey = optionalKey("CLOUDFLARE_API_TOKEN");
   const openrouterKey = optionalKey("OPENROUTER_API_KEY");
@@ -110,7 +112,7 @@ export function textAttempts(chat: Chat): RoutedAttempt<string>[] {
   const image = attachment?.mime.startsWith("image/") ?? false;
 
   return [
-    ...(geminiKey ? GEMINI_MODELS.map((m) => nonEmpty("gemini", "Gemini", () => gemini(geminiKey, m, chat))) : []),
+    ...(geminiKey ? geminiModels.map((m) => nonEmpty("gemini", "Gemini", () => gemini(geminiKey, m, chat))) : []),
     ...(openaiKey && (!attachment || image)
       ? [nonEmpty("openai", "OpenAI", () => openAiCompatible("OpenAI", "https://api.openai.com/v1/chat/completions", openaiKey, OPENAI_MODEL, chat))]
       : []),

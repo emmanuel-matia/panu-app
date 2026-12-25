@@ -383,6 +383,79 @@ export type Database = {
           },
         ]
       }
+      assistant_settings: {
+        Row: {
+          daily_limit: number
+          enabled: boolean
+          hourly_limit: number
+          id: boolean
+          model_tier: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          daily_limit?: number
+          enabled?: boolean
+          hourly_limit?: number
+          id?: boolean
+          model_tier?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          daily_limit?: number
+          enabled?: boolean
+          hourly_limit?: number
+          id?: boolean
+          model_tier?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      assistant_usage: {
+        Row: {
+          chars_in: number
+          chars_out: number
+          created_at: string
+          id: number
+          kind: string
+          ok: boolean | null
+          provider: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chars_in?: number
+          chars_out?: number
+          created_at?: string
+          id?: never
+          kind: string
+          ok?: boolean | null
+          provider?: string | null
+          user_id: string
+        }
+        Update: {
+          chars_in?: number
+          chars_out?: number
+          created_at?: string
+          id?: never
+          kind?: string
+          ok?: boolean | null
+          provider?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assistant_usage_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audience_visit_days: {
         Row: {
           day: string
@@ -6066,6 +6139,30 @@ export type Database = {
       ai_admin_state: { Args: Record<PropertyKey, never>; Returns: Json }
       assert_sensitive: { Args: Record<PropertyKey, never>; Returns: undefined }
       assert_step_up: { Args: Record<PropertyKey, never>; Returns: undefined }
+      assistant_admin_set: {
+        Args: {
+          _daily: number
+          _enabled: boolean
+          _hourly: number
+          _model_tier: string
+        }
+        Returns: Json
+      }
+      assistant_admin_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      assistant_begin: {
+        Args: { _chars_in: number; _kind: string; _user: string }
+        Returns: Json
+      }
+      assistant_finish: {
+        Args: {
+          _chars_out: number
+          _id: number
+          _ok: boolean
+          _provider: string
+        }
+        Returns: undefined
+      }
+      assistant_status: { Args: Record<PropertyKey, never>; Returns: Json }
       audience_list: {
         Args: {
           _country?: string

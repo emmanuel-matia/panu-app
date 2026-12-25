@@ -1,21 +1,18 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Mic, Square, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { generateAiVoice } from "@/lib/ai-media.functions";
-import { DICTATION_MAX_SECONDS, speakableText } from "@/lib/assistant-rules";
-import { transcribeDictation } from "@/lib/assistant.functions";
-import { AI_CREDIT_COSTS, creditsLabel } from "@/lib/credits";
+import { ASSISTANT_SPEAK_MAX, DICTATION_MAX_SECONDS, speakableText } from "@/lib/assistant-rules";
+import { speakAssistantReply, transcribeDictation } from "@/lib/assistant.functions";
 import { recordingToWavBase64 } from "@/lib/dictation";
-import { AI_MEDIA_PROMPT_MIN, AI_VOICE_TEXT_MAX, AI_VOICES } from "@/lib/media-rules";
+import { AI_MEDIA_PROMPT_MIN } from "@/lib/media-rules";
 
 const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
 /** Micro de l'Assistant IA : enregistre une question (une minute au plus), la fait transcrire et la place dans le champ. */
 export function DictationButton({ className, disabled, onText, onError }: { className: string; disabled: boolean; onText: (text: string) => void; onError: (message: string | null) => void }) {
   const transcribe = useServerFn(transcribeDictation);
-  const queryClient = useQueryClient();
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const [recording, setRecording] = useState(false);
@@ -27,7 +24,6 @@ export function DictationButton({ className, disabled, onText, onError }: { clas
       else onError("Aucune parole n'a été comprise. Réessayez plus près du micro.");
     },
     onError: (e) => onError(message(e, "La dictée n'a pas fonctionné. Réessayez.")),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["credits"] }),
   });
 
   useEffect(
@@ -69,13 +65,12 @@ export function DictationButton({ className, disabled, onText, onError }: { clas
     }
   }
 
-  const cost = creditsLabel(AI_CREDIT_COSTS.text);
   return (
     <button
       type="button"
       className={`${className} ${recording ? "border-destructive text-destructive" : ""}`}
-      aria-label={recording ? "Arrêter et transcrire" : `Dicter ma question (${cost})`}
-      title={recording ? "Arrêter et transcrire" : `Dicter ma question · ${cost}`}
+      aria-label={recording ? "Arrêter et transcrire" : "Dicter ma question"}
+      title={recording ? "Arrêter et transcrire" : "Dicter ma question"}
       aria-pressed={recording}
       disabled={disabled || work.isPending}
       onClick={() => (recording ? recorder.current?.stop() : void begin())}
@@ -85,13 +80,12 @@ export function DictationButton({ className, disabled, onText, onError }: { clas
   );
 }
 
-/** Lecture à voix haute d'une réponse de l'assistant (voix off existante ; rien n'est lancé sans appui). */
-export function ListenButton({ reply, onError }: { reply: string; onError: (message: string | null) => void }) {
-  const speak = useServerFn(generateAiVoice);
-  const queryClient = useQueryClient();
+/** Lecture à voix haute d'une réponse enregistrée de l'assistant (gratuite ; rien n'est lancé sans appui). */
+export function ListenButton({ messageId, reply, onError }: { messageId: number; reply: string; onError: (message: string | null) => void }) {
+  const speak = useServerFn(speakAssistantReply);
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
-  const text = speakableText(reply, AI_VOICE_TEXT_MAX);
+  const text = speakableText(reply, ASSISTANT_SPEAK_MAX);
 
   const play = (url: string) => {
     const player = audio.current ?? new Audio();
@@ -103,11 +97,13 @@ export function ListenButton({ reply, onError }: { reply: string; onError: (mess
     void player.play().catch(() => onError("La lecture n'a pas pu démarrer. Réessayez."));
   };
   const voice = useMutation({
-    mutationFn: () => speak({ data: { text, voiceId: AI_VOICES[0].id } }),
+    mutationFn: async () => {
+      const r = await speak({ data: { messageId } });
+      return `data:${r.mime};base64,${r.audio}`;
+    },
     onMutate: () => onError(null),
-    onSuccess: (r) => play(r.url),
+    onSuccess: (url) => play(url),
     onError: (e) => onError(message(e, "La lecture à voix haute n'a pas fonctionné. Réessayez.")),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["credits"] }),
   });
   useEffect(() => () => audio.current?.pause(), []);
 
@@ -119,12 +115,12 @@ export function ListenButton({ reply, onError }: { reply: string; onError: (mess
       disabled={voice.isPending}
       onClick={() => {
         if (playing) audio.current?.pause();
-        else if (voice.data) play(voice.data.url);
+        else if (voice.data) play(voice.data);
         else voice.mutate();
       }}
     >
       {voice.isPending ? <Loader2 className="size-3.5 animate-spin" /> : playing ? <Square className="size-3.5" /> : <Volume2 className="size-3.5" />}
-      {voice.isPending ? "Préparation…" : playing ? "Arrêter" : voice.data ? "Réécouter" : `Écouter · ${creditsLabel(AI_CREDIT_COSTS.voice)}`}
+      {voice.isPending ? "Préparation…" : playing ? "Arrêter" : voice.data ? "Réécouter" : "Écouter"}
     </button>
   );
 }

@@ -785,6 +785,20 @@
       "when": 1798236747959,
       "tag": "0111_call_busy_and_audience",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1798240198450,
+      "tag": "0112_assistant_independent_service",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1798240373857,
+      "tag": "0113_assistant_usage_voice",
+      "breakpoints": true
     }
   ]
 }

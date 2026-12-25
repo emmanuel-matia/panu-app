@@ -22,7 +22,7 @@ describe("rôles de l'espace d'administration", () => {
 
   it("aucune permission, même toutes réunies, n'ouvre les finances ni les rôles", () => {
     const tabs = tabsFor("admin", ADMIN_PERMISSIONS.map((p) => p.value));
-    for (const reserved of ["cadeaux", "coins", "paiements", "abonnements", "certifications", "administrateurs", "journal", "ia"] as const) {
+    for (const reserved of ["cadeaux", "coins", "paiements", "abonnements", "certifications", "administrateurs", "journal", "ia", "assistant"] as const) {
       expect(tabs).not.toContain(reserved);
     }
   });
