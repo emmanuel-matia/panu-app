@@ -36,8 +36,9 @@ export function PushBridge() {
     async function evaluate() {
       const push = await import('@/lib/push.browser');
       const state = await push.pushPermission();
-      const fullScreen = shell && state === 'granted' ? (await shell.pushStatus().catch(() => null))?.fullScreen : undefined;
-      if (!disposed) setPrompt(pushPrompt({ state, native, asked: asked(), optedOut: off(), snoozed: later(), fullScreen }));
+      const status = shell && state === 'granted' ? await shell.pushStatus().catch(() => null) : null;
+      const battery = localStorage.getItem(`panu-battery-done:${user?.id}`) === '1' ? undefined : status?.battery;
+      if (!disposed) setPrompt(pushPrompt({ state, native, asked: asked(), optedOut: off(), snoozed: later(), fullScreen: status?.fullScreen, battery }));
       return state;
     }
     void evaluate().catch(() => undefined);
@@ -78,6 +79,11 @@ export function PushBridge() {
   }, [user?.id, loading, register, list, ack, qc, revision]);
   if (!prompt || !user) return null;
   const snooze = () => { localStorage.setItem(`panu-push-later:${user.id}`, String(Date.now() + PUSH_SNOOZE_MS)); setPrompt(''); };
+  if (prompt === 'battery') return <aside aria-label="Laisser PANU sonner quand il est fermé" className="fixed bottom-24 inset-x-3 z-40 mx-auto max-w-sm space-y-2 rounded-lg border border-primary bg-surface p-4 shadow-lg">
+    <p className="text-sm font-semibold">Laissez PANU sonner même fermé</p>
+    <p className="text-xs text-muted-foreground">Android limite PANU en arrière-plan sur ce téléphone : un appel peut arriver en retard ou ne pas sonner. Dans la liste qui s’ouvre, choisissez PANU puis « Ne pas optimiser » (ou « Sans restriction »).</p>
+    <div className="flex flex-wrap items-start justify-between gap-2"><Button variant="outline" size="sm" onClick={() => void nativeShell()?.openSettings({ target: 'battery' }).catch(() => undefined)}>Ouvrir le réglage</Button><Button variant="ghost" size="sm" onClick={snooze}>Plus tard</Button><Button variant="ghost" size="sm" onClick={() => { localStorage.setItem(`panu-battery-done:${user.id}`, '1'); setPrompt(''); }}>Ne plus afficher</Button></div>
+  </aside>;
   if (prompt === 'screen') return <aside aria-label="Afficher les appels PANU sur l’écran verrouillé" className="fixed bottom-24 inset-x-3 z-40 mx-auto max-w-sm space-y-2 rounded-lg border border-primary bg-surface p-4 shadow-lg">
     <p className="text-sm font-semibold">Affichez les appels sur l’écran verrouillé</p>
     <p className="text-xs text-muted-foreground">Votre téléphone sonne déjà. Pour que l’appel s’affiche en plein écran quand il est verrouillé, activez ce réglage Android pour PANU.</p>

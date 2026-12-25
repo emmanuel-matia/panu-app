@@ -30,6 +30,7 @@ import {
   TaggingSettings,
 } from "./sections-audience";
 import { SecuritySection } from "./sections-security";
+import { CallPrefs, ChatPrefs, GroupPrefs, VideoCallPrefs } from "./sections-communication";
 import {
   AccessibilityPrefs,
   AdsPrefs,
@@ -52,6 +53,10 @@ import {
 /** Contenu de chaque page de réglage, par identifiant de rubrique. */
 export const SECTION_COMPONENTS: Record<string, ComponentType> = {
   compte: AccountSection,
+  appels: CallPrefs,
+  "appels-video": VideoCallPrefs,
+  discussions: ChatPrefs,
+  groupes: GroupPrefs,
   securite: SecuritySection,
   abonnements: SubscriptionsSection,
   "assistance-confidentialite": PrivacyHelp,

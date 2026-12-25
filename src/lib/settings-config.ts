@@ -72,6 +72,10 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "followers", group: "audience", title: "Followers et contenu public", description: "Qui peut vous suivre, vos abonnés", keywords: "followers abonnés suivre public commentaires mentions" },
   { id: "identification", group: "audience", title: "Profil et identification", description: "Mentions et identifications", keywords: "identification tag mention approuver" },
   { id: "blocage", group: "audience", title: "Blocage", description: "Comptes bloqués", keywords: "bloquer débloquer comptes bloqués" },
+  { id: "appels", group: "audience", title: "Appels", description: "Qui peut vous appeler, sonnerie et vibration", keywords: "appels audio sonnerie vibration occupé qui peut appeler" },
+  { id: "appels-video", group: "audience", title: "Appels vidéo", description: "Caméra au démarrage et qualité vidéo", keywords: "appels vidéo caméra qualité données" },
+  { id: "discussions", group: "audience", title: "Discussions", description: "Alertes et aperçu des messages", keywords: "discussions messages aperçu alertes conversations" },
+  { id: "groupes", group: "audience", title: "Groupes", description: "État des groupes PANU", keywords: "groupes discussions de groupe" },
   { id: "statut-en-ligne", group: "audience", title: "Statut en ligne", description: "Afficher ou masquer votre présence", keywords: "statut en ligne dernière activité disponibilité" },
 
   { id: "paiements", group: "paiements", title: "Paiements", description: "Publicités et règlements", keywords: "paiements factures retraits revenus cadeaux règlements moyens de paiement" },

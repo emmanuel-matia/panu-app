@@ -77,15 +77,17 @@ export function callReach(devices: number, accepted: number, received: number): 
   return devices > 0 || accepted > 0 ? 'sent' : 'none';
 }
 
-export type PushPrompt = '' | 'push' | 'screen';
+export type PushPrompt = '' | 'push' | 'screen' | 'battery';
 /**
- * Demande à afficher : 'push' = autoriser la sonnerie, 'screen' = autoriser l'appel plein écran (Android 14+).
+ * Demande à afficher : 'push' = autoriser la sonnerie, 'screen' = autoriser l'appel plein écran (Android 14+),
+ * 'battery' = lever la restriction de batterie d'Android pour PANU.
  * Dans l'application, la demande du système passe d'abord (asked=false) ; un refus n'est jamais définitif,
  * seuls la désactivation choisie et « Plus tard » la masquent.
  */
-export function pushPrompt(o: { state: 'granted' | 'denied' | 'default' | 'unsupported'; native: boolean; asked: boolean; optedOut: boolean; snoozed: boolean; fullScreen: boolean | undefined }): PushPrompt {
+export function pushPrompt(o: { state: 'granted' | 'denied' | 'default' | 'unsupported'; native: boolean; asked: boolean; optedOut: boolean; snoozed: boolean; fullScreen: boolean | undefined; battery?: boolean | undefined }): PushPrompt {
   if (o.optedOut || o.snoozed || o.state === 'unsupported') return '';
-  if (o.state === 'granted') return o.native && o.fullScreen === false ? 'screen' : '';
+  // 'battery' : Android restreint PANU en arrière-plan, ce qui peut retarder ou bloquer la sonnerie application fermée.
+  if (o.state === 'granted') return !o.native ? '' : o.fullScreen === false ? 'screen' : o.battery === false ? 'battery' : '';
   if (o.native) return o.asked || o.state === 'denied' ? 'push' : '';
   return o.state === 'default' ? 'push' : '';
 }

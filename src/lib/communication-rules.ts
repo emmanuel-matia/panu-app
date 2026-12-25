@@ -11,6 +11,19 @@ export function parseVcf(text: string) {
  return unfolded.split(/BEGIN:VCARD/i).slice(1).map(block => ({name: block.match(/(?:^|\n)FN[^:]*:(.*)/i)?.[1]?.trim() ?? 'Contact', numbers: [...block.matchAll(/(?:^|\n)TEL[^:]*:(.*)/gi)].map(m => (m[1] ?? '').trim().replace(/^tel:/i,''))}));
 }
 export function callDuration(start: string | null, end: string | null, now: number) { return start ? Math.max(0,Math.floor(((end ? Date.parse(end) : now)-Date.parse(start))/1000)) : 0; }
+/** Capture de la caméra pendant un appel vidéo, selon le réglage « Qualité des appels vidéo ». */
+export function callCamera(quality: string) {
+ const resolution = quality === 'saver' ? { width: 320, height: 180, frameRate: 15 } : quality === 'high' ? { width: 1280, height: 720, frameRate: 24 } : { width: 640, height: 360, frameRate: 24 };
+ return { facingMode: 'user' as const, resolution };
+}
+/** Message montré quand un appel vient de se terminer, d'après son état réel enregistré ; null = rien à dire. */
+export function callEndNotice(status: string, outgoing: boolean, name: string, seconds: number): string | null {
+ if (status === 'declined') return outgoing ? `${name} a refusé l’appel.` : null;
+ if (status === 'missed') return outgoing ? `${name} n’a pas répondu.` : `Appel manqué de ${name}.`;
+ if (status === 'cancelled') return outgoing ? null : `Appel manqué de ${name}.`;
+ if (status === 'ended') return `Appel terminé · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+ return null;
+}
 export const activeCall = (status: string) => ['ringing','accepted','connected'].includes(status);
 export function voiceValid(duration: number, size: number) { return duration > 0 && duration <= 300 && size > 0 && size <= 10*1024*1024; }
 export function presenceLabel(online: boolean, lastSeen: string | null, now: number) {

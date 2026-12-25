@@ -7,7 +7,8 @@ import type { Room,LocalAudioTrack,LocalVideoTrack } from 'livekit-client';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { listCalls,commandCall,joinCall,heartbeatCall } from '@/lib/communication.functions';
-import { activeCall,callDuration } from '@/lib/communication-rules';
+import { activeCall,callDuration,callCamera,callEndNotice } from '@/lib/communication-rules';
+import { useSettings } from '@/hooks/useSettings';
 import { listDirectConversations } from '@/lib/messages.functions';
 import { useAvatarUrl } from '@/components/profile/ProfileAvatar';
 import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -15,7 +16,6 @@ import { PushBridge } from './PushBridge';
 import { startTone } from './ringtones';
 import { callReachability } from '@/lib/push.functions';
 import { nativeShell,acceptHash } from '@/lib/native-shell';
-const CAMERA={facingMode:'user' as const,resolution:{width:640,height:360,frameRate:24}};
 /** Message clair quand le téléphone refuse la caméra ou le micro. */
 function mediaError(e:unknown,video:boolean){const n=e instanceof Error?e.name:'';
  if(n==='NotAllowedError'||n==='SecurityError')return `Autorisez ${video?'la caméra et le micro':'le micro'} pour PANU dans les réglages du téléphone, puis relancez l’appel.`;
@@ -23,7 +23,7 @@ function mediaError(e:unknown,video:boolean){const n=e instanceof Error?e.name:'
  if(n==='NotReadableError'||n==='AbortError')return 'La caméra ou le micro est déjà utilisé par une autre application.';
  return e instanceof Error&&e.message?e.message:'Caméra ou microphone indisponible';}
 export function CallBridge(){
- const {user}=useAuth();const qc=useQueryClient();const list=useServerFn(listCalls),command=useServerFn(commandCall),join=useServerFn(joinCall),heartbeat=useServerFn(heartbeatCall);
+ const {user}=useAuth();const qc=useQueryClient();const {prefs}=useSettings();const prefsRef=useRef(prefs);prefsRef.current=prefs;const list=useServerFn(listCalls),command=useServerFn(commandCall),join=useServerFn(joinCall),heartbeat=useServerFn(heartbeatCall);
  const calls=useQuery({queryKey:['private-calls',user?.id],queryFn:()=>list(),enabled:!!user,refetchInterval:15000});
  const convList=useServerFn(listDirectConversations);const convs=useQuery({queryKey:['direct-conversations',user?.id],queryFn:()=>convList(),enabled:!!user});const unreadRef=useRef<Map<string,number>|null>(null);const ringRef=useRef('');
  const call=calls.data?.find(c=>activeCall(c.status));const roomRef=useRef<Room|null>(null);const remote=useRef<HTMLDivElement>(null),local=useRef<HTMLDivElement>(null),container=useRef<HTMLDivElement>(null),audioBox=useRef<HTMLDivElement>(null);
@@ -43,7 +43,7 @@ export function CallBridge(){
  useEffect(()=>{
  if(!call||!mine)return;let disposed=false;const video=call.kind==='video';setError('');setMic(true);setCamera(false);setFront(true);
  void (async()=>{const lk=await import('livekit-client');let made:Awaited<ReturnType<typeof lk.createLocalTracks>>=[];
- try{made=await lk.createLocalTracks({audio:true,video:video?CAMERA:false});}
+ try{made=await lk.createLocalTracks({audio:true,video:video&&prefsRef.current.call_camera_on?callCamera(prefsRef.current.call_video_quality):false});}
  catch(e){setError(mediaError(e,video));if(video){try{made=await lk.createLocalTracks({audio:true,video:false});}catch{/* micro refusé aussi : l'appel reste affiché */}}}
  if(disposed){made.forEach(t=>t.stop());return;}
  for(const t of made){if(t instanceof lk.LocalVideoTrack){tracks.current.video=t;showLocal(t);setCamera(true);}else if(t instanceof lk.LocalAudioTrack)tracks.current.audio=t;}
@@ -55,7 +55,7 @@ export function CallBridge(){
  if(!call||call.status==='ringing')return;let disposed=false;let timer:ReturnType<typeof setInterval>|undefined;let room:Room|undefined;soundRef.current=true;setSound(true);setRemoteVideo(false);setSharing(false);
  void (async()=>{try{
  const lk=await import('livekit-client');const credentials=await join({data:{id:call.id}});if(disposed)return;
- room=new lk.Room({adaptiveStream:true,dynacast:true,stopLocalTrackOnUnpublish:false,videoCaptureDefaults:{resolution:{width:640,height:360,frameRate:24}}});roomRef.current=room;
+ room=new lk.Room({adaptiveStream:true,dynacast:true,stopLocalTrackOnUnpublish:false,videoCaptureDefaults:{resolution:callCamera(prefsRef.current.call_video_quality).resolution}});roomRef.current=room;
  const sync=()=>{const any=[...room!.remoteParticipants.values()].some(p=>[...p.videoTrackPublications.values()].some(v=>v.track&&!v.isMuted));setRemoteVideo(any);};
  const attach=(track:{kind:string;attach:()=>HTMLMediaElement})=>{const el=track.attach();el.autoplay=true;if(track.kind==='video'){el.className='h-full w-full object-cover';remote.current?.replaceChildren(el);}else{el.className='hidden';el.muted=!soundRef.current;audioBox.current?.append(el);}void el.play().catch(()=>setError('Touchez le haut-parleur pour écouter.'));sync();};
  room.on(lk.RoomEvent.TrackSubscribed,attach);room.on(lk.RoomEvent.TrackUnsubscribed,t=>{t.detach().forEach(el=>el.remove());sync();});room.on(lk.RoomEvent.TrackMuted,sync);room.on(lk.RoomEvent.TrackUnmuted,sync);
@@ -69,9 +69,9 @@ export function CallBridge(){
  },[call?.id,call?.status==='ringing',attempt]);
  useEffect(()=>{if(!call||call.status!=='ringing'||!user)return;
  // Dans l'application Android, la sonnerie du téléphone est jouée par le système : PANU n'ajoute que la vibration.
- const callee=call.callee_id===user.id,shell=callee?nativeShell():null;let done=false;let stop=startTone(callee?'ring':'ringback',!shell);
+ const callee=call.callee_id===user.id,shell=callee?nativeShell():null;let done=false;const vibrate=prefsRef.current.call_vibrate;let stop=startTone(callee?'ring':'ringback',!shell,vibrate);
  // Si l'alerte du téléphone n'est pas arrivée (réseau lent, autorisation manquante), PANU ouvert sonne lui-même.
- const check=shell?setTimeout(()=>{void shell.callState({callId:call.id,ringing:true,active:true}).then(r=>{if(!done&&r?.notified===false){stop();stop=startTone('ring',true);}}).catch(()=>undefined);},3500):undefined;
+ const check=shell?setTimeout(()=>{void shell.callState({callId:call.id,ringing:true,active:true}).then(r=>{if(!done&&r?.notified===false){stop();stop=startTone('ring',true,vibrate);}}).catch(()=>undefined);},3500):undefined;
  return()=>{done=true;clearTimeout(check);stop();};
  },[call?.id,call?.status,user?.id]);
  const [pendingAccept,setPendingAccept]=useState<string|null>(null);
@@ -87,6 +87,12 @@ export function CallBridge(){
  },[pendingAccept,calls.data,calls.isFetching,user?.id]);
  const reachFn=useServerFn(callReachability);const outgoing=!!call&&call.status==='ringing'&&call.caller_id===user?.id;
  const reach=useQuery({queryKey:['call-reach',call?.id],queryFn:()=>reachFn({data:{id:call?.id??''}}),enabled:outgoing,refetchInterval:3000}).data?.reach;
+ // Fin d'appel : les deux personnes lisent le même état réel (refusé, sans réponse, manqué, terminé).
+ const seen=useRef<{id:string;outgoing:boolean}|null>(null);
+ useEffect(()=>{const prev=seen.current;seen.current=call&&user?{id:call.id,outgoing:call.caller_id===user.id}:null;
+ if(!prev||call?.id===prev.id)return;const done=calls.data?.find(c=>c.id===prev.id);if(!done||activeCall(done.status))return;
+ const notice=callEndNotice(done.status,prev.outgoing,done.name,callDuration(done.connected_at,done.ended_at,Date.now()));if(notice)toast(notice);
+ },[call?.id,calls.data,user?.id]);
  const lastCall=useRef('');
  useEffect(()=>{
  const id=call?.id??lastCall.current;if(!id)return;lastCall.current=call?.id??'';const ringing=call?.status==='ringing';
@@ -102,7 +108,7 @@ export function CallBridge(){
  async function act(action:'accept'|'decline'|'end'){if(!call)return;try{await command({data:{id:call.id,action}});await qc.invalidateQueries({queryKey:['private-calls']});}catch(e){toast.error(e instanceof Error?e.message:'Action impossible');}}
  async function toggle(kind:'mic'|'camera'){try{const lk=await import('livekit-client');
   if(kind==='mic'){const t=tracks.current.audio;if(!t){tracks.current.audio=await lk.createLocalAudioTrack();setMic(true);await publishLocal();}else{if(mic)await t.mute();else await t.unmute();setMic(!mic);}}
-  else{const t=tracks.current.video;if(!t){const made=await lk.createLocalVideoTrack(CAMERA);tracks.current.video=made;showLocal(made);setFront(true);setCamera(true);await publishLocal();}else{if(camera)await t.mute();else await t.unmute();setCamera(!camera);}}
+  else{const t=tracks.current.video;if(!t){const made=await lk.createLocalVideoTrack(callCamera(prefsRef.current.call_video_quality));tracks.current.video=made;showLocal(made);setFront(true);setCamera(true);await publishLocal();}else{if(camera)await t.mute();else await t.unmute();setCamera(!camera);}}
   setError('');}catch(e){setError(mediaError(e,kind==='camera'));}}
  async function flip(){const t=tracks.current.video;if(!t)return;try{await t.restartTrack({facingMode:front?'environment':'user'});setFront(!front);}catch{setError('Changement de caméra indisponible.');}}
  async function speaker(){const r=roomRef.current;if(r)void r.startAudio();

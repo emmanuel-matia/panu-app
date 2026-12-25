@@ -19,17 +19,17 @@ export const Route = createFileRoute("/_authenticated/communication_/parametres"
 });
 
 type Row = { title: string; hint: string; Icon: LucideIcon; section?: string; to?: "/documents-legaux" | "/regles-communaute" };
-/** Les rubriques sans `section` n'ont pas encore de réglage réel : elles sont annoncées, jamais simulées. */
+/** Chaque rubrique ouvre une vraie page de réglages. */
 const ROWS: Row[] = [
   { title: "Compte", hint: "Informations du compte et sécurité", Icon: UserRound, section: "compte" },
   { title: "Confidentialité", hint: "Qui peut vous trouver et vous écrire", Icon: Lock, section: "trouver" },
   { title: "Comptes bloqués", hint: "Bloquer ou débloquer un membre", Icon: Lock, section: "blocage" },
   { title: "Statut en ligne", hint: "Afficher ou masquer votre présence", Icon: UserRound, section: "statut-en-ligne" },
   { title: "Notifications", hint: "Alertes, aperçu des messages, appels", Icon: Bell, section: "notifications" },
-  { title: "Appels", hint: "Réglages des appels audio", Icon: Phone },
-  { title: "Appels vidéo", hint: "Qualité vidéo et caméra", Icon: Video },
-  { title: "Discussions", hint: "Apparence et organisation des conversations", Icon: MessageSquareText },
-  { title: "Groupes", hint: "Gestion des groupes et permissions", Icon: Users },
+  { title: "Appels", hint: "Qui peut vous appeler, sonnerie", Icon: Phone, section: "appels" },
+  { title: "Appels vidéo", hint: "Caméra au démarrage et qualité", Icon: Video, section: "appels-video" },
+  { title: "Discussions", hint: "Alertes et aperçu des messages", Icon: MessageSquareText, section: "discussions" },
+  { title: "Groupes", hint: "État des groupes PANU", Icon: Users, section: "groupes" },
   { title: "Stockage et données", hint: "Économie de données et médias", Icon: Database, section: "donnees" },
   { title: "Aide et support", hint: "Documents, signalement, contact", Icon: HelpCircle, to: "/documents-legaux" },
   { title: "À propos", hint: "Règles de la communauté PANU", Icon: Info, to: "/regles-communaute" },
@@ -44,7 +44,7 @@ function CommunicationSettingsPage() {
             <>
               <span className="flex size-10 items-center justify-center rounded-full bg-electric/12 text-electric"><Icon className="size-5" /></span>
               <span className="min-w-0"><span className="block truncate text-sm font-semibold text-foreground">{title}</span><span className="block truncate text-xs text-muted-foreground">{hint}</span></span>
-              {section || to ? <ChevronRight className="size-4 text-muted-foreground" /> : <span className="rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">Prochaine étape</span>}
+              <ChevronRight className="size-4 text-muted-foreground" />
             </>
           );
           const layout = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3";

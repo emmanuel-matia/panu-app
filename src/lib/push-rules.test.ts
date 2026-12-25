@@ -91,3 +91,14 @@ describe('téléphone inscrit mais PANU non ouvert', () => {
     expect(PUSH_DEVICE_MAX_AGE_MS).toBe(270 * 24 * 60 * 60 * 1000);
   });
 });
+
+describe('restriction de batterie Android', () => {
+  const granted = { state: 'granted' as const, native: true, asked: true, optedOut: false, snoozed: false, fullScreen: true };
+  it('demande de lever la restriction seulement dans l’application, après les autres autorisations', () => {
+    expect(pushPrompt({ ...granted, battery: false })).toBe('battery');
+    expect(pushPrompt({ ...granted, battery: true })).toBe('');
+    expect(pushPrompt({ ...granted, fullScreen: false, battery: false })).toBe('screen');
+    expect(pushPrompt({ ...granted, native: false, battery: false })).toBe('');
+    expect(pushPrompt({ ...granted, battery: undefined })).toBe('');
+  });
+});

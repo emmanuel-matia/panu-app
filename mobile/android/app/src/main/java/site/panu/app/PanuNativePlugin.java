@@ -59,17 +59,28 @@ public class PanuNativePlugin extends Plugin {
         return nm == null || nm.canUseFullScreenIntent();
     }
 
-    @PluginMethod
-    public void pushStatus(PluginCall call) {
-        call.resolve(new JSObject().put("available", firebaseReady()).put("permission", notificationState()).put("fullScreen", fullScreenAllowed()));
+    /** Vrai si Android ne restreint pas PANU en arrière-plan (lecture seule, aucune autorisation demandée). */
+    private boolean batteryUnrestricted() {
+        try {
+            android.os.PowerManager pm = getContext().getSystemService(android.os.PowerManager.class);
+            return pm == null || pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        } catch (RuntimeException e) { return true; }
     }
 
-    /** Ouvre le réglage Android de PANU : notifications, ou affichage plein écran des appels. */
+    @PluginMethod
+    public void pushStatus(PluginCall call) {
+        call.resolve(new JSObject().put("available", firebaseReady()).put("permission", notificationState())
+            .put("fullScreen", fullScreenAllowed()).put("battery", batteryUnrestricted()));
+    }
+
+    /** Ouvre le réglage Android de PANU : notifications, affichage plein écran des appels, ou liste des restrictions de batterie. */
     @PluginMethod
     public void openSettings(PluginCall call) {
         Context c = getContext();
         Uri pkg = Uri.parse("package:" + c.getPackageName());
-        Intent i = "fullScreen".equals(call.getString("target")) && Build.VERSION.SDK_INT >= 34
+        String target = call.getString("target");
+        Intent i = "battery".equals(target) ? new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            : "fullScreen".equals(target) && Build.VERSION.SDK_INT >= 34
             ? new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)
             : new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName());
         try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }

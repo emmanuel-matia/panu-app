@@ -1,5 +1,5 @@
 /** Sonnerie (appel entrant) et tonalité de retour (appel sortant) jouées dans PANU ouvert ; renvoie la fonction d'arrêt. */
-export function startTone(mode: 'ring' | 'ringback', withSound = true): () => void {
+export function startTone(mode: 'ring' | 'ringback', withSound = true, vibrate = true): () => void {
   let ctx: AudioContext | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   const resume = () => { void ctx?.resume().catch(() => undefined); };
@@ -12,7 +12,7 @@ export function startTone(mode: 'ring' | 'ringback', withSound = true): () => vo
     for (const f of freqs) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(at); o.stop(at + length); }
   };
   const cycle = () => {
-    if (mode === 'ring' && 'vibrate' in navigator) { try { navigator.vibrate([500, 250, 500]); } catch { /* vibration refusée */ } }
+    if (vibrate && mode === 'ring' && 'vibrate' in navigator) { try { navigator.vibrate([500, 250, 500]); } catch { /* vibration refusée */ } }
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime + 0.02;
     if (mode === 'ring') { burst(t, 0.5, [440, 480], 0.22); burst(t + 0.75, 0.5, [440, 480], 0.22); }

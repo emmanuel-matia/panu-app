@@ -39,3 +39,25 @@ describe('Contacts enregistrés dans le compte',()=>{
   expect(saved.invited.get('+243991234567')).toBe('2026-12-11T10:00:00Z');
  });
 });
+
+import { callCamera, callEndNotice } from './communication-rules';
+describe('états de fin d’appel et qualité vidéo', () => {
+  it('l’appelant est informé du refus et de l’absence de réponse', () => {
+    expect(callEndNotice('declined', true, 'Awa', 0)).toBe('Awa a refusé l’appel.');
+    expect(callEndNotice('missed', true, 'Awa', 0)).toBe('Awa n’a pas répondu.');
+  });
+  it('le destinataire voit un appel manqué, jamais son propre refus', () => {
+    expect(callEndNotice('declined', false, 'Awa', 0)).toBeNull();
+    expect(callEndNotice('missed', false, 'Awa', 0)).toBe('Appel manqué de Awa.');
+    expect(callEndNotice('cancelled', false, 'Awa', 0)).toBe('Appel manqué de Awa.');
+    expect(callEndNotice('cancelled', true, 'Awa', 0)).toBeNull();
+  });
+  it('un appel terminé affiche sa durée réelle', () => {
+    expect(callEndNotice('ended', true, 'Awa', 133)).toBe('Appel terminé · 2:13');
+  });
+  it('la qualité choisie fixe la capture de la caméra', () => {
+    expect(callCamera('saver').resolution.height).toBe(180);
+    expect(callCamera('high').resolution.height).toBe(720);
+    expect(callCamera('auto').resolution.height).toBe(360);
+  });
+});

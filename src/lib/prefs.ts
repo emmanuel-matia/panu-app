@@ -9,6 +9,7 @@ export type Visibility = "public" | "followers" | "private";
 export type AutoplayPref = "always" | "wifi" | "never";
 export type DataMode = "max" | "balanced" | "high";
 export type Audience = "everyone" | "followers" | "nobody";
+export type CallVideoQuality = "auto" | "saver" | "high";
 
 export const TAB_EXTRA_OPTIONS = ["messages", "notifications", "marketplace", "formations"] as const;
 export type TabExtra = (typeof TAB_EXTRA_OPTIONS)[number];
@@ -84,6 +85,14 @@ export type Prefs = {
   story_archive: boolean;
   message_requests: Audience;
   profile_suggestions: boolean;
+  // Appels PANU
+  /** Qui peut m'appeler : appliqué par le serveur avant de faire sonner le téléphone. */
+  call_audience: Audience;
+  /** Vibration pendant la sonnerie dans PANU ouvert. */
+  call_vibrate: boolean;
+  /** Les appels vidéo démarrent avec la caméra allumée. */
+  call_camera_on: boolean;
+  call_video_quality: CallVideoQuality;
   // Parcours
   friends_prompt_dismissed: boolean;
 };
@@ -141,6 +150,10 @@ export const DEFAULT_PREFS: Prefs = {
   story_archive: true,
   message_requests: "everyone",
   profile_suggestions: true,
+  call_audience: "everyone",
+  call_vibrate: true,
+  call_camera_on: true,
+  call_video_quality: "auto",
   friends_prompt_dismissed: false,
 };
 
@@ -163,6 +176,8 @@ export function parsePrefs(raw: unknown): Prefs {
   }
   result.tab_extras = sanitizeTabExtras(result.tab_extras);
   if (!["max", "balanced", "high"].includes(result.data_mode)) result.data_mode = "balanced";
+  if (!["everyone", "followers", "nobody"].includes(result.call_audience)) result.call_audience = "everyone";
+  if (!["auto", "saver", "high"].includes(result.call_video_quality)) result.call_video_quality = "auto";
   return result;
 }
 
