@@ -90,7 +90,7 @@ export const ADMIN_GROUPS: { title: string; tabs: { id: AdminTab; label: string;
     { id: "paiements", label: "Revenus et retraits", access: "founder" },
     { id: "abonnements", label: "Offres des comptes", access: "founder" },
   ] },
-  { title: "PANU Market", tabs: [{ id: "market", label: "Boutiques, produits et commandes", access: "staff" }] },
+  { title: "PANU Market", tabs: [{ id: "market", label: "Boutiques, produits et commandes", access: "content_hide" }] },
   { title: "Paramètres système", tabs: [
     { id: "ia", label: "Fournisseurs IA", access: "founder" },
     { id: "integrite", label: "Sécurité Android", access: "founder" },
