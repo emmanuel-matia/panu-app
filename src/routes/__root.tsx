@@ -18,6 +18,7 @@ import { NetworkBanner } from "../components/common/NetworkBanner";
 import { PrefsEffects } from "../components/layout/PrefsEffects";
 import { AudienceBeacon } from "../components/layout/AudienceBeacon";
 import { ConsentBanner } from "../components/layout/ConsentBanner";
+import { PhonePrompt } from "../components/auth/PhonePrompt";
 import { SuspendedGate } from "../components/layout/SuspendedGate";
 import { IntegrityBridge } from "../components/layout/IntegrityBridge";
 import { APPEARANCE_BOOT_SCRIPT } from "../lib/appearance";
@@ -189,6 +190,7 @@ function RootComponent() {
         <PrefsEffects />
         <AudienceBeacon />
         <ConsentBanner />
+        <PhonePrompt />
         <SuspendedGate />
         <IntegrityBridge />
         <UniversalAccess />

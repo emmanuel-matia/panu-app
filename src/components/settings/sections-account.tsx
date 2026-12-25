@@ -20,6 +20,7 @@ import { PaymentsOverview } from "@/features/wallet/PaymentsOverview";
 import { usePaymentAccess } from "@/hooks/usePaymentAccess";
 import { formatCoinPrice } from "@/lib/coins-rules";
 import { PLAN_OFFERS, PLAN_TERMS } from "@/lib/plan-rules";
+import { PHONE_SIGNIN_AVAILABLE, SIGN_IN_METHOD_LABELS, linkedSignInMethods } from "@/lib/phone-signin-rules";
 
 export function Unavailable({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -208,6 +209,18 @@ export function AccountSection() {
           <p className="text-sm text-surface-foreground">Numéro de téléphone</p>
           <Link to="/amis" className="text-sm font-medium text-accent underline">Gérer mon numéro (privé)</Link>
         </div>
+      </Card>
+
+      <Card title="Méthodes de connexion">
+        <Note>Ces méthodes ouvrent toutes ce même compte PANU. Un numéro ou une adresse déjà utilisés par un autre compte ne sont jamais fusionnés automatiquement.</Note>
+        <ul className="space-y-1 text-sm text-surface-foreground">
+          {linkedSignInMethods({ identities: user?.identities, phone: user?.phone }).map((m) => (
+            <li key={m}>✓ {SIGN_IN_METHOD_LABELS[m]}</li>
+          ))}
+        </ul>
+        {PHONE_SIGNIN_AVAILABLE && !user?.phone ? (
+          <Link to="/amis" className="text-sm font-medium text-accent underline">Ajouter et vérifier mon numéro de téléphone</Link>
+        ) : null}
       </Card>
 
       <Card title="Mot de passe">

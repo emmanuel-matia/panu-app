@@ -6,7 +6,7 @@ import { AuthShell } from "@/components/layout/AuthShell";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES, countryLabel } from "@/lib/countries";
-import { PHONE_SIGNIN_AVAILABLE, SMS_CODE_LENGTH, SMS_RESEND_SECONDS, isSmsCode, smsErrorText, toE164 } from "@/lib/phone-signin-rules";
+import { PHONE_SIGNIN_AVAILABLE, SMS_CODE_LENGTH, SMS_RESEND_SECONDS, guessPhoneCountry, isSmsCode, smsErrorText, toE164 } from "@/lib/phone-signin-rules";
 
 export const Route = createFileRoute("/connexion-telephone")({
   head: () => ({
@@ -34,6 +34,10 @@ function PhoneSignInPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    setCountry(guessPhoneCountry(navigator.languages, COUNTRIES.map((c) => c.code)));
+  }, []);
 
   useEffect(() => {
     if (!loading && session) void navigate({ to: "/", replace: true });

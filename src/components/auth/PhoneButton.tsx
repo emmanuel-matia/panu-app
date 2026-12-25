@@ -16,7 +16,7 @@ export function PhoneButton({ className }: { className?: string }) {
       )}
     >
       <Smartphone className="size-5 shrink-0" aria-hidden />
-      Se connecter avec le numéro de téléphone
+      Continuer avec mon numéro de téléphone
     </Link>
   );
 }

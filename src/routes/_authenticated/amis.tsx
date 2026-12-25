@@ -4,6 +4,7 @@ import { ArrowLeft, Contact, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { VerifiedPhoneForm } from "@/components/auth/VerifiedPhoneForm";
 import { AppShell } from "@/components/layout/AppShell";
 import { FollowToggle } from "@/components/profile/FollowToggle";
 import { PersonRow, useSignedAvatars } from "@/components/profile/PersonRow";
@@ -135,6 +136,7 @@ function FriendsPage() {
           <p className="mt-1 text-xs text-muted-foreground">
             Privé : jamais affiché. Si vous l'autorisez, vos contacts qui vous ont dans leur répertoire pourront vous retrouver.
           </p>
+          <VerifiedPhoneForm discoverable={discoverable} />
           {myPhone.data ? (
             <p className="mt-2 text-sm text-foreground">
               Enregistré : •••{myPhone.data.phone.slice(-3)} — {myPhone.data.discoverable ? "retrouvable par mes contacts" : "non retrouvable"}
