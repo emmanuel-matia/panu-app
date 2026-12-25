@@ -1,19 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/hooks/useAuth";
+import { usePhoneLinkAllowed } from "@/hooks/usePhoneSignIn";
 import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES, countryLabel } from "@/lib/countries";
-import {
-  PHONE_SIGNIN_AVAILABLE,
-  SMS_CODE_LENGTH,
-  awaitsSmsCode,
-  guessPhoneCountry,
-  isSmsCode,
-  smsErrorText,
-  toE164,
-} from "@/lib/phone-signin-rules";
+import { SMS_CODE_LENGTH, SMS_OPEN_COUNTRIES, guessPhoneCountry, isSmsCode, smsReasonText, toE164 } from "@/lib/phone-signin-rules";
+import { requestLinkCode, verifyLinkCode } from "@/lib/sms-otp.functions";
 
 const field = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground";
 
@@ -24,6 +19,9 @@ const field = "h-11 w-full rounded-xl border border-border bg-background px-3 te
 export function VerifiedPhoneForm({ discoverable }: { discoverable: boolean }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const allowed = usePhoneLinkAllowed(Boolean(user));
+  const requestCode = useServerFn(requestLinkCode);
+  const verifyCode = useServerFn(verifyLinkCode);
   const [country, setCountry] = useState("CD");
   const [number, setNumber] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -32,10 +30,10 @@ export function VerifiedPhoneForm({ discoverable }: { discoverable: boolean }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setCountry(guessPhoneCountry(navigator.languages, COUNTRIES.map((c) => c.code)));
+    setCountry(guessPhoneCountry(navigator.languages, SMS_OPEN_COUNTRIES));
   }, []);
 
-  if (!PHONE_SIGNIN_AVAILABLE || !user) return null;
+  if (!allowed || !user) return null;
 
   if (user.phone && !sentTo) {
     return <p className="mt-2 text-sm text-foreground">Numéro vérifié : •••{user.phone.slice(-3)} — il permet aussi de vous connecter.</p>;
@@ -46,13 +44,16 @@ export function VerifiedPhoneForm({ discoverable }: { discoverable: boolean }) {
     if (!phone) { setError("Numéro invalide pour ce pays. Vérifiez le pays et le numéro."); return; }
     setError(null);
     setBusy(true);
-    const { data, error: sendError } = await supabase.auth.updateUser({ phone });
-    setBusy(false);
-    if (sendError) { setError(smsErrorText(sendError.message, "send")); return; }
-    // Sans numéro mis en attente, aucun code n'a été envoyé : on ne présente jamais ce numéro comme vérifié.
-    if (!awaitsSmsCode(data.user?.new_phone, phone)) { setError("La vérification par SMS n'est pas disponible pour le moment."); return; }
-    setSentTo(phone);
-    setCode("");
+    try {
+      const result = await requestCode({ data: { phone } });
+      if (!result.ok) { setError(smsReasonText(result.reason, "seconds" in result ? result.seconds : undefined)); return; }
+      setSentTo(phone);
+      setCode("");
+    } catch {
+      setError("Le code n'a pas pu être envoyé. Vérifiez votre connexion et réessayez.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function verify() {
@@ -60,10 +61,19 @@ export function VerifiedPhoneForm({ discoverable }: { discoverable: boolean }) {
     if (!isSmsCode(code)) { setError(`Saisissez les ${SMS_CODE_LENGTH} chiffres reçus par SMS.`); return; }
     setError(null);
     setBusy(true);
-    const { error: verifyError } = await supabase.auth.verifyOtp({ phone: sentTo, token: code, type: "phone_change" });
-    if (verifyError) { setBusy(false); setError(smsErrorText(verifyError.message, "verify")); return; }
-    const { error: saveError } = await supabase.rpc("set_my_phone", { _phone: sentTo, _discoverable: discoverable });
-    setBusy(false);
+    let saveError: unknown = null;
+    try {
+      const result = await verifyCode({ data: { phone: sentTo, code } });
+      if (!result.ok) { setError(smsReasonText(result.reason)); return; }
+      ({ error: saveError } = await supabase.rpc("set_my_phone", { _phone: sentTo, _discoverable: discoverable }));
+      await supabase.auth.refreshSession();
+      void queryClient.invalidateQueries({ queryKey: ["sms-signin-open"] });
+    } catch {
+      setError("La vérification a échoué. Vérifiez votre connexion et réessayez.");
+      return;
+    } finally {
+      setBusy(false);
+    }
     setSentTo(null);
     setNumber("");
     if (saveError) toast.error("Numéro vérifié, mais non enregistré pour vos contacts. Réessayez ci-dessous.");

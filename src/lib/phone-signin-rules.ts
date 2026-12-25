@@ -2,11 +2,12 @@ import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js"
 
 /** Règles de la connexion par numéro de téléphone (code reçu par SMS). */
 
-/**
- * Passe à `true` seulement une fois le fournisseur SMS configuré par le fondateur et un vrai code reçu.
- * Tant que c'est `false`, le bouton est masqué et aucun envoi n'est tenté (sinon chaque demande échoue côté serveur).
- */
-export const PHONE_SIGNIN_AVAILABLE: boolean = false;
+/** Pays où l'envoi de SMS a été ouvert par le fondateur (lancement : RD Congo seule). */
+export const SMS_OPEN_COUNTRIES: readonly string[] = ["CD"];
+/** Durée de validité d'un code. */
+export const SMS_CODE_TTL_SECONDS = 600;
+/** Plafond d'envois par 24 h, tous numéros confondus : au-delà, les envois se suspendent d'eux-mêmes. */
+export const SMS_DAILY_CAP = 200;
 
 export const SMS_CODE_LENGTH = 6;
 /** Délai avant de pouvoir redemander un code. */
@@ -22,20 +23,39 @@ export function isSmsCode(value: string): boolean {
   return new RegExp(`^\\d{${SMS_CODE_LENGTH}}$`).test(value);
 }
 
-/** Message affiché au membre selon la réponse du service de connexion ; jamais le texte technique. */
-export function smsErrorText(message: string, step: "send" | "verify"): string {
-  const m = message.toLowerCase();
-  if (/provider|not enabled|disabled|unsupported|sms.*(config|fail)|error sending/.test(m)) {
-    return "La connexion par SMS n'est pas encore activée sur PANU. Utilisez Google ou votre e-mail en attendant.";
+/** Le pays de ce numéro international est-il ouvert aux SMS ? */
+export function isSmsCountryOpen(e164: string): boolean {
+  const country = parsePhoneNumberFromString(e164)?.country;
+  return Boolean(country && SMS_OPEN_COUNTRIES.includes(country));
+}
+
+/** Texte du SMS : le code, sa durée, et rien d'autre. */
+export function smsText(code: string): string {
+  return `PANU : votre code de verification est ${code}. Il expire dans ${SMS_CODE_TTL_SECONDS / 60} minutes. Ne le partagez avec personne.`;
+}
+
+export type SmsReason =
+  | "closed" | "country" | "invalid" | "wait" | "phone_limit" | "ip_limit" | "daily_cap" | "unavailable"
+  | "none" | "expired" | "locked" | "wrong" | "taken" | "session";
+
+/** Message affiché au membre ; jamais le texte technique du fournisseur. */
+export function smsReasonText(reason: SmsReason, seconds?: number): string {
+  switch (reason) {
+    case "closed": return "La connexion par SMS n'est pas encore ouverte sur PANU. Utilisez Google ou votre e-mail en attendant.";
+    case "country": return "Les SMS PANU sont ouverts pour la RD Congo (+243) pour le moment.";
+    case "invalid": return "Ce numéro n'est pas accepté. Vérifiez le pays et le numéro.";
+    case "wait": return `Un code vient d'être envoyé. Patientez ${seconds ?? SMS_RESEND_SECONDS} s avant d'en demander un autre.`;
+    case "phone_limit": return "Trop de codes demandés pour ce numéro. Réessayez dans une heure.";
+    case "ip_limit": return "Trop de demandes depuis cette connexion. Réessayez dans une heure.";
+    case "daily_cap":
+    case "unavailable": return "L'envoi de SMS est momentanément indisponible. Réessayez plus tard ou utilisez Google ou votre e-mail.";
+    case "none": return "Aucun code en attente pour ce numéro. Demandez un nouveau code.";
+    case "expired": return "Ce code a expiré. Demandez un nouveau code.";
+    case "locked": return "Trop d'essais incorrects. Demandez un nouveau code.";
+    case "wrong": return "Code incorrect. Vérifiez le SMS et réessayez.";
+    case "taken": return "Ce numéro est déjà associé à un autre compte PANU. Connectez-vous avec ce numéro ou utilisez-en un autre.";
+    case "session": return "Code vérifié, mais la session n'a pas pu s'ouvrir. Réessayez.";
   }
-  if (/already|registered|exists|taken/.test(m)) {
-    return "Ce numéro est déjà associé à un autre compte PANU. Connectez-vous avec ce numéro ou utilisez-en un autre.";
-  }
-  if (/rate limit|too many|seconds/.test(m)) return "Trop de demandes. Patientez une minute avant de réessayer.";
-  if (/signups? not allowed/.test(m)) return "Aucun compte PANU n'existe pour ce numéro.";
-  if (step === "verify" && /expired|invalid|token/.test(m)) return "Code incorrect ou expiré. Vérifiez le SMS ou demandez un nouveau code.";
-  if (/invalid.*phone|phone.*invalid/.test(m)) return "Ce numéro n'est pas accepté. Vérifiez le pays et le numéro.";
-  return step === "send" ? "Le code n'a pas pu être envoyé. Réessayez." : "La vérification a échoué. Réessayez.";
 }
 
 /**
@@ -72,10 +92,4 @@ export function linkedSignInMethods(account: {
   }
   if (account.phone) found.add("phone");
   return (["google", "apple", "email", "phone"] as const).filter((m) => found.has(m));
-}
-
-/** Le service a-t-il bien mis ce numéro en attente d'un code SMS (et non accepté sans vérification) ? */
-export function awaitsSmsCode(pendingPhone: string | null | undefined, requested: string): boolean {
-  const digits = (v: string) => v.replace(/\D/g, "");
-  return Boolean(pendingPhone) && digits(pendingPhone ?? "") === digits(requested);
 }

@@ -82,7 +82,7 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [ ] Étape 6, Coins et cadeaux : ventes et opérations suspectes, distribution spéciale avec motif (aujourd'hui : attribution après paiement vérifié seulement), historique des cadeaux envoyés / reçus pour le fondateur.
 - [ ] Étape 7, monétisation : interrupteur général, pays (les 30 pays restent ouverts, choix du fondateur), approbation créateur par créateur avec raisons d'éligibilité.
 - [ ] Étape 8, revenus par pays et par créateur, commissions réglables.
-- [ ] Étape 9, pays et SMS : attend le compte et la clé Emess du fondateur ; plafond de dépenses, test d'envoi, journal des SMS.
+- [ ] Étape 9, pays et SMS : codes SMS par Coussema construits (RDC seule, limites, plafond 200/jour) ; attend le premier code réel vérifié par le fondateur (ouvre la connexion à tous), la recharge du solde Coussema et l'expéditeur « PANU » ; journal des SMS dans l'Espace Fondateur à faire.
 - [ ] Étape 10, intégrations (états Connecté / Erreur…), historique des connexions, rapports.
 - [ ] Corbeille : une suppression efface le fichier ; seul le masquage est réversible.
 

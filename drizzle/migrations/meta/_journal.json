@@ -771,6 +771,13 @@
       "when": 1798062422813,
       "tag": "0109_panu_market_online_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1798228669216,
+      "tag": "0110_sms_otp_challenges",
+      "breakpoints": true
     }
   ]
 }

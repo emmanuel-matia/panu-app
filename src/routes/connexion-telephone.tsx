@@ -1,12 +1,16 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 
 import { ActionButton } from "@/components/common/ActionButton";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { useAuth } from "@/hooks/useAuth";
+import { usePhoneSignInOpen } from "@/hooks/usePhoneSignIn";
 import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES, countryLabel } from "@/lib/countries";
-import { PHONE_SIGNIN_AVAILABLE, SMS_CODE_LENGTH, SMS_RESEND_SECONDS, guessPhoneCountry, isSmsCode, smsErrorText, toE164 } from "@/lib/phone-signin-rules";
+import { SMS_CODE_LENGTH, SMS_OPEN_COUNTRIES, SMS_RESEND_SECONDS, guessPhoneCountry, isSmsCode, smsReasonText, toE164 } from "@/lib/phone-signin-rules";
+import { requestSignInCode, verifySignInCode } from "@/lib/sms-otp.functions";
 
 export const Route = createFileRoute("/connexion-telephone")({
   head: () => ({
@@ -27,6 +31,10 @@ const field = "w-full rounded-xl border border-input bg-background px-3 py-2.5 t
 function PhoneSignInPage() {
   const navigate = useNavigate();
   const { session, loading } = useAuth();
+  const open = usePhoneSignInOpen();
+  const queryClient = useQueryClient();
+  const requestCode = useServerFn(requestSignInCode);
+  const verifyCode = useServerFn(verifySignInCode);
   const [country, setCountry] = useState("CD");
   const [number, setNumber] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -36,7 +44,7 @@ function PhoneSignInPage() {
   const [wait, setWait] = useState(0);
 
   useEffect(() => {
-    setCountry(guessPhoneCountry(navigator.languages, COUNTRIES.map((c) => c.code)));
+    setCountry(guessPhoneCountry(navigator.languages, SMS_OPEN_COUNTRIES));
   }, []);
 
   useEffect(() => {
@@ -52,12 +60,22 @@ function PhoneSignInPage() {
   async function send(phone: string) {
     setError(null);
     setBusy(true);
-    const { error: sendError } = await supabase.auth.signInWithOtp({ phone });
-    setBusy(false);
-    if (sendError) { setError(smsErrorText(sendError.message, "send")); return; }
-    setSentTo(phone);
-    setCode("");
-    setWait(SMS_RESEND_SECONDS);
+    try {
+      const result = await requestCode({ data: { phone } });
+      if (!result.ok) {
+        const seconds = "seconds" in result ? result.seconds : undefined;
+        setError(smsReasonText(result.reason, seconds));
+        if (result.reason === "wait" && seconds) setWait(seconds);
+        return;
+      }
+      setSentTo(phone);
+      setCode("");
+      setWait(SMS_RESEND_SECONDS);
+    } catch {
+      setError("Le code n'a pas pu être envoyé. Vérifiez votre connexion et réessayez.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function submitNumber(event: React.FormEvent) {
@@ -73,13 +91,29 @@ function PhoneSignInPage() {
     if (!isSmsCode(code)) { setError(`Saisissez les ${SMS_CODE_LENGTH} chiffres reçus par SMS.`); return; }
     setError(null);
     setBusy(true);
-    const { error: verifyError } = await supabase.auth.verifyOtp({ phone: sentTo, token: code, type: "sms" });
-    setBusy(false);
-    if (verifyError) { setError(smsErrorText(verifyError.message, "verify")); return; }
-    void navigate({ to: "/", replace: true });
+    try {
+      const result = await verifyCode({ data: { phone: sentTo, code } });
+      if (!result.ok) { setError(smsReasonText(result.reason)); return; }
+      const { error: sessionError } = "tokenHash" in result.session
+        ? await supabase.auth.verifyOtp({ token_hash: result.session.tokenHash, type: "magiclink" })
+        : await supabase.auth.setSession(result.session);
+      if (sessionError) { setError(smsReasonText("session")); return; }
+      // Le numéro vérifié rejoint aussi les contacts du compte, non visible des autres tant que le membre ne l'autorise pas.
+      const { data: current } = await supabase.auth.getUser();
+      if (current.user) {
+        const { data: saved } = await supabase.from("phone_lookup").select("user_id").eq("user_id", current.user.id).maybeSingle();
+        if (!saved) await supabase.rpc("set_my_phone", { _phone: sentTo, _discoverable: false });
+      }
+      void queryClient.invalidateQueries();
+      void navigate({ to: "/", replace: true });
+    } catch {
+      setError("La vérification a échoué. Vérifiez votre connexion et réessayez.");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  if (!PHONE_SIGNIN_AVAILABLE) {
+  if (!open) {
     return (
       <AuthShell
         title="Connexion par téléphone"
@@ -125,7 +159,7 @@ function PhoneSignInPage() {
           </div>
           {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
           <ActionButton type="submit" className="w-full" disabled={busy}>{busy ? "Envoi du code…" : "Recevoir le code par SMS"}</ActionButton>
-          <p className="text-center text-xs text-muted-foreground">Le numéro sert uniquement à vous identifier. PANU ne passe aucun appel téléphonique.</p>
+          <p className="text-center text-xs text-muted-foreground">Un compte PANU est créé si ce numéro n'en a pas encore ; sinon vous retrouvez le vôtre. PANU ne passe aucun appel téléphonique.</p>
         </form>
       )}
     </AuthShell>

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { auditLabel, type AdminTab } from "@/lib/admin-rules";
-import { PHONE_SIGNIN_AVAILABLE } from "@/lib/phone-signin-rules";
+import { usePhoneSignInOpen } from "@/hooks/usePhoneSignIn";
 
 type Money = { currency: string; exponent: number; gross_minor: number; net_minor: number };
 type Dashboard = {
@@ -56,6 +56,7 @@ function Line({ label, value }: { label: string; value: ReactNode }) {
 
 /** Vue générale du fondateur : uniquement des chiffres lus dans la base. */
 export function OwnerOverview() {
+  const smsOpen = usePhoneSignInOpen();
   const q = useQuery({
     queryKey: ["admin", "owner-dashboard"],
     queryFn: async () => {
@@ -115,8 +116,8 @@ export function OwnerOverview() {
 
         <Section title="Pays et SMS" to="certifications" action="Gérer les pays">
           <Line label="Pays ouverts à la monétisation" value={`${nf.format(d.countries_active)} / ${nf.format(d.countries_total)}`} />
-          <Line label="Vérification par SMS" value={PHONE_SIGNIN_AVAILABLE ? "Activée" : "Non configurée"} />
-          <p className="mt-1 flex items-start gap-2 text-xs text-muted-foreground"><Globe2 aria-hidden className="mt-0.5 size-4 shrink-0" />Aucun fournisseur SMS n'est encore relié : aucun envoi ni coût à afficher.</p>
+          <Line label="Vérification par SMS" value={smsOpen ? "Ouverte à tous" : "En attente de votre premier code vérifié"} />
+          <p className="mt-1 flex items-start gap-2 text-xs text-muted-foreground"><Globe2 aria-hidden className="mt-0.5 size-4 shrink-0" />Fournisseur SMS relié : Coussema, RD Congo (+243) uniquement. Le solde et les coûts se consultent chez le fournisseur.</p>
         </Section>
 
         <Section title="Monétisation" to="paiements" action="Gérer">

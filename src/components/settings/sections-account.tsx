@@ -20,7 +20,8 @@ import { PaymentsOverview } from "@/features/wallet/PaymentsOverview";
 import { usePaymentAccess } from "@/hooks/usePaymentAccess";
 import { formatCoinPrice } from "@/lib/coins-rules";
 import { PLAN_OFFERS, PLAN_TERMS } from "@/lib/plan-rules";
-import { PHONE_SIGNIN_AVAILABLE, SIGN_IN_METHOD_LABELS, linkedSignInMethods } from "@/lib/phone-signin-rules";
+import { usePhoneLinkAllowed } from "@/hooks/usePhoneSignIn";
+import { SIGN_IN_METHOD_LABELS, linkedSignInMethods } from "@/lib/phone-signin-rules";
 
 export function Unavailable({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -50,6 +51,7 @@ function useSignOutLocally() {
 
 export function AccountSection() {
   const { user, profile, refreshProfile } = useAuth();
+  const phoneLinkAllowed = usePhoneLinkAllowed(Boolean(user));
   const signOut = useSignOutLocally();
   const deleteAccount = useServerFn(deleteMyAccount);
 
@@ -218,7 +220,7 @@ export function AccountSection() {
             <li key={m}>✓ {SIGN_IN_METHOD_LABELS[m]}</li>
           ))}
         </ul>
-        {PHONE_SIGNIN_AVAILABLE && !user?.phone ? (
+        {phoneLinkAllowed && !user?.phone ? (
           <Link to="/amis" className="text-sm font-medium text-accent underline">Ajouter et vérifier mon numéro de téléphone</Link>
         ) : null}
       </Card>

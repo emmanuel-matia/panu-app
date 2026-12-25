@@ -4854,6 +4854,52 @@ export type Database = {
         }
         Relationships: []
       }
+      sms_otp_challenges: {
+        Row: {
+          attempts: number
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          ip_hash: string | null
+          phone: string
+          purpose: string
+          sent: boolean
+          user_id: string | null
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id: string
+          ip_hash?: string | null
+          phone: string
+          purpose: string
+          sent?: boolean
+          user_id?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          ip_hash?: string | null
+          phone?: string
+          purpose?: string
+          sent?: boolean
+          user_id?: string | null
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
       sport_api_usage: {
         Row: {
           day: string
@@ -7225,6 +7271,34 @@ export type Database = {
         Args: { _discoverable: boolean }
         Returns: undefined
       }
+      sms_auth_user_by_phone: { Args: { _phone: string }; Returns: string }
+      sms_otp_begin: {
+        Args: {
+          _code_hash: string
+          _daily_cap: number
+          _id: string
+          _ip_hash: string
+          _phone: string
+          _purpose: string
+          _ttl_seconds: number
+          _user: string
+        }
+        Returns: Json
+      }
+      sms_otp_mark: {
+        Args: { _id: string; _sent: boolean }
+        Returns: undefined
+      }
+      sms_otp_verify: {
+        Args: {
+          _code_hash: string
+          _phone: string
+          _purpose: string
+          _user: string
+        }
+        Returns: Json
+      }
+      sms_signin_open: { Args: Record<PropertyKey, never>; Returns: boolean }
       spend_credits: {
         Args: { _amount: number; _reason: string }
         Returns: number

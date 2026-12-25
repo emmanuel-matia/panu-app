@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { ActionButton } from "@/components/common/ActionButton";
+import { PhoneButton } from "@/components/auth/PhoneButton";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -167,6 +168,7 @@ function InscriptionPage() {
         </>
       }
     >
+      <PhoneButton className="mb-4" />
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="space-y-1.5">
           <label htmlFor="username" className="text-xs font-medium text-muted-foreground">

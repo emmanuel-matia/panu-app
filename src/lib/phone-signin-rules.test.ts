@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isSmsCode, smsErrorText, toE164, awaitsSmsCode, guessPhoneCountry, linkedSignInMethods } from "./phone-signin-rules";
+import { isSmsCode, isSmsCountryOpen, smsReasonText, smsText, toE164, guessPhoneCountry, linkedSignInMethods } from "./phone-signin-rules";
 
 describe("connexion par numéro de téléphone", () => {
   it("transforme un numéro local en numéro international selon le pays choisi", () => {
@@ -21,11 +21,23 @@ describe("connexion par numéro de téléphone", () => {
     expect(isSmsCode("12345a")).toBe(false);
   });
 
-  it("dit clairement quand l'envoi de SMS n'est pas activé, sans afficher l'erreur technique", () => {
-    expect(smsErrorText("Unsupported phone provider", "send")).toContain("pas encore activée");
-    expect(smsErrorText("Phone logins are disabled", "send")).toContain("pas encore activée");
-    expect(smsErrorText("Token has expired or is invalid", "verify")).toContain("Code incorrect ou expiré");
-    expect(smsErrorText("For security purposes, you can only request this after 42 seconds.", "send")).toContain("Patientez");
+  it("n'ouvre les SMS qu'à la RD Congo au lancement", () => {
+    expect(isSmsCountryOpen("+243812345678")).toBe(true);
+    expect(isSmsCountryOpen("+33612345678")).toBe(false);
+    expect(isSmsCountryOpen("0812345678")).toBe(false);
+  });
+
+  it("explique chaque refus sans texte technique", () => {
+    expect(smsReasonText("closed")).toContain("pas encore ouverte");
+    expect(smsReasonText("wait", 42)).toContain("42 s");
+    expect(smsReasonText("locked")).toContain("Trop d'essais");
+    expect(smsReasonText("taken")).toContain("déjà associé à un autre compte");
+    expect(smsReasonText("country")).toContain("+243");
+  });
+
+  it("met le code et sa durée de dix minutes dans le SMS", () => {
+    expect(smsText("482019")).toContain("482019");
+    expect(smsText("482019")).toContain("10 minutes");
   });
 });
 
@@ -40,15 +52,5 @@ describe("liaison des méthodes de connexion", () => {
     expect(linkedSignInMethods({ identities: [{ provider: "google" }, { provider: "email" }, { provider: "google" }], phone: null })).toEqual(["google", "email"]);
     expect(linkedSignInMethods({ identities: [{ provider: "google" }], phone: "243810000000" })).toEqual(["google", "phone"]);
     expect(linkedSignInMethods({ identities: [{ provider: "facebook" }] })).toEqual([]);
-  });
-
-  it("ne considère un numéro en attente de code que si le service l'a mis en attente", () => {
-    expect(awaitsSmsCode("243810000000", "+243810000000")).toBe(true);
-    expect(awaitsSmsCode(null, "+243810000000")).toBe(false);
-    expect(awaitsSmsCode("243990000000", "+243810000000")).toBe(false);
-  });
-
-  it("refuse un numéro déjà rattaché à un autre compte sans fusionner", () => {
-    expect(smsErrorText("A user with this phone number has already been registered", "send")).toMatch(/déjà associé/);
   });
 });
