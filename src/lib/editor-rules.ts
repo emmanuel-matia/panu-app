@@ -9,11 +9,27 @@ export const TRANSITION_LABELS: Record<Transition, string> = {
   aucune: "Aucune", fondu: "Fondu enchaîné", glissement: "Glissement", "glissement-haut": "Glissement vertical",
   zoom: "Zoom", rotation: "Rotation", flash: "Flash",
 };
-export type VisualEffect = "aucun" | "vignette" | "lignes" | "lueur" | "miroir" | "grain" | "secousse";
+export type VisualEffect =
+  | "aucun" | "vignette" | "lignes" | "lueur" | "miroir" | "grain" | "secousse"
+  | "flash" | "pulsation" | "glitch" | "particules" | "coeurs" | "brume" | "flou" | "cinema";
 export const EFFECT_LABELS: Record<VisualEffect, string> = {
-  aucun: "Aucun", vignette: "Vignette", lignes: "VHS rétro", lueur: "Éclat lumineux", miroir: "Miroir",
-  grain: "Grain cinéma", secousse: "Secousse",
+  aucun: "Aucun", vignette: "Vignette", lignes: "VHS rétro", lueur: "Lumière", miroir: "Miroir",
+  grain: "Grain cinéma", secousse: "Vibration", flash: "Flash", pulsation: "Zoom rythmé", glitch: "Glitch",
+  particules: "Particules", coeurs: "Cœurs", brume: "Fumée", flou: "Flou", cinema: "Bandes cinéma",
 };
+export type EffectCategory = "tendances" | "cinema" | "retro" | "creatif";
+export const EFFECT_CATEGORY_LABELS: Record<EffectCategory, string> = {
+  tendances: "Tendances", cinema: "Cinéma", retro: "Rétro", creatif: "Créatif",
+};
+/** Rangement des effets dans la bibliothèque (un effet peut figurer dans plusieurs catégories). */
+export const EFFECT_CATEGORIES: Record<Exclude<VisualEffect, "aucun">, EffectCategory[]> = {
+  flash: ["tendances"], pulsation: ["tendances"], glitch: ["tendances", "creatif", "retro"], coeurs: ["tendances", "creatif"],
+  particules: ["tendances", "creatif"], lueur: ["cinema", "tendances"], brume: ["cinema"], cinema: ["cinema"],
+  vignette: ["cinema", "retro"], grain: ["cinema", "retro"], flou: ["cinema"], lignes: ["retro"],
+  miroir: ["creatif"], secousse: ["creatif"],
+};
+export const TRANSITION_MIN = 0.2;
+export const TRANSITION_MAX = 1.5;
 
 /** Formats d'export du montage (dimensions réelles de la vidéo produite). */
 export const FORMATS = {
@@ -39,12 +55,16 @@ export const PHOTO_DEFAULT_SECONDS = 4;
 export const PHOTO_MAX_SECONDS = 15;
 /** Durée maximale d'un montage exporté, pour rester sous la limite d'envoi des vidéos. */
 export const MAX_MONTAGE_SECONDS = 150;
-export type FilterId = "aucun" | "vif" | "chaud" | "froid" | "noir-blanc" | "vintage" | "drame" | "doux";
+export type FilterId = "aucun" | "vif" | "chaud" | "froid" | "noir-blanc" | "vintage" | "drame" | "doux" | "cinema" | "portrait" | "paysage";
 
 export interface Adjust {
   brightness: number; // 0.5 – 1.5
   contrast: number;
   saturation: number;
+  /** Exposition 0.5 – 1.5 (absente = 1). */
+  exposure?: number;
+  /** Température -1 (froid) … 1 (chaud) (absente = 0). */
+  temperature?: number;
 }
 export const NEUTRAL_ADJUST: Adjust = { brightness: 1, contrast: 1, saturation: 1 };
 
@@ -67,6 +87,18 @@ export interface Clip {
   panFrom: number; // -1 … 1
   panTo: number;
   transition: Transition;
+  /** Intensité de l'effet 0.2 – 1 (absente = 1). */
+  effectAmount?: number;
+  /** Durée de l'effet depuis le début de la séquence ; absente ou 0 = toute la séquence. */
+  effectSeconds?: number;
+  /** Intensité du filtre 0 – 1 (absente = 1). */
+  filterAmount?: number;
+  /** Durée de la transition d'entrée (absente = TRANSITION_SECONDS). */
+  transitionSeconds?: number;
+}
+
+export function transitionLength(c: Pick<Clip, "transitionSeconds">): number {
+  return Math.min(TRANSITION_MAX, Math.max(TRANSITION_MIN, c.transitionSeconds ?? TRANSITION_SECONDS));
 }
 
 export function newClip(id: string, src: string, name: string, duration: number, kind: ClipKind = "video"): Clip {
@@ -165,10 +197,13 @@ const FILTERS: Record<FilterId, string> = {
   vintage: "sepia(0.55) contrast(0.95) brightness(1.05)",
   drame: "contrast(1.35) saturate(0.85) brightness(0.92)",
   doux: "brightness(1.08) contrast(0.9) saturate(0.9)",
+  cinema: "contrast(1.18) saturate(1.1) sepia(0.14) brightness(0.96)",
+  portrait: "brightness(1.06) contrast(0.96) saturate(1.1)",
+  paysage: "saturate(1.4) contrast(1.1)",
 };
 export const FILTER_LABELS: Record<FilterId, string> = {
   aucun: "Original", vif: "Vif", chaud: "Chaud", froid: "Froid", "noir-blanc": "Noir & blanc",
-  vintage: "Vintage", drame: "Drame", doux: "Doux",
+  vintage: "Vintage", drame: "Drame", doux: "Doux", cinema: "Cinéma", portrait: "Portrait", paysage: "Paysage",
 };
 
 /** Chaîne CSS `filter` (canvas) pour un filtre et des réglages. */
@@ -177,6 +212,8 @@ export function filterCss(filter: FilterId, a: Adjust, extra = ""): string {
   if (a.brightness !== 1) parts.push(`brightness(${a.brightness})`);
   if (a.contrast !== 1) parts.push(`contrast(${a.contrast})`);
   if (a.saturation !== 1) parts.push(`saturate(${a.saturation})`);
+  const ex = a.exposure ?? 1;
+  if (ex !== 1) parts.push(`brightness(${ex}) contrast(${(1 + (ex - 1) * 0.3).toFixed(3)})`);
   if (extra) parts.push(extra);
   const css = parts.filter(Boolean).join(" ");
   return css || "none";
@@ -242,6 +279,22 @@ export function aspectSize(aspect: PhotoAspect, srcW: number, srcH: number, maxS
 
 export type VoiceEffect = "aucun" | "grave" | "aigue" | "robot" | "echo" | "radio";
 
+export type TextFont = "moderne" | "serif" | "machine" | "manuscrit" | "impact";
+export const FONT_LABELS: Record<TextFont, string> = {
+  moderne: "Moderne", serif: "Élégant", machine: "Machine", manuscrit: "Manuscrit", impact: "Impact",
+};
+export const FONT_CSS: Record<TextFont, string> = {
+  moderne: "system-ui, sans-serif", serif: "Georgia, 'Times New Roman', serif", machine: "'Courier New', monospace",
+  manuscrit: "'Brush Script MT', 'Segoe Script', cursive", impact: "Impact, 'Arial Black', sans-serif",
+};
+export type ElementAnim = "aucune" | "fondu" | "glisse" | "zoom" | "rebond" | "machine";
+export const ANIM_LABELS: Record<ElementAnim, string> = {
+  aucune: "Aucune", fondu: "Fondu", glisse: "Glissement", zoom: "Zoom", rebond: "Rebond", machine: "Machine à écrire",
+};
+export type LoopAnim = "aucune" | "pulse" | "balance" | "flotte";
+export const LOOP_LABELS: Record<LoopAnim, string> = { aucune: "Aucune", pulse: "Battement", balance: "Balancement", flotte: "Flottement" };
+export const ANIM_SECONDS = 0.5;
+
 export interface Overlay {
   id: string;
   kind: "texte" | "sous-titre" | "sticker";
@@ -253,6 +306,90 @@ export interface Overlay {
   size: number; // px pour un cadre de 720 de large
   color: string;
   animated: boolean;
+  font?: TextFont;
+  /** Contour sombre (absent = oui pour un titre). */
+  outline?: boolean;
+  shadow?: boolean;
+  background?: boolean;
+  rotation?: number; // degrés
+  animIn?: ElementAnim;
+  animOut?: ElementAnim;
+  loop?: LoopAnim;
+}
+
+/** Photo ou vidéo posée au-dessus de la vidéo principale. L'ordre du tableau est l'ordre des calques. */
+export interface MediaLayer {
+  id: string;
+  kind: ClipKind;
+  src: string;
+  name: string;
+  start: number;
+  end: number;
+  x: number; // centre, 0…1
+  y: number;
+  /** Largeur en fraction de la largeur du cadre. */
+  width: number;
+  /** Largeur / hauteur du média. */
+  aspect: number;
+  rotation: number; // degrés
+  opacity: number;
+  /** Point d'entrée dans le fichier (vidéos). */
+  inPoint: number;
+  /** Durée du fichier (vidéos) ; 0 pour une photo. */
+  duration: number;
+  volume: number;
+  animIn?: ElementAnim;
+  animOut?: ElementAnim;
+  loop?: LoopAnim;
+}
+
+/** Position animée d'un élément au temps t : opacité, décalage (fraction du cadre), échelle, rotation, part du texte affichée. */
+export function elementPose(
+  e: { start: number; end: number; animIn?: ElementAnim; animOut?: ElementAnim; loop?: LoopAnim; animated?: boolean }, t: number,
+): { alpha: number; dx: number; dy: number; scale: number; rot: number; chars: number } {
+  const pose = { alpha: 1, dx: 0, dy: 0, scale: 1, rot: 0, chars: 1 };
+  if (t < e.start || t > e.end) return { ...pose, alpha: 0 };
+  const span = Math.min(ANIM_SECONDS, (e.end - e.start) / 2);
+  const use = (anim: ElementAnim, p: number, dir: 1 | -1) => {
+    if (anim === "aucune" || p >= 1) return;
+    const q = 1 - (1 - p) * (1 - p);
+    if (anim === "fondu") pose.alpha *= p;
+    if (anim === "glisse") { pose.alpha *= p; pose.dy += dir * (1 - q) * 0.12; }
+    if (anim === "zoom") { pose.alpha *= p; pose.scale *= 0.4 + 0.6 * q; }
+    if (anim === "rebond") { pose.alpha *= Math.min(1, p * 2); pose.scale *= 1 + 0.35 * Math.sin(p * Math.PI) * (1 - p) + (q - 1) * 0.5; }
+    if (anim === "machine") pose.chars = Math.min(pose.chars, p);
+  };
+  const animIn = e.animIn ?? (e.animated ? "fondu" : "aucune");
+  const animOut = e.animOut ?? (e.animated ? "fondu" : "aucune");
+  if (span > 0) {
+    use(animIn, (t - e.start) / span, 1);
+    use(animOut === "machine" ? "fondu" : animOut, (e.end - t) / span, -1);
+  }
+  const loop = e.loop ?? "aucune";
+  const k = t - e.start;
+  if (loop === "pulse") pose.scale *= 1 + 0.08 * Math.sin(k * Math.PI * 2);
+  if (loop === "balance") pose.rot += 8 * Math.sin(k * Math.PI);
+  if (loop === "flotte") pose.dy += 0.015 * Math.sin(k * Math.PI);
+  return pose;
+}
+
+/** Déplace une plage [start, end] sans changer sa durée, dans [0, total]. */
+export function moveSpan(start: number, end: number, to: number, total: number): { start: number; end: number } {
+  const len = end - start;
+  const s = Math.min(Math.max(0, to), Math.max(0, total - len));
+  return { start: s, end: s + len };
+}
+
+/** Raccourcit ou prolonge une plage par un bord, en gardant au moins `min` secondes. */
+export function resizeSpan(start: number, end: number, edge: "start" | "end", to: number, total: number, min = MIN_CLIP): { start: number; end: number } {
+  if (edge === "start") return { start: Math.min(Math.max(0, to), end - min), end };
+  return { start, end: Math.max(Math.min(total, to), start + min) };
+}
+
+/** Coupe un élément posé sur la timeline au temps t ; null si la coupe est trop près d'un bord. */
+export function splitSpan<T extends { id: string; start: number; end: number }>(item: T, t: number, newId: string): [T, T] | null {
+  if (t - item.start < MIN_CLIP || item.end - t < MIN_CLIP) return null;
+  return [{ ...item, end: t }, { ...item, id: newId, start: t }];
 }
 
 export interface AudioTrack {
@@ -263,6 +400,66 @@ export interface AudioTrack {
   at: number; // début sur la timeline
   volume: number;
   effect: VoiceEffect;
+  /** Point d'entrée dans le fichier (absent = 0). */
+  start?: number;
+  /** Durée jouée sur la timeline (absente = jusqu'à la fin du fichier). */
+  length?: number;
+  /** Durée du fichier, si elle a pu être lue. */
+  duration?: number;
+  fadeIn?: number;
+  fadeOut?: number;
+}
+
+/** Fin d'un son sur la timeline ; `fallback` sert quand la durée du fichier est inconnue. */
+export function trackEnd(tr: AudioTrack, fallback: number): number {
+  if (tr.length !== undefined) return tr.at + tr.length;
+  if (tr.duration !== undefined) return tr.at + Math.max(0, tr.duration - (tr.start ?? 0));
+  return Math.max(fallback, tr.at + MIN_CLIP);
+}
+
+/** Volume réel d'un son au temps t (fondus compris) ; 0 hors de sa plage. */
+export function trackGain(tr: AudioTrack, t: number, fallback: number): number {
+  const end = trackEnd(tr, fallback);
+  if (t < tr.at || t >= end) return 0;
+  const fin = tr.fadeIn ? Math.min(1, (t - tr.at) / tr.fadeIn) : 1;
+  const fout = tr.fadeOut ? Math.min(1, (end - t) / tr.fadeOut) : 1;
+  return tr.volume * Math.max(0, Math.min(fin, fout));
+}
+
+/** Coupe un son au temps t en deux morceaux synchronisés. */
+export function splitTrack(tr: AudioTrack, t: number, newId: string, fallback: number): [AudioTrack, AudioTrack] | null {
+  const end = trackEnd(tr, fallback);
+  if (t - tr.at < MIN_CLIP || end - t < MIN_CLIP) return null;
+  const { fadeOut: _o, ...head } = tr;
+  const { fadeIn: _i, ...tail } = tr;
+  return [
+    { ...head, length: t - tr.at },
+    { ...tail, id: newId, at: t, start: (tr.start ?? 0) + (t - tr.at), length: end - t },
+  ];
+}
+
+export const QUALITIES = [480, 720, 1080] as const;
+export type Quality = (typeof QUALITIES)[number];
+const QUALITY_BITRATE: Record<Quality, number> = { 480: 1_200_000, 720: 2_500_000, 1080: 5_000_000 };
+
+/** Dimensions réelles de la vidéo produite (toujours paires). */
+export function frameSize(format: FormatId, quality: Quality = 720): { w: number; h: number } {
+  const f = FORMATS[format];
+  const even = (n: number) => Math.round((n * quality) / 720 / 2) * 2;
+  return { w: even(f.w), h: even(f.h) };
+}
+
+/** Débit vidéo de l'export : celui de la qualité, réduit si le fichier dépasserait `maxBytes`. */
+export function exportBitrate(quality: Quality, seconds: number, maxBytes: number): number {
+  const budget = (maxBytes * 8 * 0.85) / Math.max(1, seconds) - 128_000;
+  return Math.round(Math.max(300_000, Math.min(QUALITY_BITRATE[quality], budget)));
+}
+
+/** Couverture choisie dans le studio : image de la vidéo au temps `time`, ou photo importée (`src`). */
+export interface Cover {
+  time: number;
+  src?: string;
+  title: string;
 }
 
 export interface Project {
@@ -272,10 +469,18 @@ export interface Project {
   overlays: Overlay[];
   tracks: AudioTrack[];
   originalVolume: number;
+  layers: MediaLayer[];
+  quality?: Quality;
+  cover?: Cover;
 }
 
 export function emptyProject(format: FormatId = "9:16", fit: FitMode = "remplir"): Project {
-  return { format, fit, clips: [], overlays: [], tracks: [], originalVolume: 1 };
+  return { format, fit, clips: [], overlays: [], tracks: [], originalVolume: 1, layers: [] };
+}
+
+/** Durée du montage : celle de la vidéo principale (les autres pistes ne la prolongent pas). */
+export function projectLength(p: Project): number {
+  return totalLength(p.clips);
 }
 
 /** Message d'erreur si le montage ne peut pas être exporté, sinon null. */
@@ -322,6 +527,9 @@ export interface StoredMontage {
   clips: (Omit<Clip, "src"> & { file: number })[];
   overlays: Overlay[];
   tracks: (Omit<AudioTrack, "src"> & { file: number })[];
+  layers?: (Omit<MediaLayer, "src"> & { file: number })[];
+  quality?: Quality;
+  cover?: { time: number; title: string; file?: number };
 }
 
 /** Prépare l'enregistrement ; renvoie aussi la liste ordonnée des sources à stocker. */
@@ -333,7 +541,15 @@ export function packMontage(p: Project): { stored: StoredMontage; sources: strin
   };
   const clips = p.clips.map(({ src, ...rest }) => ({ ...rest, file: rank(src) }));
   const tracks = p.tracks.map(({ src, ...rest }) => ({ ...rest, file: rank(src) }));
-  return { stored: { v: 1, format: p.format, fit: p.fit, originalVolume: p.originalVolume, clips, overlays: p.overlays, tracks }, sources };
+  const layers = p.layers.map(({ src, ...rest }) => ({ ...rest, file: rank(src) }));
+  const cover = p.cover ? { time: p.cover.time, title: p.cover.title, ...(p.cover.src ? { file: rank(p.cover.src) } : {}) } : undefined;
+  return {
+    stored: {
+      v: 1, format: p.format, fit: p.fit, originalVolume: p.originalVolume, clips, overlays: p.overlays, tracks, layers,
+      ...(p.quality ? { quality: p.quality } : {}), ...(cover ? { cover } : {}),
+    },
+    sources,
+  };
 }
 
 /** Relit un projet enregistré ; les séquences dont le fichier a disparu sont écartées. Null si le texte est illisible. */
@@ -356,9 +572,17 @@ export function unpackMontage(text: string, urlOf: (file: number) => string | nu
     const src = urlOf(file);
     if (src) tracks.push({ ...rest, src });
   }
+  const layers: MediaLayer[] = [];
+  for (const { file, ...rest } of s.layers ?? []) {
+    const src = urlOf(file);
+    if (src) layers.push({ ...rest, src });
+  }
   const fit: FitMode = s.fit && s.fit in FIT_LABELS ? s.fit : "remplir";
+  const coverSrc = s.cover?.file !== undefined ? urlOf(s.cover.file) : null;
   return {
-    format: s.format, fit, clips: removeClip(clips, -1), overlays: s.overlays ?? [], tracks,
+    format: s.format, fit, clips: removeClip(clips, -1), overlays: s.overlays ?? [], tracks, layers,
     originalVolume: typeof s.originalVolume === "number" ? s.originalVolume : 1,
+    ...(s.quality && QUALITIES.includes(s.quality) ? { quality: s.quality } : {}),
+    ...(s.cover ? { cover: { time: s.cover.time, title: s.cover.title ?? "", ...(coverSrc ? { src: coverSrc } : {}) } } : {}),
   };
 }
