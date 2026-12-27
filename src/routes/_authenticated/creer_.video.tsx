@@ -727,7 +727,7 @@ function VideoStudioPage() {
             </ActionButton>
             {selected.kind === "file" ? <ActionButton variant="outline" disabled={busy} className="w-full gap-2" onClick={() => {
               if (!user || selected.kind !== "file") return;
-              void saveDraft({ id: draftId.current, userId: user.id, kind: "video", title, text: caption, files: [selected.file], updatedAt: Date.now() }).then(() => setFileError("Brouillon enregistré sur cet appareil : vidéo, titre et légende. Les réglages et la piste audio devront être réappliqués.")).catch((e: unknown) => setFileError(e instanceof Error ? e.message : "Brouillon non enregistré."));
+              void saveDraft({ id: draftId.current, userId: user.id, kind: "video", title, text: caption, files: studioCover ? [selected.file, studioCover.file] : [selected.file], updatedAt: Date.now() }).then(() => setFileError("Brouillon enregistré sur cet appareil : vidéo, titre et légende. Les réglages et la piste audio devront être réappliqués.")).catch((e: unknown) => setFileError(e instanceof Error ? e.message : "Brouillon non enregistré."));
             }}><Save className="size-4" /> Enregistrer le brouillon</ActionButton> : null}
           </>
         )}
