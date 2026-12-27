@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { publishAiCreation } from "@/lib/publish-media";
 
+import { CreationDownload } from "./CreationDownload";
+
 /** Actions sous une création IA : télécharger et publier sur PANU. */
 export function AiResultActions({
   url,
@@ -52,12 +54,16 @@ export function AiResultActions({
   return (
     <div className="space-y-2">
       <p className="text-center text-xs text-muted-foreground">Enregistrée dans votre historique (privé).</p>
-      <a
-        href={`${url}${url.includes("?") ? "&" : "?"}download=${downloadName}`}
-        className="flex items-center justify-center gap-2 text-sm font-medium text-accent"
-      >
-        <Download className="size-4" /> Télécharger
-      </a>
+      {kind === "image" ? (
+        <CreationDownload url={url} kind="image" name={downloadName} />
+      ) : (
+        <a
+          href={`${url}${url.includes("?") ? "&" : "?"}download=${downloadName}`}
+          className="flex items-center justify-center gap-2 text-sm font-medium text-accent"
+        >
+          <Download className="size-4" /> Télécharger
+        </a>
+      )}
       {state === "done" && postId ? (
         <p className="flex items-center justify-center gap-2 text-sm text-foreground">
           <CheckCircle2 className="size-4 text-accent" /> Publiée !{" "}

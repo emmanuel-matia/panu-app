@@ -1,4 +1,5 @@
 /** Moteur de lecture et d'export du montage (navigateur uniquement) : canvas au format du projet + Web Audio. */
+import { drawWatermark, panuLogo } from "./watermark";
 import {
   clipLength, coverRect, elementPose, filterCss, fitRect, FONT_CSS, frameSize, exportBitrate, locate, motionAt, pickRecorderMime,
   totalLength, trackEnd, trackGain, transitionLength,
@@ -20,6 +21,8 @@ interface Source {
 export interface FrameExtra {
   layers?: ReadonlyMap<string, Source>;
   size?: { w: number; h: number };
+  /** Filigrane PANU : `null` = nom seul (logo non chargé), absent = aucun filigrane. */
+  mark?: CanvasImageSource | null;
 }
 
 /** Valeur pseudo-aléatoire stable 0…1 (les particules gardent la même trajectoire à l'aperçu et à l'export). */
@@ -284,6 +287,7 @@ export function drawFrame(
     if (ls) drawLayer(ctx, l, ls, t, W, H);
   }
   for (const o of project.overlays) drawOverlay(ctx, o, t, W, H);
+  if (extra.mark !== undefined) drawWatermark(ctx, W, H, extra.mark);
 }
 
 function buildVoiceChain(ac: AudioContext, input: AudioNode, effect: VoiceEffect): AudioNode {
@@ -345,11 +349,18 @@ export class TimelineEngine {
   private loaded = new Map<string, HTMLImageElement>();
   /** Dernière image source affichée : sert aux vignettes de la bibliothèque. */
   private current: { index: number; src: Source } | null = null;
+  private logo: HTMLImageElement | null = null;
+  /** Filigrane PANU incrusté à l'aperçu et à l'export ; retiré seulement pour un export Premium / Pro. */
+  watermark = true;
+  private mark(): { mark: CanvasImageSource | null } | Record<string, never> {
+    return this.watermark ? { mark: this.logo } : {};
+  }
 
   constructor(private canvas: HTMLCanvasElement, private getProject: () => Project) {
     this.ctx = canvas.getContext("2d")!;
     this.last = document.createElement("canvas");
     this.resize();
+    void panuLogo().then((img) => { this.logo = img; });
   }
 
   private resize() {
@@ -532,7 +543,7 @@ export class TimelineEngine {
     }
     if (mine !== this.token) return;
     this.current = src ? { index: at.index, src } : null;
-    drawFrame(this.ctx, this.getProject(), t, src, at.index, at.local, undefined, { layers });
+    drawFrame(this.ctx, this.getProject(), t, src, at.index, at.local, undefined, { layers, ...this.mark() });
   }
 
   stop() {
@@ -552,6 +563,7 @@ export class TimelineEngine {
     if (!p.clips.length || total <= 0) return null;
     this.resize();
     this.audioCtx();
+    this.logo = await panuLogo();
 
     let recorder: MediaRecorder | null = null;
     const chunks: Blob[] = [];
@@ -618,7 +630,7 @@ export class TimelineEngine {
         t = offset + Math.min(l, len);
         syncTracks(t);
         this.current = { index: i, src };
-        drawFrame(this.ctx, p, t, src, i, Math.max(0, l), prev, { layers: layerSources(t) });
+        drawFrame(this.ctx, p, t, src, i, Math.max(0, l), prev, { layers: layerSources(t), ...this.mark() });
         opts.onTime?.(t);
       };
 

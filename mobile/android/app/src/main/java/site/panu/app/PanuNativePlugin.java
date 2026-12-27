@@ -122,6 +122,76 @@ public class PanuNativePlugin extends Plugin {
     }
 
     /** Le site signale l'état de l'appel : la sonnerie s'arrête dès qu'il ne sonne plus, l'écran verrouillé reprend à la fin. */
+    // --- Envoi d'un fichier (vidéo PANU) à une autre application : TikTok, YouTube ou le choix d'Android ---
+    private java.io.File shareFile;
+    private java.io.FileOutputStream shareOut;
+    private static final long SHARE_MAX_BYTES = 80L * 1024 * 1024;
+
+    private void closeShare() {
+        try { if (shareOut != null) shareOut.close(); } catch (java.io.IOException ignored) { }
+        shareOut = null;
+    }
+
+    @PluginMethod
+    public void shareFileBegin(PluginCall call) {
+        try {
+            closeShare();
+            java.io.File dir = new java.io.File(getContext().getCacheDir(), "partage");
+            if (!dir.exists() && !dir.mkdirs()) { call.reject("Dossier de partage indisponible."); return; }
+            java.io.File[] old = dir.listFiles();
+            if (old != null) for (java.io.File f : old) f.delete();
+            String name = call.getString("name", "panu-video.mp4").replaceAll("[^A-Za-z0-9._-]", "_");
+            shareFile = new java.io.File(dir, name.isEmpty() ? "panu-video.mp4" : name);
+            shareOut = new java.io.FileOutputStream(shareFile);
+            call.resolve();
+        } catch (java.io.IOException e) { call.reject("Fichier de partage impossible à créer."); }
+    }
+
+    @PluginMethod
+    public void shareFileAppend(PluginCall call) {
+        String data = call.getString("data");
+        if (shareOut == null || shareFile == null || data == null) { call.reject("Aucun envoi en cours."); return; }
+        try {
+            shareOut.write(android.util.Base64.decode(data, android.util.Base64.DEFAULT));
+            if (shareFile.length() > SHARE_MAX_BYTES) { closeShare(); shareFile.delete(); call.reject("Fichier trop volumineux."); return; }
+            call.resolve();
+        } catch (java.io.IOException | IllegalArgumentException e) { call.reject("Écriture du fichier impossible."); }
+    }
+
+    private boolean installed(String pkg) {
+        try { getContext().getPackageManager().getPackageInfo(pkg, 0); return true; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; }
+    }
+
+    @PluginMethod
+    public void shareFileSend(PluginCall call) {
+        closeShare();
+        if (shareFile == null || !shareFile.exists() || shareFile.length() == 0) { call.reject("Aucun fichier à envoyer."); return; }
+        String mime = call.getString("mime", "video/mp4");
+        String target = call.getString("target", "any");
+        String[] packages = "tiktok".equals(target) ? new String[] { "com.zhiliaoapp.musically", "com.ss.android.ugc.trill" }
+            : "youtube".equals(target) ? new String[] { "com.google.android.youtube" } : new String[0];
+        try {
+            Uri uri = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", shareFile);
+            Intent send = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_TITLE, call.getString("title", "PANU")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(android.content.ClipData.newRawUri("PANU", uri));
+            for (String pkg : packages) {
+                if (!installed(pkg)) continue;
+                try {
+                    getContext().startActivity(new Intent(send).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    call.resolve(new JSObject().put("opened", true).put("direct", true));
+                    return;
+                } catch (android.content.ActivityNotFoundException ignored) { }
+            }
+            Intent chooser = Intent.createChooser(send, "Partager la vidéo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getContext().startActivity(chooser);
+            call.resolve(new JSObject().put("opened", true).put("direct", false));
+        } catch (RuntimeException e) {
+            call.resolve(new JSObject().put("opened", false).put("direct", false));
+        }
+    }
+
     @PluginMethod
     public void callState(PluginCall call) {
         String callId = call.getString("callId");

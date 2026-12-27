@@ -5,6 +5,9 @@ import { mediaStoragePath, STORY_MAX_BYTES } from "@/lib/media-rules";
 import { uploadVideoWithProgress } from "@/lib/video-upload";
 import { resolveVideoMime, validateVideoFile, videoStoragePath } from "@/lib/video-rules";
 import type { FeedPost } from "@/lib/posts.functions";
+import { sharedFileName } from "@/lib/share-targets";
+import { watermarkImage, watermarkVideo } from "@/lib/watermark";
+import { isPanuCreation, needsBurn } from "@/lib/watermark-rules";
 
 function extension(mime: string): string {
   if (mime.includes("webm")) return "webm";
@@ -23,8 +26,19 @@ async function sourceFile(post: FeedPost): Promise<File> {
 }
 
 export async function downloadSourceVideo(post: FeedPost): Promise<Blob> {
-  const file = await sourceFile(post);
-  return file;
+  return exportPostFile(post);
+}
+
+/**
+ * Fichier remis hors de PANU (téléchargement, TikTok, YouTube) : une création PANU IA encore originale
+ * reçoit le logo PANU incrusté ; un montage du Studio le porte déjà ; un fichier importé sort tel quel.
+ */
+export async function exportPostFile(post: FeedPost, onProgress?: (ratio: number) => void): Promise<File> {
+  const original = await sourceFile(post);
+  let out: Blob = original;
+  if (needsBurn(post)) out = post.kind === "image" ? await watermarkImage(original) : await watermarkVideo(original, onProgress);
+  const type = out.type || original.type;
+  return new File([out], sharedFileName(post.id, type), { type });
 }
 
 export async function repostSourceVideo(
@@ -55,7 +69,7 @@ export async function repostSourceVideo(
     const { error } = await supabase.from("posts").insert({
       author_id: userId,
       kind: "video",
-      source: "upload",
+      source: isPanuCreation(post.source) ? post.source : "upload",
       title: post.title,
       caption,
       video_path: path,

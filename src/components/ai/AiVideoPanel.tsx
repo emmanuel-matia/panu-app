@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, ImagePlus, RefreshCw, Send, Sparkles, Type, X } from "lucide-react";
+import { ImagePlus, RefreshCw, Send, Sparkles, Type, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { ActionButton } from "@/components/common/ActionButton";
@@ -16,6 +16,7 @@ import { checkAiVideo, latestRunningAiVideo, startAiVideo } from "@/lib/video-ai
 import { AI_DURATIONS, AI_PROMPT_MAX, validateAiPrompt } from "@/lib/video-rules";
 import { cn } from "@/lib/utils";
 
+import { CreationDownload } from "./CreationDownload";
 import { GenerationStatus } from "./GenerationStatus";
 
 const inputClass =
@@ -307,9 +308,7 @@ export function AiVideoPanel({
             <ActionButton variant="outline" className="gap-2" disabled={running} onClick={() => void handleGenerate()}>
               <RefreshCw className="size-4" /> Régénérer · {cost} crédits
             </ActionButton>
-            <a href={`${result.url}${result.url.includes("?") ? "&" : "?"}download=panu-video-ia.mp4`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold text-foreground">
-              <Download className="size-4" /> Télécharger
-            </a>
+            <CreationDownload url={result.url} kind="video" name="panu-video-ia" className="min-h-11 rounded-xl border border-border font-semibold text-foreground" />
           </div>
         </section>
       ) : null}

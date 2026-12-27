@@ -12,6 +12,11 @@ type NativeShell = {
   deleteToken(): Promise<void>;
   callState(options: { callId: string; ringing: boolean; active: boolean }): Promise<{ notified?: boolean } | undefined>;
   readContacts(): Promise<{ permission: NativePermission; contacts: NativeContact[] }>;
+  /** Envoi d'un fichier à une autre application (absent avant le code 11) : début, morceaux en base64, puis ouverture. */
+  shareFileBegin?(options: { name: string }): Promise<void>;
+  shareFileAppend?(options: { data: string }): Promise<void>;
+  /** `direct` : TikTok ou YouTube installé et ouvert directement ; sinon le choix d'application d'Android. */
+  shareFileSend?(options: { mime: string; target: 'tiktok' | 'youtube' | 'any'; title: string }): Promise<{ opened: boolean; direct: boolean }>;
 };
 
 export function nativeShell(): NativeShell | null {

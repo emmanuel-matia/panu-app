@@ -40,6 +40,8 @@ import { STUDIO_TOOLS, type StudioTool } from "@/lib/media-rules";
 import { listPosts } from "@/lib/posts.functions";
 import { checkAiVideo } from "@/lib/video-ai.functions";
 import { uploadVideoWithProgress } from "@/lib/video-upload";
+import { watermarkVideo } from "@/lib/watermark";
+import { isStudioExportName, markedPath } from "@/lib/watermark-rules";
 import { AudioImport, type PersonalAudio } from "@/components/create/AudioImport";
 import { canReuseSound, soundAttribution } from "@/lib/sound-rules";
 import { listDrafts, saveDraft, deleteDraft } from "@/lib/create-drafts";
@@ -104,6 +106,7 @@ type Selected =
 type PublishState =
   | { step: "idle" }
   | { step: "uploading"; progress: number }
+  | { step: "marking"; progress: number }
   | { step: "saving" }
   | { step: "done" }
   | { step: "error"; message: string };
@@ -321,7 +324,23 @@ function VideoStudioPage() {
         );
         uploadedHere = true;
       } else {
+        // Vidéo PANU IA : la version publiée porte le logo PANU, l'original reste dans l'espace IA privé.
         videoPath = selected.videoPath;
+        try {
+          const response = await fetch(selected.url);
+          if (!response.ok) throw new Error("Vidéo introuvable.");
+          setPublish({ step: "marking", progress: 0 });
+          const marked = await watermarkVideo(await response.blob(), (progress) => setPublish({ step: "marking", progress }));
+          const markedMime = marked.type.includes("webm") ? "video/webm" : "video/mp4";
+          const target = markedPath(videoStoragePath(user.id, markedMime, Date.now()));
+          setPublish({ step: "uploading", progress: 0 });
+          await uploadVideoWithProgress(target, new File([marked], "panu-video-ia", { type: markedMime }), markedMime, (progress) => setPublish({ step: "uploading", progress }));
+          videoPath = target;
+          uploadedHere = true;
+        } catch {
+          // Appareil incapable de réenregistrer la vidéo : l'original est publié, le logo sera ajouté à chaque téléchargement ou partage.
+          videoPath = selected.videoPath;
+        }
       }
     } catch (error) {
       setPublish({
@@ -338,7 +357,7 @@ function VideoStudioPage() {
     const { error } = await supabase.from("posts").insert({
       author_id: user.id,
       kind: "video",
-      source: selected.kind === "ai" ? "ai" : "upload",
+      source: selected.kind === "ai" ? "ai" : isStudioExportName(selected.file.name) ? "studio" : "upload",
       title: title.trim(),
       caption: caption.trim() || null,
       video_path: videoPath,
@@ -367,7 +386,7 @@ function VideoStudioPage() {
     setPublish({ step: "done" });
   }
 
-  const busy = mixing || publish.step === "uploading" || publish.step === "saving";
+  const busy = mixing || publish.step === "uploading" || publish.step === "marking" || publish.step === "saving";
 
   if (publish.step === "done") {
     return (
@@ -695,6 +714,7 @@ function VideoStudioPage() {
               ) : null}
             </section>
 
+            {publish.step === "marking" ? <p role="status" className="text-xs text-muted-foreground">Ajout du logo PANU à la vidéo… {Math.round(publish.progress * 100)} %. Gardez PANU à l'écran.</p> : null}
             {publish.step === "uploading" ? (
               <div aria-live="polite" className="space-y-1.5">
                 <div className="h-2 overflow-hidden rounded-full bg-muted">

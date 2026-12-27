@@ -97,6 +97,7 @@ import { Route as ApiPublicPaymentsPawapayRouteImport } from './routes/api/publi
 import { Route as ApiPublicPushCallActionRouteImport } from './routes/api/public/push/call-action'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api/public/push/dispatch'
 import { Route as ApiPublicPushReceiptRouteImport } from './routes/api/public/push/receipt'
+import { Route as ApiPublicVideoPostIdRouteImport } from './routes/api/public/video.$postId'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as ApiPublicOgLiveStreamIdRouteImport } from './routes/api/public/og.live.$streamId'
 import { Route as ApiPublicOgProfileUsernameRouteImport } from './routes/api/public/og.profile.$username'
@@ -570,6 +571,11 @@ const ApiPublicPushReceiptRoute = ApiPublicPushReceiptRouteImport.update({
   path: '/api/public/push/receipt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicVideoPostIdRoute = ApiPublicVideoPostIdRouteImport.update({
+  id: '/api/public/video/$postId',
+  path: '/api/public/video/$postId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -681,6 +687,7 @@ export interface FileRoutesByFullPath {
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
+  '/api/public/video/$postId': typeof ApiPublicVideoPostIdRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/og/live/$streamId': typeof ApiPublicOgLiveStreamIdRoute
   '/api/public/og/profile/$username': typeof ApiPublicOgProfileUsernameRoute
@@ -774,6 +781,7 @@ export interface FileRoutesByTo {
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
+  '/api/public/video/$postId': typeof ApiPublicVideoPostIdRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/og/live/$streamId': typeof ApiPublicOgLiveStreamIdRoute
   '/api/public/og/profile/$username': typeof ApiPublicOgProfileUsernameRoute
@@ -869,6 +877,7 @@ export interface FileRoutesById {
   '/api/public/push/call-action': typeof ApiPublicPushCallActionRoute
   '/api/public/push/dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push/receipt': typeof ApiPublicPushReceiptRoute
+  '/api/public/video/$postId': typeof ApiPublicVideoPostIdRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/og/live/$streamId': typeof ApiPublicOgLiveStreamIdRoute
   '/api/public/og/profile/$username': typeof ApiPublicOgProfileUsernameRoute
@@ -964,6 +973,7 @@ export interface FileRouteTypes {
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
+    | '/api/public/video/$postId'
     | '/lovable/email/transactional/preview'
     | '/api/public/og/live/$streamId'
     | '/api/public/og/profile/$username'
@@ -1057,6 +1067,7 @@ export interface FileRouteTypes {
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
+    | '/api/public/video/$postId'
     | '/lovable/email/transactional/preview'
     | '/api/public/og/live/$streamId'
     | '/api/public/og/profile/$username'
@@ -1151,6 +1162,7 @@ export interface FileRouteTypes {
     | '/api/public/push/call-action'
     | '/api/public/push/dispatch'
     | '/api/public/push/receipt'
+    | '/api/public/video/$postId'
     | '/lovable/email/transactional/preview'
     | '/api/public/og/live/$streamId'
     | '/api/public/og/profile/$username'
@@ -1202,6 +1214,7 @@ export interface RootRouteChildren {
   ApiPublicPushCallActionRoute: typeof ApiPublicPushCallActionRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicPushReceiptRoute: typeof ApiPublicPushReceiptRoute
+  ApiPublicVideoPostIdRoute: typeof ApiPublicVideoPostIdRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
   ApiPublicOgLiveStreamIdRoute: typeof ApiPublicOgLiveStreamIdRoute
   ApiPublicOgProfileUsernameRoute: typeof ApiPublicOgProfileUsernameRoute
@@ -1826,6 +1839,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPushReceiptRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/video/$postId': {
+      id: '/api/public/video/$postId'
+      path: '/api/public/video/$postId'
+      fullPath: '/api/public/video/$postId'
+      preLoaderRoute: typeof ApiPublicVideoPostIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
@@ -2009,6 +2029,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPushCallActionRoute: ApiPublicPushCallActionRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicPushReceiptRoute: ApiPublicPushReceiptRoute,
+  ApiPublicVideoPostIdRoute: ApiPublicVideoPostIdRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
   ApiPublicOgLiveStreamIdRoute: ApiPublicOgLiveStreamIdRoute,
   ApiPublicOgProfileUsernameRoute: ApiPublicOgProfileUsernameRoute,

@@ -1,3 +1,13 @@
+# Filigrane PANU et partage multiplateforme (27 déc.)
+- [x] Logo et nom PANU incrustés dans les exports du Studio de montage, les clips, les images et vidéos PANU IA publiées ou téléchargées ; fichiers importés jamais marqués. Essayé : vidéo verticale et horizontale, image horizontale, carrée et verticale, export du Studio.
+- [x] Export sans filigrane réservé aux abonnés Premium et Pro pour leurs propres créations (réponse du fondateur).
+- [x] Menu de partage vidéo : Facebook, TikTok, YouTube, Messenger, WhatsApp, lien, autres applications. Essayé à l'écran : Facebook (adresse), YouTube (lien copié), TikTok (vidéo préparée avec logo, remise par téléchargement et page TikTok ouverte).
+- [x] Aperçus de liens : les vidéos publiques annoncent une vraie vidéo (adresse, type, durée, miniature). Vérifié sur l'aperçu local ; non vérifié avec l'outil de Facebook (le site doit d'abord être publié).
+- [x] Application Android version 11 compilée et signée (envoi direct vers TikTok / YouTube). Non installée sur un téléphone.
+- [ ] Essais sur de vrais téléphones Android : partage vers TikTok, YouTube, Messenger ; attend l'installation de la version 11 par le fondateur.
+- [ ] Publication directe sur un compte TikTok ou une chaîne YouTube sans passer par leurs applications : attend un compte développeur TikTok approuvé et un projet Google autorisé pour YouTube, à créer par le fondateur.
+- [ ] Anciennes vidéos PANU IA déjà publiées : le logo est ajouté au téléchargement et au partage, pas dans le lecteur PANU ni dans l'aperçu Facebook.
+
 # PANU Assistant IA indépendant (25 déc.)
 - [x] Assistant séparé des crédits : questions, dictée et écoute gratuites, même avec 0 crédit ; Studio IA et ses tarifs inchangés. Essayé à l'écran avec le compte du fondateur (0 crédit) : question, réponse, reprise, renommage, plein écran, suppression ; solde et historique des crédits inchangés.
 - [x] Bouton flottant déplaçable et fenêtre de conversation sur les pages principales, aide selon la rubrique.

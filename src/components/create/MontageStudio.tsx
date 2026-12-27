@@ -6,6 +6,8 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/hooks/useAuth";
+import { usePaymentAccess } from "@/hooks/usePaymentAccess";
+import { canExportClean } from "@/lib/watermark-rules";
 import { listDrafts, saveDraft } from "@/lib/create-drafts";
 import {
   clampClipTrim, clipLength, clipToLayer, commit, duplicateClip, EFFECT_CATEGORIES, EFFECT_CATEGORY_LABELS, EFFECT_LABELS, elementBox,
@@ -113,6 +115,10 @@ function FxTile({
 export function MontageStudio({ projectId }: { projectId?: string }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const { plan } = usePaymentAccess();
+  const mayClean = canExportClean({ isAuthor: true, plan });
+  /** Export sans filigrane, réservé aux abonnés Premium et Pro ; le filigrane reste actif par défaut. */
+  const [clean, setClean] = useState(false);
   const navigate = useNavigate();
 
   const [hist, setHist] = useState<History<Project>>(() => ({ past: [], present: emptyProject(), future: [] }));
@@ -182,6 +188,14 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
     ? { ...project, clips: project.clips.map((c, i) => (i === index ? { ...c, filter: "aucun" as const, adjust: { ...NEUTRAL_ADJUST } } : c)) }
     : project;
   playingRef.current = playing;
+  const timeNow = useRef(0);
+  timeNow.current = time;
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.watermark = !(clean && mayClean);
+    if (!playingRef.current) void engine.preview(timeNow.current);
+  }, [clean, mayClean]);
 
   useEffect(() => {
     setAdvanced(localStorage.getItem(MODE_KEY) === "avance");
@@ -815,6 +829,11 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
           >
             {QUALITIES.map((q) => <option key={q} value={q}>{q}p</option>)}
           </select>
+          {mayClean ? (
+            <button type="button" aria-pressed={!clean} disabled={exporting} onClick={() => setClean((v) => !v)} title="Filigrane PANU sur la vidéo exportée (retrait réservé à Premium / Pro)" className="min-h-10 rounded-full border border-border bg-card px-2.5 text-xs font-semibold">
+              {clean ? "Sans logo" : "Logo PANU"}
+            </button>
+          ) : null}
           <button type="button" onClick={() => void exportVideo()} disabled={exporting || recording} className="min-h-10 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
             Exporter
           </button>

@@ -3,6 +3,7 @@
  * le rythme du morceau est analysé, les photos / vidéos changent sur les temps forts,
  * puis l'image (720×1280) et le son sont enregistrés ensemble. Rien n'est envoyé tant que l'utilisateur ne publie pas.
  */
+import { drawWatermark, panuLogo } from "./watermark";
 import {
   beatPulse,
   CLIP_FPS,
@@ -183,8 +184,10 @@ export async function renderMusicClip(opts: {
         ctx.fillText(opts.title.slice(0, 32), CLIP_WIDTH / 2, CLIP_HEIGHT - 150);
         ctx.globalAlpha = 1;
       }
+      drawWatermark(ctx, CLIP_WIDTH, CLIP_HEIGHT, mark);
     };
 
+    const mark = await panuLogo();
     draw(0);
     recorder.start(1000);
     const startAt = audioCtx.currentTime + 0.05;

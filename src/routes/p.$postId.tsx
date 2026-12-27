@@ -6,6 +6,7 @@ import { VideoPostList } from "@/components/video/VideoPostList";
 import { listPosts } from "@/lib/posts.functions";
 import { getShareSettings } from "@/lib/share-settings.functions";
 import { shareDescription, shareTitle } from "@/lib/share-rules";
+import { isoDuration, playedSeconds } from "@/lib/share-targets";
 
 export const Route = createFileRoute("/p/$postId")({
   loader: async ({ params }) => {
@@ -37,6 +38,10 @@ export const Route = createFileRoute("/p/$postId")({
     const description = shareDescription(post, loaderData.showStats);
     const hasImage = true;
     const image = `https://panu.site/api/public/og/${post.id}`;
+    // Vidéo publique : adresse stable du fichier, pour que les plateformes reconnaissent une vidéo et non une photo.
+    const video = post.kind === "video" && post.mediaUrl ? `https://panu.site/api/public/video/${post.id}` : null;
+    const videoType = /\.webm$/i.test(post.mediaPath ?? "") ? "video/webm" : /\.mov$/i.test(post.mediaPath ?? "") ? "video/quicktime" : "video/mp4";
+    const seconds = playedSeconds(post);
     return {
       meta: [
         { title },
@@ -53,10 +58,43 @@ export const Route = createFileRoute("/p/$postId")({
           ? [
               { property: "og:image", content: image },
               { name: "twitter:image", content: image },
+              { property: "og:image:alt", content: title },
+            ]
+          : []),
+        ...(video
+          ? [
+              { property: "og:video", content: video },
+              { property: "og:video:url", content: video },
+              { property: "og:video:secure_url", content: video },
+              { property: "og:video:type", content: videoType },
+              ...(seconds ? [{ property: "video:duration", content: String(Math.round(seconds)) }] : []),
+              { property: "video:release_date", content: post.createdAt },
             ]
           : []),
       ],
       links: [{ rel: "canonical", href: url }],
+      ...(video
+        ? {
+            scripts: [
+              {
+                type: "application/ld+json",
+                children: JSON.stringify({
+                  "@context": "https://schema.org",
+                  "@type": "VideoObject",
+                  name: title,
+                  description,
+                  thumbnailUrl: [image],
+                  uploadDate: post.createdAt,
+                  contentUrl: video,
+                  url,
+                  ...(seconds ? { duration: isoDuration(seconds) } : {}),
+                  author: { "@type": "Person", name: post.authorDisplayName, url: `https://panu.site/@${post.authorUsername}` },
+                  publisher: { "@type": "Organization", name: "PANU", url: "https://panu.site" },
+                }),
+              },
+            ],
+          }
+        : {}),
     };
   },
   component: PostPage,
