@@ -50,3 +50,10 @@ export async function uploadVideoThumbnail(userId: string, src: string, trimStar
   const { error } = await supabase.storage.from("videos").upload(path, blob, { contentType: "image/jpeg" });
   return error ? null : path;
 }
+
+/** Envoie une couverture déjà préparée (studio de montage) dans le dossier du propriétaire ; renvoie son chemin. */
+export async function uploadCoverImage(userId: string, image: Blob): Promise<string | null> {
+  const path = `${userId}/cover-${Date.now()}.jpg`;
+  const { error } = await supabase.storage.from("videos").upload(path, image, { contentType: "image/jpeg" });
+  return error ? null : path;
+}

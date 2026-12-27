@@ -34,7 +34,7 @@ import { useDataMode } from "@/hooks/useDataMode";
 import { heavyUploadBlocked } from "@/lib/data-saver-rules";
 import { useSettings } from "@/hooks/useSettings";
 import { supabase } from "@/integrations/supabase/client";
-import { uploadVideoThumbnail } from "@/lib/video-thumbnail";
+import { uploadCoverImage, uploadVideoThumbnail } from "@/lib/video-thumbnail";
 import { POST_CATEGORIES } from "@/lib/categories";
 import { STUDIO_TOOLS, type StudioTool } from "@/lib/media-rules";
 import { listPosts } from "@/lib/posts.functions";
@@ -174,6 +174,8 @@ function VideoStudioPage() {
     if (!settingsLoading && !remixTouched) setAllowRemix(userSettings.default_allow_remix);
   }, [settingsLoading, userSettings.default_allow_remix, remixTouched]);
   const [selected, setSelected] = useState<Selected | null>(null);
+  /** Couverture choisie dans le studio de montage, transmise avec le brouillon exporté. */
+  const [studioCover, setStudioCover] = useState<{ file: File; url: string } | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [duration, setDuration] = useState(0);
   const [trim, setTrim] = useState({ start: 0, end: 0 });
@@ -190,6 +192,8 @@ function VideoStudioPage() {
       const row = rows.find((item) => item.id === draft); const file = row?.files[0];
       if (!row || !file) return;
       setSelected({ kind: "file", file, mime: resolveVideoMime(file) ?? "video/mp4", url: URL.createObjectURL(file) }); setTitle(row.title); setCaption(row.text);
+      const cover = row.files[1];
+      if (cover && cover.type.startsWith("image/")) setStudioCover({ file: cover, url: URL.createObjectURL(cover) });
     }).catch((e: unknown) => setFileError(e instanceof Error ? e.message : "Brouillon illisible."));
   }, [draft, user?.id]);
   useEffect(() => { setMixed(null); }, [personalAudio, selected, trim.start, trim.end, volume]);
@@ -243,6 +247,7 @@ function VideoStudioPage() {
 
   function resetEditor() {
     setSelected(null);
+    setStudioCover(null);
     setDuration(0);
     setTrim({ start: 0, end: 0 });
     setVolume(1);
@@ -327,7 +332,8 @@ function VideoStudioPage() {
     }
 
     setPublish({ step: "saving" });
-    const coverPath = await uploadVideoThumbnail(user.id, mixed?.url ?? selected.url, mixed ? 0 : trim.start).catch(() => null);
+    const coverPath = (studioCover ? await uploadCoverImage(user.id, studioCover.file).catch(() => null) : null)
+      ?? await uploadVideoThumbnail(user.id, mixed?.url ?? selected.url, mixed ? 0 : trim.start).catch(() => null);
     const fullLength = duration > 0 && trim.end >= duration - 0.05;
     const { error } = await supabase.from("posts").insert({
       author_id: user.id,
@@ -677,6 +683,16 @@ function VideoStudioPage() {
                 />
                 Autoriser les remix de cette vidéo
               </label>
+              {studioCover ? (
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border border-border p-2">
+                  <img src={studioCover.url} alt="Couverture choisie dans le studio" className="h-24 w-16 rounded-lg bg-black object-contain" />
+                  <div className="min-w-0 space-y-1.5 text-sm">
+                    <p className="font-semibold">Couverture choisie dans le studio</p>
+                    <p className="text-xs text-muted-foreground">Elle servira de miniature à la publication.</p>
+                    <button type="button" onClick={() => setStudioCover(null)} className="min-h-9 rounded-full bg-muted px-3 text-xs font-semibold">Utiliser plutôt une image de la vidéo</button>
+                  </div>
+                </div>
+              ) : null}
             </section>
 
             {publish.step === "uploading" ? (

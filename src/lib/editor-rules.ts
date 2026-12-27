@@ -164,6 +164,28 @@ export function removeClip(clips: readonly Clip[], index: number): Clip[] {
   return next.map((c, i) => (i === 0 && c.transition !== "aucune" ? { ...c, transition: "aucune" as const } : c));
 }
 
+/** Rang d'arrivée d'une séquence glissée de `dt` secondes sur la piste principale. */
+export function dropIndex(clips: readonly Clip[], index: number, dt: number): number {
+  let offset = 0;
+  const centres = clips.map((c) => {
+    const len = clipLength(c);
+    offset += len;
+    return offset - len / 2;
+  });
+  const mine = (centres[index] ?? 0) + dt;
+  return centres.filter((c, i) => i !== index && c < mine).length;
+}
+
+/** Place la séquence `id` au rang `to`. */
+export function reorderClip(clips: readonly Clip[], id: string, to: number): Clip[] {
+  const from = clips.findIndex((c) => c.id === id);
+  const clip = clips[from];
+  if (!clip || from === to) return [...clips];
+  const rest = clips.filter((c) => c.id !== id);
+  rest.splice(Math.min(Math.max(0, to), rest.length), 0, clip);
+  return removeClip(rest, -1);
+}
+
 /** Mouvements prêts à l'emploi (zoom et panoramique progressifs). */
 export const MOTION_PRESETS = [
   { id: "fixe", label: "Fixe", zoomFrom: 1, zoomTo: 1, panFrom: 0, panTo: 0 },
@@ -295,6 +317,15 @@ export type LoopAnim = "aucune" | "pulse" | "balance" | "flotte";
 export const LOOP_LABELS: Record<LoopAnim, string> = { aucune: "Aucune", pulse: "Battement", balance: "Balancement", flotte: "Flottement" };
 export const ANIM_SECONDS = 0.5;
 
+/** Image clé de fin : écart atteint progressivement entre le début et la fin de l'élément. */
+export interface Motion {
+  dx: number; // fraction de la largeur du cadre
+  dy: number;
+  scale: number; // 1 = taille inchangée
+  rot: number; // degrés
+}
+export const NO_MOTION: Motion = { dx: 0, dy: 0, scale: 1, rot: 0 };
+
 export interface Overlay {
   id: string;
   kind: "texte" | "sous-titre" | "sticker";
@@ -315,6 +346,7 @@ export interface Overlay {
   animIn?: ElementAnim;
   animOut?: ElementAnim;
   loop?: LoopAnim;
+  motion?: Motion;
 }
 
 /** Photo ou vidéo posée au-dessus de la vidéo principale. L'ordre du tableau est l'ordre des calques. */
@@ -341,11 +373,12 @@ export interface MediaLayer {
   animIn?: ElementAnim;
   animOut?: ElementAnim;
   loop?: LoopAnim;
+  motion?: Motion;
 }
 
 /** Position animée d'un élément au temps t : opacité, décalage (fraction du cadre), échelle, rotation, part du texte affichée. */
 export function elementPose(
-  e: { start: number; end: number; animIn?: ElementAnim; animOut?: ElementAnim; loop?: LoopAnim; animated?: boolean }, t: number,
+  e: { start: number; end: number; animIn?: ElementAnim; animOut?: ElementAnim; loop?: LoopAnim; animated?: boolean; motion?: Motion }, t: number,
 ): { alpha: number; dx: number; dy: number; scale: number; rot: number; chars: number } {
   const pose = { alpha: 1, dx: 0, dy: 0, scale: 1, rot: 0, chars: 1 };
   if (t < e.start || t > e.end) return { ...pose, alpha: 0 };
@@ -370,27 +403,44 @@ export function elementPose(
   if (loop === "pulse") pose.scale *= 1 + 0.08 * Math.sin(k * Math.PI * 2);
   if (loop === "balance") pose.rot += 8 * Math.sin(k * Math.PI);
   if (loop === "flotte") pose.dy += 0.015 * Math.sin(k * Math.PI);
+  if (e.motion) {
+    const p = Math.min(1, Math.max(0, k / Math.max(0.01, e.end - e.start)));
+    pose.dx += e.motion.dx * p;
+    pose.dy += e.motion.dy * p;
+    pose.scale *= 1 + (e.motion.scale - 1) * p;
+    pose.rot += e.motion.rot * p;
+  }
   return pose;
+}
+
+/** Cadre d'un élément dans l'aperçu : centre et demi-dimensions, en fractions du cadre. */
+export function elementBox(p: Project, pick: { type: "overlay" | "layer"; id: string }): { x: number; y: number; hw: number; hh: number; rotation: number } | null {
+  const { w: W, h: H } = frameSize(p.format, p.quality);
+  if (pick.type === "layer") {
+    const l = p.layers.find((x) => x.id === pick.id);
+    if (!l) return null;
+    return { x: l.x, y: l.y, hw: l.width / 2, hh: (l.width * W) / (l.aspect || 1) / H / 2, rotation: l.rotation };
+  }
+  const o = p.overlays.find((x) => x.id === pick.id);
+  if (!o) return null;
+  const px = (o.size * Math.min(W, H)) / 720;
+  const lines = o.content.split("\n");
+  const longest = Math.max(1, ...lines.map((l) => l.length));
+  const hw = o.kind === "sticker" ? (px * 0.7) / W : Math.min(0.5, (px * 0.32 * longest) / W + 0.03);
+  return { x: o.x, y: o.y, hw, hh: (px * 0.7 * lines.length) / H + 0.02, rotation: o.rotation ?? 0 };
 }
 
 /** Élément visible touché au point (x, y) du cadre (0…1) au temps t : le plus haut dans l'ordre des calques, textes d'abord. */
 export function hitTest(p: Project, x: number, y: number, t: number): { type: "overlay" | "layer"; id: string } | null {
-  const { w: W, h: H } = frameSize(p.format, p.quality);
-  for (let i = p.overlays.length - 1; i >= 0; i--) {
-    const o = p.overlays[i]!;
-    if (t < o.start || t > o.end) continue;
-    const px = (o.size * Math.min(W, H)) / 720;
-    const lines = o.content.split("\n");
-    const longest = Math.max(1, ...lines.map((l) => l.length));
-    const hx = o.kind === "sticker" ? (px * 0.7) / W : Math.min(0.5, (px * 0.32 * longest) / W + 0.03);
-    const hy = (px * 0.7 * lines.length) / H + 0.02;
-    if (Math.abs(x - o.x) <= hx && Math.abs(y - o.y) <= hy) return { type: "overlay", id: o.id };
-  }
-  for (let i = p.layers.length - 1; i >= 0; i--) {
-    const l = p.layers[i]!;
-    if (t < l.start || t > l.end) continue;
-    const hy = (l.width * W) / (l.aspect || 1) / H / 2;
-    if (Math.abs(x - l.x) <= l.width / 2 && Math.abs(y - l.y) <= hy) return { type: "layer", id: l.id };
+  const lists = [["overlay", p.overlays], ["layer", p.layers]] as const;
+  for (const [type, list] of lists) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const e = list[i]!;
+      if (t < e.start || t > e.end) continue;
+      const box = elementBox(p, { type, id: e.id });
+      const pose = elementPose(e, t);
+      if (box && Math.abs(x - box.x - pose.dx) <= box.hw * pose.scale && Math.abs(y - box.y - pose.dy) <= box.hh * pose.scale) return { type, id: e.id };
+    }
   }
   return null;
 }
@@ -400,6 +450,33 @@ export function splitLayer(l: MediaLayer, t: number, newId: string): [MediaLayer
   const parts = splitSpan(l, t, newId);
   if (!parts) return null;
   return [parts[0], l.kind === "video" ? { ...parts[1], inPoint: l.inPoint + (t - l.start) } : parts[1]];
+}
+
+/** Passe une séquence de la piste principale à la piste de superposition, à l'endroit où elle se trouvait. */
+export function clipToLayer(clips: readonly Clip[], index: number, aspect: number): { clips: Clip[]; layer: MediaLayer } | null {
+  const c = clips[index];
+  if (!c || clips.length < 2) return null;
+  let at = 0;
+  for (let i = 0; i < index; i++) at += clipLength(clips[i]!);
+  const rest = removeClip(clips, index);
+  const total = totalLength(rest);
+  const start = Math.min(at, Math.max(0, total - MIN_CLIP));
+  const end = Math.min(total, start + Math.max(MIN_CLIP, (c.end - c.start)));
+  return {
+    clips: rest,
+    layer: {
+      id: c.id, kind: c.kind, src: c.src, name: c.name, start, end, x: 0.5, y: 0.5, width: 0.5, aspect, rotation: 0, opacity: 1,
+      inPoint: c.kind === "video" ? c.start : 0, duration: c.kind === "video" ? c.duration : 0, volume: c.volume,
+    },
+  };
+}
+
+/** Séquence de piste principale reprenant une superposition (même extrait du fichier). */
+export function layerToClip(l: MediaLayer): Clip {
+  const len = l.end - l.start;
+  const clip = newClip(l.id, l.src, l.name, l.duration, l.kind);
+  if (l.kind === "photo") return { ...clip, end: Math.min(PHOTO_MAX_SECONDS, Math.max(1, len)) };
+  return { ...clip, volume: l.volume, ...clampClipTrim(l.inPoint, l.inPoint + len, l.duration) };
 }
 
 /** Déplace une plage [start, end] sans changer sa durée, dans [0, total]. */

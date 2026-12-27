@@ -2,10 +2,11 @@ import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
 import { Layers, Mic, Music, Plus, Smile, Type, Video, type LucideIcon } from "lucide-react";
 
 import {
-  clampClipTrim, clipLength, MIN_CLIP, moveSpan, PHOTO_MAX_SECONDS, resizeSpan, trackEnd,
+  clampClipTrim, clipLength, dropIndex, MIN_CLIP, moveSpan, PHOTO_MAX_SECONDS, resizeSpan, trackEnd,
   type AudioTrack, type Clip, type MediaLayer, type Overlay, type Project,
 } from "@/lib/editor-rules";
 import { cn } from "@/lib/utils";
+import { clock } from "./ui";
 
 export type Pick = { type: "layer" | "overlay" | "track"; id: string };
 export type RowId = "principale" | "superposition" | "texte" | "stickers" | "audio" | "voix";
@@ -19,11 +20,6 @@ const ROWS: { id: RowId; label: string; icon: LucideIcon; tall?: true }[] = [
   { id: "audio", label: "Audio", icon: Music },
   { id: "voix", label: "Voix off", icon: Mic },
 ];
-
-function clock(seconds: number) {
-  const s = Math.max(0, Math.round(seconds));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
 
 function Bar({
   left, width, selected, label, onSelect, begin, movable = true, className, style, children,
@@ -77,11 +73,11 @@ function Wave({ peaks, from, to }: { peaks: number[]; from: number; to: number }
 }
 
 export function Timeline({
-  project, total, time, px, thumbs, peaks, clipIndex, pick, showEmpty, onSeek, onPickClip, onPick, onApply, onAdd,
+  project, total, time, px, thumbs, peaks, clipIndex, pick, showEmpty, onSeek, onPickClip, onMoveClip, onPick, onApply, onAdd,
 }: {
   project: Project; total: number; time: number; px: number; thumbs: Record<string, string>; peaks: Record<string, number[]>;
   clipIndex: number; pick: Pick | null; showEmpty: boolean;
-  onSeek: (t: number) => void; onPickClip: (index: number) => void; onPick: (p: Pick | null) => void;
+  onSeek: (t: number) => void; onPickClip: (index: number) => void; onMoveClip: (id: string, to: number) => void; onPick: (p: Pick | null) => void;
   onApply: (fn: (p: Project) => Project, tag?: string) => void; onAdd: (row: RowId) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -143,8 +139,8 @@ export function Timeline({
     }
     onApply((p) => ({ ...p, tracks: p.tracks.map((x) => (x.id === tr.id ? { ...x, ...next } : x)) }), `drag-${tr.id}`);
   };
-  const dragClip = (c: Clip) => (edge: Edge) => (d: number) => {
-    if (edge === "move") return;
+  const dragClip = (c: Clip, index: number) => (edge: Edge) => (d: number) => {
+    if (edge === "move") return onMoveClip(c.id, dropIndex(project.clips, index, d / px));
     const dt = (d / px) * c.speed;
     const next = c.kind === "photo"
       ? (edge === "end" ? { end: Math.min(PHOTO_MAX_SECONDS, Math.max(1, c.end + dt)) } : null)
@@ -206,8 +202,8 @@ export function Timeline({
                 offset += len;
                 const thumb = thumbs[c.src];
                 return (
-                  <Bar key={c.id} left={left} width={len * px} selected={!pick && i === clipIndex} movable={false} label={`Séquence ${i + 1} : ${c.name}`}
-                    onSelect={() => onPickClip(i)} begin={dragClip(c)} className="bg-muted"
+                  <Bar key={c.id} left={left} width={len * px} selected={!pick && i === clipIndex} movable={project.clips.length > 1} label={`Séquence ${i + 1} : ${c.name}`}
+                    onSelect={() => onPickClip(i)} begin={dragClip(c, i)} className="bg-muted"
                     style={thumb ? { backgroundImage: `url("${thumb}")`, backgroundSize: "auto 100%", backgroundRepeat: "repeat-x" } : {}}>
                     <span className="absolute right-3.5 bottom-0.5 rounded bg-background/75 px-1 text-[0.625rem] tabular-nums">{len.toFixed(1)} s</span>
                   </Bar>

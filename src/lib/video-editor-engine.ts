@@ -337,6 +337,7 @@ export class TimelineEngine {
   private gains = new Map<string, GainNode>();
   private ac: AudioContext | null = null;
   private dest: MediaStreamAudioDestinationNode | null = null;
+  private out: GainNode | null = null;
   private token = 0;
   private ctx: CanvasRenderingContext2D;
   private last: HTMLCanvasElement;
@@ -436,10 +437,18 @@ export class TimelineEngine {
     return new Promise((resolve) => c.toBlob(resolve, "image/jpeg", 0.86));
   }
 
+  /** Volume du haut-parleur (0 pendant une voix off) ; l'export garde toujours le son. */
+  setMonitor(level: number) {
+    this.audioCtx();
+    this.out!.gain.value = level;
+  }
+
   private audioCtx() {
     if (!this.ac) {
       this.ac = new AudioContext();
       this.dest = this.ac.createMediaStreamDestination();
+      this.out = this.ac.createGain();
+      this.out.connect(this.ac.destination);
     }
     void this.ac.resume();
     return this.ac;
@@ -454,7 +463,7 @@ export class TimelineEngine {
       const src = ac.createMediaElementSource(el);
       g = ac.createGain();
       buildVoiceChain(ac, src, effect).connect(g);
-      g.connect(ac.destination);
+      g.connect(this.out!);
       g.connect(this.dest!);
       this.gains.set(k, g);
     }

@@ -3,6 +3,8 @@ import {
   captionWithHashtags, clampClipTrim, clipLength, locate, moveClip, newClip, normalizeHashtags,
   pickRecorderMime, splitAt, totalLength, aspectSize, overlayAlpha, commit, undo, redo, duplicateClip, removeClip,
   emptyProject, exportBlocker, fitRect, packMontage, unpackMontage, MAX_MONTAGE_SECONDS, type History,
+  clipToLayer, dropIndex, elementPose, exportBitrate, frameSize, hitTest, layerToClip, reorderClip, splitLayer, splitTrack, trackGain,
+  type AudioTrack, type MediaLayer,
 } from "./editor-rules";
 
 const a = newClip("a", "blob:a", "a.mp4", 10);
@@ -104,5 +106,55 @@ describe("studio de montage", () => {
     const partial = unpackMontage(JSON.stringify(stored), (i) => (i === 0 ? "blob:x" : null));
     expect(partial?.clips.map((c) => c.id)).toEqual(["a", "b"]);
     expect(unpackMontage("pas du json", () => null)).toBeNull();
+  });
+  it("une séquence glissée prend le rang où elle est déposée", () => {
+    const c = { ...b, id: "c" };
+    expect(dropIndex([a, b, c], 0, 0)).toBe(0);
+    expect(dropIndex([a, b, c], 0, clipLength(a) / 2 + clipLength(b) / 2 + 0.1)).toBe(1);
+    expect(dropIndex([a, b, c], 2, -1000)).toBe(0);
+    expect(reorderClip([a, b, c], "a", 2).map((x) => x.id)).toEqual(["b", "c", "a"]);
+    expect(reorderClip([a, { ...b, transition: "fondu" }, c], "b", 0)[0]?.transition).toBe("aucune");
+  });
+  it("une superposition se touche, se scinde et change de piste sans perdre son extrait", () => {
+    const layer: MediaLayer = { id: "l", kind: "video", src: "blob:l", name: "l.mp4", start: 1, end: 5, x: 0.5, y: 0.5, width: 0.4, aspect: 1, rotation: 0, opacity: 1, inPoint: 2, duration: 20, volume: 1 };
+    const p = { ...emptyProject(), clips: [a, b], layers: [layer] };
+    expect(hitTest(p, 0.5, 0.5, 2)).toEqual({ type: "layer", id: "l" });
+    expect(hitTest(p, 0.5, 0.5, 6)).toBeNull();
+    expect(hitTest(p, 0.95, 0.05, 2)).toBeNull();
+    const parts = splitLayer(layer, 3, "l2");
+    expect(parts?.[0].end).toBe(3);
+    expect(parts?.[1].inPoint).toBe(4);
+    expect(splitLayer(layer, 1.1, "x")).toBeNull();
+    const clip = layerToClip(layer);
+    expect([clip.start, clip.end]).toEqual([2, 6]);
+    const moved = clipToLayer([a, b], 1, 16 / 9);
+    expect(moved?.clips.map((x) => x.id)).toEqual(["a"]);
+    expect(moved?.layer.id).toBe("b");
+    expect(moved!.layer.end).toBeLessThanOrEqual(clipLength(a));
+    expect(clipToLayer([a], 0, 1)).toBeNull();
+  });
+  it("l'image clé de fin déplace l'élément progressivement", () => {
+    const e = { start: 0, end: 4, motion: { dx: 0.4, dy: 0, scale: 2, rot: 90 } };
+    expect(elementPose(e, 0).dx).toBe(0);
+    expect(elementPose(e, 2).dx).toBeCloseTo(0.2);
+    expect(elementPose(e, 4).scale).toBeCloseTo(2);
+    expect(elementPose(e, 5).alpha).toBe(0);
+  });
+  it("un son se scinde en deux morceaux synchronisés et respecte ses fondus", () => {
+    const tr: AudioTrack = { id: "t", kind: "musique", src: "blob:t", name: "t.mp3", at: 1, volume: 0.8, effect: "aucun", duration: 10, fadeIn: 2 };
+    expect(trackGain(tr, 0.5, 20)).toBe(0);
+    expect(trackGain(tr, 2, 20)).toBeCloseTo(0.4);
+    expect(trackGain(tr, 5, 20)).toBeCloseTo(0.8);
+    const parts = splitTrack(tr, 4, "t2", 20);
+    expect(parts?.[0].length).toBe(3);
+    expect(parts?.[1]).toMatchObject({ at: 4, start: 3, length: 7 });
+  });
+  it("superpositions, qualité et couverture sont conservées à l'enregistrement", () => {
+    const layer: MediaLayer = { id: "l", kind: "photo", src: "blob:l", name: "l.jpg", start: 0, end: 2, x: 0.3, y: 0.7, width: 0.4, aspect: 1.5, rotation: 12, opacity: 0.8, inPoint: 0, duration: 0, volume: 1 };
+    const p = { ...emptyProject(), clips: [a], layers: [layer], quality: 1080 as const, cover: { time: 1.5, title: "Titre", src: "blob:cover" } };
+    const { stored, sources } = packMontage(p);
+    expect(unpackMontage(JSON.stringify(stored), (i) => sources[i] ?? null)).toEqual(p);
+    expect(frameSize("9:16", 1080)).toEqual({ w: 1080, h: 1920 });
+    expect(exportBitrate(1080, 150, 50 * 1024 * 1024)).toBeLessThan(5_000_000);
   });
 });
