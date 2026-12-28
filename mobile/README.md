@@ -4,9 +4,9 @@ Enveloppe Android native de PANU générée avec Capacitor. Elle charge l'applic
 `https://panu.site` (PANU est rendue côté serveur : ses pages ne peuvent pas être copiées
 dans l'APK), donc toute mise à jour publiée de PANU apparaît sans nouvelle version Play.
 
-- Identifiant : `site.panu.app` — version 1.2.0 (code 11)
+- Identifiant : `site.panu.app` — version 1.2.0 (code 12)
 - SDK : cible 36, compilation 37, minimum 26 (Android 8)
-- Permissions : Internet, état réseau, caméra, micro, réglages audio, vibration, notifications, appel plein écran, contacts
+- Permissions : Internet, état réseau, caméra, micro, réglages audio, vibration, notifications, appel plein écran, contacts, écriture de fichiers (Android 8 et 9 seulement)
 - Signature : clé d'envoi PANU existante (`panu-cle-envoi.jks`, alias `panu-upload`), jamais stockée ici
 
 ## Recompiler
@@ -30,6 +30,12 @@ Augmenter `versionCode` dans `android/app/build.gradle` à chaque envoi sur Goog
 - Configuration : `android/app/google-services.json` contient l'identifiant Android fourni par le fondateur
   et la clé publique existante du projet Firebase PANU. La réception doit être vérifiée sur deux téléphones
   après distribution de cette version et publication du site ; une compilation ne prouve pas la livraison FCM.
+
+## Téléchargements et orientation
+- `PanuNativePlugin.saveFile*` enregistre un fichier remis par le site dans Films, Images, Musique ou Téléchargements
+  (dossier PANU) par MediaStore, relit sa taille avant de confirmer, et `openFile` l'ouvre. Un lien https de
+  téléchargement est confié au gestionnaire de téléchargement d'Android.
+- Téléphones en vertical ; écrans de 600 dp et plus (tablettes) dans les deux orientations.
 
 ## Achat de PANU Coins (Google Play Billing)
 - `PanuBillingPlugin` (bibliothèque Google Play Billing 8.3.0) liste les produits publiés, ouvre l'écran de paiement de Google

@@ -18,6 +18,9 @@
     <!-- Répertoire : lu seulement après accord, pour retrouver les contacts déjà sur PANU -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!-- Enregistrement des téléchargements : nécessaire seulement jusqu'à Android 9 ; Android 10+ n'en a pas besoin -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -50,7 +53,7 @@
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
-            android:screenOrientation="portrait"
+            android:resizeableActivity="true"
             android:exported="true">
 
             <intent-filter>

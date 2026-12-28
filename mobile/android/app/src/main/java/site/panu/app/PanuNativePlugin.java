@@ -24,12 +24,13 @@ import com.google.firebase.messaging.FirebaseMessaging;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Fonctions du téléphone offertes au site PANU : inscription aux notifications, état des appels, répertoire. */
+/** Fonctions du téléphone offertes au site PANU : notifications, état sonore, appels, répertoire, envoi et enregistrement de fichiers. */
 @CapacitorPlugin(
     name = "PanuNative",
     permissions = {
         @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }),
-        @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS })
+        @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }),
+        @Permission(alias = "storage", strings = { Manifest.permission.WRITE_EXTERNAL_STORAGE })
     }
 )
 public class PanuNativePlugin extends Plugin {
@@ -79,6 +80,15 @@ public class PanuNativePlugin extends Plugin {
         Context c = getContext();
         Uri pkg = Uri.parse("package:" + c.getPackageName());
         String target = call.getString("target");
+        if ("calls".equals(target) || "messages".equals(target)) {
+            // Réglage Android du canal : l'utilisateur y choisit la sonnerie, le son, la vibration ou le silence.
+            PanuNotifications.ensureChannels(c);
+            Intent ch = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName())
+                .putExtra(Settings.EXTRA_CHANNEL_ID, "calls".equals(target) ? PanuNotifications.CH_CALLS : PanuNotifications.CH_MESSAGES);
+            try { c.startActivity(ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(); return; }
+            catch (RuntimeException e) { /* repli : réglages de notification de PANU ci-dessous */ }
+        }
         Intent i = "battery".equals(target) ? new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             : "fullScreen".equals(target) && Build.VERSION.SDK_INT >= 34
             ? new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)
@@ -89,6 +99,29 @@ public class PanuNativePlugin extends Plugin {
             catch (RuntimeException ignored) { call.reject("Réglages indisponibles"); return; }
         }
         call.resolve();
+    }
+
+    private JSObject channelState(NotificationManager nm, String id) {
+        android.app.NotificationChannel ch = nm == null ? null : nm.getNotificationChannel(id);
+        boolean enabled = ch != null && ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+        return new JSObject().put("enabled", enabled).put("sound", enabled && ch.getSound() != null && ch.getImportance() >= NotificationManager.IMPORTANCE_DEFAULT)
+            .put("vibration", enabled && ch.shouldVibrate());
+    }
+
+    /** État sonore du téléphone, en lecture seule : PANU s'y conforme et ne le modifie jamais. */
+    @PluginMethod
+    public void soundStatus(PluginCall call) {
+        Context c = getContext();
+        PanuNotifications.ensureChannels(c);
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
+        int mode = am == null ? android.media.AudioManager.RINGER_MODE_NORMAL : am.getRingerMode();
+        String ringer = mode == android.media.AudioManager.RINGER_MODE_SILENT ? "silent" : mode == android.media.AudioManager.RINGER_MODE_VIBRATE ? "vibrate" : "normal";
+        boolean dnd = nm != null && nm.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL
+            && nm.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
+        android.os.Vibrator vib = c.getSystemService(android.os.Vibrator.class);
+        call.resolve(new JSObject().put("ringer", ringer).put("dnd", dnd).put("vibrator", vib != null && vib.hasVibrator())
+            .put("notifications", notificationState()).put("calls", channelState(nm, PanuNotifications.CH_CALLS)).put("messages", channelState(nm, PanuNotifications.CH_MESSAGES)));
     }
 
     @PluginMethod
@@ -190,6 +223,137 @@ public class PanuNativePlugin extends Plugin {
         } catch (RuntimeException e) {
             call.resolve(new JSObject().put("opened", false).put("direct", false));
         }
+    }
+
+    // --- Enregistrement d'un fichier dans le téléphone (Films, Images, Musique ou Téléchargements, dossier PANU) ---
+    private Uri saveUri;
+    private java.io.File saveLegacy;
+    private java.io.OutputStream saveOut;
+    private long saveBytes, saveExpected;
+    private String saveFolder;
+    private static final long SAVE_MAX_BYTES = 700L * 1024 * 1024;
+
+    private void abortSave() {
+        try { if (saveOut != null) saveOut.close(); } catch (java.io.IOException ignored) { }
+        saveOut = null;
+        try {
+            if (saveUri != null) getContext().getContentResolver().delete(saveUri, null, null);
+            if (saveLegacy != null) saveLegacy.delete();
+        } catch (RuntimeException ignored) { }
+        saveUri = null; saveLegacy = null; saveBytes = 0;
+    }
+
+    @PluginMethod
+    public void saveFileBegin(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 29 && getPermissionState("storage") != PermissionState.GRANTED) {
+            requestPermissionForAlias("storage", call, "savePermissionResult");
+            return;
+        }
+        beginSave(call);
+    }
+
+    @PermissionCallback
+    private void savePermissionResult(PluginCall call) {
+        if (getPermissionState("storage") != PermissionState.GRANTED) { call.reject("Autorisez PANU à enregistrer des fichiers dans les réglages du téléphone.", "PERMISSION"); return; }
+        beginSave(call);
+    }
+
+    private void beginSave(PluginCall call) {
+        abortSave();
+        String name = call.getString("name", "panu").replaceAll("[^A-Za-z0-9._-]", "_");
+        if (name.isEmpty()) name = "panu";
+        String mime = call.getString("mime", "application/octet-stream");
+        long expected = call.getLong("size", 0L);
+        if (expected > SAVE_MAX_BYTES) { call.reject("Fichier trop volumineux pour être enregistré.", "TOO_LARGE"); return; }
+        try {
+            long free = new android.os.StatFs(android.os.Environment.getExternalStorageDirectory().getPath()).getAvailableBytes();
+            if (expected > 0 && free < expected + 8L * 1024 * 1024) { call.reject("Espace insuffisant sur le téléphone. Libérez de la place puis réessayez.", "NO_SPACE"); return; }
+        } catch (RuntimeException ignored) { /* espace inconnu : l'écriture le dira */ }
+        String type = mime.startsWith("video/") ? android.os.Environment.DIRECTORY_MOVIES : mime.startsWith("image/") ? android.os.Environment.DIRECTORY_PICTURES
+            : mime.startsWith("audio/") ? android.os.Environment.DIRECTORY_MUSIC : android.os.Environment.DIRECTORY_DOWNLOADS;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                String volume = android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY;
+                Uri collection = mime.startsWith("video/") ? android.provider.MediaStore.Video.Media.getContentUri(volume)
+                    : mime.startsWith("image/") ? android.provider.MediaStore.Images.Media.getContentUri(volume)
+                    : mime.startsWith("audio/") ? android.provider.MediaStore.Audio.Media.getContentUri(volume)
+                    : android.provider.MediaStore.Downloads.getContentUri(volume);
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, type + "/PANU");
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                saveUri = getContext().getContentResolver().insert(collection, v);
+                if (saveUri == null) { call.reject("Le téléphone a refusé de créer le fichier.", "CREATE"); return; }
+                saveOut = getContext().getContentResolver().openOutputStream(saveUri);
+            } else {
+                java.io.File dir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(type), "PANU");
+                if (!dir.exists() && !dir.mkdirs()) { call.reject("Dossier PANU impossible à créer sur le téléphone.", "CREATE"); return; }
+                int dot = name.lastIndexOf('.');
+                String stem = dot > 0 ? name.substring(0, dot) : name, ext = dot > 0 ? name.substring(dot) : "";
+                java.io.File f = new java.io.File(dir, name);
+                for (int n = 1; f.exists() && n < 500; n++) f = new java.io.File(dir, stem + "-" + n + ext);
+                saveLegacy = f;
+                saveOut = new java.io.FileOutputStream(f);
+            }
+            if (saveOut == null) { abortSave(); call.reject("Le téléphone a refusé d'ouvrir le fichier.", "CREATE"); return; }
+            saveBytes = 0; saveExpected = expected; saveFolder = type + "/PANU";
+            call.resolve();
+        } catch (java.io.IOException | RuntimeException e) { abortSave(); call.reject("Fichier impossible à créer sur le téléphone.", "CREATE"); }
+    }
+
+    @PluginMethod
+    public void saveFileAppend(PluginCall call) {
+        String data = call.getString("data");
+        if (saveOut == null || data == null) { call.reject("Aucun enregistrement en cours.", "STATE"); return; }
+        try {
+            byte[] bytes = android.util.Base64.decode(data, android.util.Base64.DEFAULT);
+            saveOut.write(bytes);
+            saveBytes += bytes.length;
+            if (saveBytes > SAVE_MAX_BYTES || (saveExpected > 0 && saveBytes > saveExpected)) { abortSave(); call.reject("Fichier plus volumineux qu'annoncé.", "TOO_LARGE"); return; }
+            call.resolve(new JSObject().put("bytes", saveBytes));
+        } catch (java.io.IOException | IllegalArgumentException e) { abortSave(); call.reject("Écriture interrompue : espace insuffisant ou stockage indisponible.", "WRITE"); }
+    }
+
+    /** Termine l'enregistrement et relit la taille réellement écrite : jamais de succès sans fichier présent. */
+    @PluginMethod
+    public void saveFileEnd(PluginCall call) {
+        if (saveOut == null) { call.reject("Aucun enregistrement en cours.", "STATE"); return; }
+        try {
+            saveOut.flush(); saveOut.close(); saveOut = null;
+            long written; Uri open;
+            if (saveUri != null) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                getContext().getContentResolver().update(saveUri, v, null, null);
+                try (android.os.ParcelFileDescriptor fd = getContext().getContentResolver().openFileDescriptor(saveUri, "r")) { written = fd == null ? -1 : fd.getStatSize(); }
+                open = saveUri;
+            } else if (saveLegacy != null) {
+                written = saveLegacy.exists() ? saveLegacy.length() : -1;
+                android.media.MediaScannerConnection.scanFile(getContext(), new String[] { saveLegacy.getAbsolutePath() }, null, null);
+                open = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", saveLegacy);
+            } else { call.reject("Aucun enregistrement en cours.", "STATE"); return; }
+            if (written <= 0 || written != saveBytes || (saveExpected > 0 && written != saveExpected)) { abortSave(); call.reject("Le fichier enregistré est incomplet. Réessayez.", "VERIFY"); return; }
+            JSObject out = new JSObject().put("uri", open.toString()).put("bytes", written).put("folder", saveFolder);
+            saveUri = null; saveLegacy = null; saveBytes = 0;
+            call.resolve(out);
+        } catch (java.io.IOException | RuntimeException e) { abortSave(); call.reject("Enregistrement impossible à terminer.", "WRITE"); }
+    }
+
+    @PluginMethod
+    public void saveFileAbort(PluginCall call) { abortSave(); call.resolve(); }
+
+    /** Ouvre un fichier que PANU vient d'enregistrer avec l'application du téléphone prévue pour ce type. */
+    @PluginMethod
+    public void openFile(PluginCall call) {
+        String uri = call.getString("uri", "");
+        if (!uri.startsWith("content://")) { call.reject("Fichier inconnu."); return; }
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), call.getString("mime", "*/*"))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(view);
+            call.resolve(new JSObject().put("opened", true));
+        } catch (RuntimeException e) { call.resolve(new JSObject().put("opened", false)); }
     }
 
     @PluginMethod

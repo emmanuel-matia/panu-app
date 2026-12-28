@@ -17,8 +17,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PanuNativePlugin.class);
         registerPlugin(PanuBillingPlugin.class);
         registerPlugin(PanuIntegrityPlugin.class);
+        // Téléphones : affichage vertical. Tablettes et grands écrans (600 dp et plus) : les deux orientations.
+        if (getResources().getConfiguration().smallestScreenWidthDp < 600) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // Canaux Appels / Messages / Activités prêts dès le premier lancement : aucune sonnerie n'est jouée ici.
+        PanuNotifications.ensureChannels(this);
+        handleDownloads();
         enablePasskeys();
         openPanuLink(getIntent());
         openNotification(getIntent());
@@ -29,6 +34,39 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         openPanuLink(intent);
         openNotification(intent);
+    }
+
+    /**
+     * Lien de téléchargement https suivi dans PANU : confié au gestionnaire de téléchargement d'Android
+     * (progression et reprise dans la barre de notifications, fichier dans Téléchargements/PANU).
+     * Les fichiers fabriqués sur l'appareil passent par PanuNativePlugin.saveFile*.
+     */
+    private void handleDownloads() {
+        WebView webView = bridge == null ? null : bridge.getWebView();
+        if (webView == null) return;
+        webView.setDownloadListener((url, userAgent, disposition, mime, length) -> {
+            if (url == null || !url.startsWith("https://")) return;
+            if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] { android.Manifest.permission.WRITE_EXTERNAL_STORAGE }, 4201);
+                android.widget.Toast.makeText(this, "Autorisez l'enregistrement de fichiers, puis relancez le téléchargement.", android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            try {
+                String name = android.webkit.URLUtil.guessFileName(url, disposition, mime).replaceAll("[^A-Za-z0-9._-]", "_");
+                android.app.DownloadManager.Request r = new android.app.DownloadManager.Request(Uri.parse(url));
+                if (mime != null && !mime.isEmpty()) r.setMimeType(mime);
+                if (userAgent != null) r.addRequestHeader("User-Agent", userAgent);
+                r.setTitle(name);
+                r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "PANU/" + name);
+                android.app.DownloadManager dm = getSystemService(android.app.DownloadManager.class);
+                if (dm == null) throw new IllegalStateException();
+                dm.enqueue(r);
+                android.widget.Toast.makeText(this, "Téléchargement lancé : suivez-le dans vos notifications.", android.widget.Toast.LENGTH_LONG).show();
+            } catch (RuntimeException e) {
+                android.widget.Toast.makeText(this, "Téléchargement impossible sur ce téléphone.", android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     /** Passkeys (WebAuthn) de panu.site ; nécessite la déclaration de l'application dans assetlinks.json. */
