@@ -3,7 +3,8 @@
 - [ ] « Souffle de feu » et « Pluie de bisous » : se déclenchent bouche ouverte ; non essayés sur une vraie bouche ouverte (vignette seulement).
 - [ ] Essais sur de vrais téléphones Android et iPhone (fluidité du suivi, export avec effets de corps) : à faire par le fondateur après publication.
 - [ ] Non réalisables sans service externe payant : vieillissement du visage, déformations avancées ; suivi des mains non branché. À décider par le fondateur.
-- [ ] Ensuite, après validation du fondateur : effets en direct dans la caméra PANU, modèles de montage, gestion par le fondateur (activer, tendance, premium, statistiques), finitions du Studio (sous-titres automatiques, GIF, masques, fond vert, images clés, transitions, fondus, modèles partageables).
+- [x] Étape 2 (29 déc.) : bibliothèque dans la caméra PANU existante — effets en direct, intensité, favoris communs, photo et vidéo avec l'effet, changement d'effet sans quitter, « Ouvrir dans le Studio de montage ». Essayé avec une caméra simulée (412 et 485 px) : 93 effets sur 102 changent nettement l'image, 7 effets de visage discrets la changent peu, 2 attendent une bouche ouverte.
+- [ ] Ensuite, après validation du fondateur : modèles de montage, gestion par le fondateur (activer, tendance, premium, statistiques), finitions du Studio (sous-titres automatiques, GIF, masques, fond vert, images clés, transitions, fondus, modèles partageables).
 
 # Filigrane PANU et partage multiplateforme (27 déc.)
 - [x] Logo et nom PANU incrustés dans les exports du Studio de montage, les clips, les images et vidéos PANU IA publiées ou téléchargées ; fichiers importés jamais marqués. Essayé : vidéo verticale et horizontale, image horizontale, carrée et verticale, export du Studio.

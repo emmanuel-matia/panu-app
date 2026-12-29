@@ -10,6 +10,11 @@ import { saveDraft } from "@/lib/create-drafts";
 import { CAMERA_EFFECTS, cameraFrameSize, cameraFileExtension, recordingCanStop, captureLimitSeconds, chromaAlpha, facePose, toCanvas, EFFECT_CATEGORIES, effectsFor, type CameraEffect, type CaptureMode, type EffectCategory } from "@/lib/camera-effects-rules";
 
 import { loadFaceTracker } from "@/lib/face-tracker";
+import { FX_BY_ID, fxNeeds, STUDIO_FAV_KEY } from "@/lib/fx-library";
+import { drawFx } from "@/lib/fx-render";
+import { fxTracker } from "@/lib/fx-tracker";
+import { handToStudio } from "@/lib/studio-handoff";
+import { FxLibrary } from "./studio/FxLibrary";
 import type { FaceLandmarker, NormalizedLandmark } from "@mediapipe/tasks-vision";
 
 const LIPS = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146];
@@ -99,6 +104,29 @@ export function CameraStudio() {
     setFaceState("loading");
     loadFaceTracker().then((t) => { tracker.current = t; setFaceState("ready"); }).catch(() => setFaceState("error"));
   }, [effect]);
+  // Bibliothèque d'effets PANU (la même que celle du Studio de montage), dessinée en direct sur l'image de la caméra.
+  const [fx, setFx] = useState<string | null>(null); const [fxAmount, setFxAmount] = useState(1);
+  const [fxState, setFxState] = useState<"pret" | "chargement" | "erreur">("pret"); const [fxSeen, setFxSeen] = useState(true);
+  const [tab, setTab] = useState<"bibliotheque" | "camera">("bibliotheque");
+  const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
+  const fxRef = useRef<{ id: string; amount: number } | null>(null); fxRef.current = fx ? { id: fx, amount: fxAmount } : null;
+  const fxMiss = useRef(0);
+  const fxDef = fx ? FX_BY_ID.get(fx) ?? null : null;
+  useEffect(() => {
+    try { const raw: unknown = JSON.parse(localStorage.getItem(STUDIO_FAV_KEY) ?? "[]"); if (Array.isArray(raw)) setFavorites(new Set(raw.filter((v): v is string => typeof v === "string"))); } catch { /* favoris illisibles */ }
+  }, []);
+  useEffect(() => {
+    fxMiss.current = 0; setFxSeen(true);
+    const needs = fxNeeds(fx ? [fx] : []);
+    if (!needs.corps && !needs.visage) { setFxState("pret"); return; }
+    if (fxTracker.ready(needs)) { setFxState("pret"); return; }
+    let on = true; setFxState("chargement");
+    void fxTracker.ensure(needs).then((ok) => { if (on) setFxState(ok ? "pret" : "erreur"); });
+    return () => { on = false; };
+  }, [fx]);
+  function toggleFavorite(id: string) {
+    setFavorites((old) => { const next = new Set(old); const key = `lib:${id}`; if (next.has(key)) next.delete(key); else next.add(key); localStorage.setItem(STUDIO_FAV_KEY, JSON.stringify([...next])); return next; });
+  }
   const chromaRef = useRef({ similarity, smoothness }); chromaRef.current = { similarity, smoothness };
 
   useEffect(() => {
@@ -178,6 +206,14 @@ export function CameraStudio() {
           }
           if (e?.particle) drawParticles(ctx, particles.current, GLYPH[e.particle] ?? "✦", c.width, c.height);
           if (e?.frame) drawFrame(ctx, e.frame, c.width, c.height, t);
+          const lib = fxRef.current; const def = lib ? FX_BY_ID.get(lib.id) : undefined;
+          if (lib && def) {
+            const needs = fxNeeds([lib.id]);
+            const track = (needs.corps || needs.visage) && fxTracker.ready(needs) ? fxTracker.track(ctx, needs) : null;
+            const shown = drawFx(ctx, lib.id, t / 1000, c.width, c.height, lib.amount, track, def.needs);
+            // Le rappel « placez-vous dans le cadre » n'apparaît qu'après une demi-seconde sans personne, pour ne pas clignoter.
+            if (shown) { if (fxMiss.current >= 15) setFxSeen(true); fxMiss.current = 0; } else if (++fxMiss.current === 15) setFxSeen(false);
+          }
           if (mode === "texte" && text) { ctx.save(); ctx.font = `700 ${Math.round(c.width / 14)}px system-ui`; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.shadowColor = "#000"; ctx.shadowBlur = 8; ctx.fillText(text, c.width / 2, c.height / 2); ctx.restore(); }
         }
       }
@@ -252,6 +288,12 @@ export function CameraStudio() {
     if (probe instanceof HTMLVideoElement) probe.onloadeddata = success; else probe.onload = success;
     probe.src = url;
   }
+  function toStudio() {
+    if (!result) return;
+    const type = result.blob.type.split(";")[0] || (result.kind === "image" ? "image/jpeg" : "video/webm");
+    handToStudio([new File([result.blob], `panu-${Date.now()}.${cameraFileExtension(type)}`, { type })]);
+    void navigate({ to: "/creer/montage" });
+  }
   function download() {
     if (!result) return;
     void saveWithNotice(result.blob, `panu-${Date.now()}.${cameraFileExtension(result.blob.type)}`);
@@ -270,11 +312,12 @@ export function CameraStudio() {
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
       <div className="relative min-h-0 flex-1">{result.kind === "image" ? <img src={result.url} alt="Aperçu de la capture" className="size-full object-contain" /> : <video src={result.url} onError={() => setNotice("La vidéo enregistrée ne peut pas être relue sur cet appareil. Vérifiez le format téléchargé.")} controls playsInline className="size-full object-contain" />}</div>
       {notice ? <p className="px-4 py-2 text-center text-sm text-muted-foreground">{notice}</p> : null}
-      <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-5">
         <ActionButton variant="ghost" className="h-auto min-h-12 whitespace-normal rounded-lg border border-border px-3 py-3 text-sm font-semibold" onClick={() => { setNotice(null); setResult(null); }}>Reprendre</ActionButton>
         <ActionButton variant="ghost" className="h-auto min-h-12 whitespace-normal rounded-lg border border-border px-3 py-3 text-sm font-semibold" onClick={download}>Enregistrer sur le téléphone</ActionButton>
         <ActionButton variant="ghost" className="h-auto min-h-12 whitespace-normal rounded-lg border border-border px-3 py-3 text-sm font-semibold" onClick={() => void share()}>Partager (WhatsApp, Facebook…)</ActionButton>
-        <ActionButton variant="ghost" className="h-auto min-h-12 whitespace-normal rounded-lg bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground" onClick={() => void toEditor(result.blob, result.kind)}>Modifier et publier</ActionButton>
+        <ActionButton variant="ghost" className="h-auto min-h-12 whitespace-normal rounded-lg border border-border px-3 py-3 text-sm font-semibold" onClick={toStudio}>Ouvrir dans le Studio de montage</ActionButton>
+        <ActionButton variant="ghost" className="col-span-2 h-auto min-h-12 whitespace-normal rounded-lg bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground sm:col-span-1" onClick={() => void toEditor(result.blob, result.kind)}>Modifier et publier</ActionButton>
       </div>
     </div>
   );
@@ -306,16 +349,47 @@ export function CameraStudio() {
           <label className="block">Contours <input type="range" min={0.01} max={0.3} step={0.01} value={smoothness} onChange={(e) => setSmoothness(Number(e.target.value))} className="w-full" /></label>
         </div>
       ) : null}
+      {fxDef && !panel ? (
+        <div className="absolute inset-x-0 top-16 flex justify-center px-16" data-testid="effet-camera">
+          <span className="flex max-w-full items-center gap-1 rounded-full bg-media-scrim py-1 pr-1 pl-3 text-xs font-semibold text-on-media backdrop-blur-sm">
+            <Sparkles className="size-3.5 shrink-0" /><span className="truncate">{fxDef.label}</span>
+            <button type="button" aria-label="Retirer l’effet" disabled={recording} onClick={() => setFx(null)} className="flex size-7 shrink-0 items-center justify-center rounded-full"><X className="size-4" /></button>
+          </span>
+        </div>
+      ) : null}
+      {fxDef && (fxState !== "pret" || !fxSeen) ? (
+        <p role={fxState === "erreur" ? "alert" : "status"} className="absolute inset-x-8 top-28 rounded-lg bg-media-scrim px-3 py-2 text-center text-xs text-on-media backdrop-blur-sm">
+          {fxState === "chargement" ? "Chargement du suivi sur l’appareil…" : fxState === "erreur" ? "Suivi indisponible sur cet appareil ou sans connexion : cet effet ne peut pas s’afficher." : fxDef.needs === "visage" ? "Placez votre visage dans le cadre pour voir l’effet." : "Placez-vous dans le cadre pour voir l’effet."}
+        </p>
+      ) : null}
       {panel ? (
-        <div className="absolute inset-x-0 bottom-0 z-10 max-h-[45%] overflow-y-auto rounded-t-2xl bg-background/95 p-3">
+        <div className="absolute inset-x-0 bottom-0 z-10 flex max-h-[58%] flex-col rounded-t-2xl bg-background/95" role="dialog" aria-label="Effets de la caméra">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 pb-2">
+            <div className="flex gap-2 overflow-x-auto" role="tablist" aria-label="Type d’effets">
+              <button type="button" role="tab" aria-selected={tab === "bibliotheque"} onClick={() => setTab("bibliotheque")} className={`min-h-10 rounded-full px-3 text-sm font-semibold ${tab === "bibliotheque" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>Bibliothèque</button>
+              <button type="button" role="tab" aria-selected={tab === "camera"} onClick={() => setTab("camera")} className={`min-h-10 rounded-full px-3 text-sm font-semibold ${tab === "camera" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>Filtres et écran vert</button>
+            </div>
+            <button type="button" aria-label="Fermer les effets" onClick={() => setPanel(false)} className="flex size-10 items-center justify-center rounded-full bg-muted"><X className="size-5" /></button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+          {tab === "bibliotheque" ? (
+            <FxLibrary selected={fx} favorites={favorites} onToggleFavorite={toggleFavorite} onTry={(id) => { if (recording && FX_BY_ID.get(id)?.needs !== "aucun" && !fxTracker.ready(fxNeeds([id]))) { setNotice("Arrêtez l’enregistrement pour charger cet effet."); return; } setEffect(null); setFxAmount(1); setFx(id); }}>
+              {fxDef && !fxDef.fixed ? <label className="block text-xs font-semibold">Intensité <input aria-label="Intensité de l’effet" type="range" min={0.2} max={1} step={0.05} value={fxAmount} onChange={(e) => setFxAmount(Number(e.target.value))} className="w-full" /></label> : null}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setPanel(false)} className="min-h-9 rounded-full bg-primary px-3 text-xs font-bold text-primary-foreground">Utiliser</button>
+                <button type="button" onClick={() => setFx(null)} className="min-h-9 rounded-full bg-muted px-3 text-xs font-semibold">Retirer l’effet</button>
+              </div>
+            </FxLibrary>
+          ) : (<>
           <div className="flex gap-2 overflow-x-auto pb-2">{EFFECT_CATEGORIES.map((c) => <ActionButton variant="ghost" key={c.id} onClick={() => setCategory(c.id)} className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${category === c.id ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{c.label}</ActionButton>)}</div>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
             <ActionButton variant="ghost" onClick={() => setEffect(null)} className={`rounded-lg border p-2 text-xs ${!effect ? "border-primary" : "border-border"}`}>Aucun</ActionButton>
-            {effectsFor(category).map((e) => <ActionButton variant="ghost" key={e.id} onClick={() => setEffect(effect?.id === e.id ? null : e)} aria-pressed={effect?.id === e.id} className={`h-auto min-h-20 whitespace-normal flex flex-col items-center gap-1 rounded-lg border p-2 text-xs ${effect?.id === e.id ? "border-primary" : "border-border"}`}>
+            {effectsFor(category).map((e) => <ActionButton variant="ghost" key={e.id} onClick={() => { setFx(null); setEffect(effect?.id === e.id ? null : e); }} aria-pressed={effect?.id === e.id} className={`h-auto min-h-20 whitespace-normal flex flex-col items-center gap-1 rounded-lg border p-2 text-xs ${effect?.id === e.id ? "border-primary" : "border-border"}`}>
               <span className="flex size-10 items-center justify-center rounded-md bg-muted text-lg" >{e.particle ? GLYPH[e.particle] : e.frame === "roses" ? "🌹" : e.frame === "coeurs" ? "💗" : e.kind === "chroma" ? "🟩" : e.frame ? "▢" : ""}</span>{e.label}</ActionButton>)}
           </div>
           {effectsFor(category).length === 0 ? <p className="py-3 text-center text-xs text-muted-foreground">Les effets IA arrivent dans une prochaine étape ; utilisez le Studio IA en attendant.</p> : null}
-          <ActionButton variant="ghost" className="mt-3 w-full rounded-lg border border-border py-2 text-sm" onClick={() => setPanel(false)}>Fermer</ActionButton>
+          </>)}
+          </div>
         </div>
       ) : null}
       <div className="absolute inset-x-0 bottom-0 space-y-4 bg-media-scrim pb-6 pt-3 text-on-media">

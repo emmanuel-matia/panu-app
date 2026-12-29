@@ -23,7 +23,8 @@ import { readAudioInfo, readMediaSize, readVideoDuration, TimelineEngine, videoT
 import { cn } from "@/lib/utils";
 import { resolveVideoMime, VIDEO_MAX_BYTES } from "@/lib/video-rules";
 
-import { FX_BY_ID, fxNeeds, newFxSpan } from "@/lib/fx-library";
+import { FX_BY_ID, fxNeeds, newFxSpan, STUDIO_FAV_KEY } from "@/lib/fx-library";
+import { takeStudioHandoff } from "@/lib/studio-handoff";
 
 import { FxLibrary } from "./studio/FxLibrary";
 import { AudioPanel, CoverPanel, LayerPanel, StickerPanel, TextPanel } from "./studio/panels";
@@ -50,7 +51,7 @@ const TOOLS: { id: ToolId; label: string; icon: LucideIcon; simple?: true }[] = 
 const CLIP_TOOLS: ToolId[] = ["couper", "vitesse", "volume", "zoom", "transitions", "effets", "filtres"];
 
 const MODE_KEY = "panu-montage-mode";
-const FAV_KEY = "panu-studio-favoris";
+const FAV_KEY = STUDIO_FAV_KEY;
 const MEDIA_MAX_BYTES = 300 * 1024 * 1024;
 const ZOOMS = [12, 20, 32, 48, 72, 96];
 
@@ -434,9 +435,19 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
     return { start, end: Math.max(start + MIN_CLIP, Math.min(total, start + length)) };
   }
 
-  async function addMedia(event: ChangeEvent<HTMLInputElement>) {
+  function addMedia(event: ChangeEvent<HTMLInputElement>) {
     const list = Array.from(event.target.files ?? []);
     event.target.value = "";
+    void addFiles(list);
+  }
+  // Capture remise par la caméra PANU (« Ouvrir dans le Studio de montage »).
+  useEffect(() => {
+    if (projectId) return;
+    const handed = takeStudioHandoff();
+    if (handed.length) void addFiles(handed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  async function addFiles(list: File[]) {
     if (!list.length) return;
     stopPlayback();
     setImporting(true);

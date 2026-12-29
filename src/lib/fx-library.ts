@@ -145,6 +145,8 @@ export const FX_LIBRARY: FxDef[] = [
   d("flash-photo", "Séance photo", ["photo", "animation"], "aucun", "flash appareil photo cadre"),
 ];
 
+/** Favoris du Studio et de la caméra (même liste sur l'appareil) ; les effets de la bibliothèque y sont notés `lib:<id>`. */
+export const STUDIO_FAV_KEY = "panu-studio-favoris";
 export const FX_BY_ID: ReadonlyMap<string, FxDef> = new Map(FX_LIBRARY.map((f) => [f.id, f]));
 export const NEEDS_LABELS: Record<FxNeeds, string> = { aucun: "Photo et vidéo", corps: "Suivi du corps", visage: "Suivi du visage" };
 
