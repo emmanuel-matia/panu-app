@@ -1,3 +1,10 @@
+# Bibliothèque d'effets du Studio (29 déc.)
+- [x] Étape 1 : outil « Effets » du Studio de montage — 102 effets, 11 rubriques + Mes favoris, recherche, vignettes réelles, essai dans l'aperçu, intensité, pose sur la timeline (déplacer, durée, remplacer, scinder, dupliquer, supprimer), enregistrement du projet, export. Essayé à l'écran (412 et 485 px) sur une vidéo : 100 effets modifient l'image ; export contrôlé avec « Quatre portraits ».
+- [ ] « Souffle de feu » et « Pluie de bisous » : se déclenchent bouche ouverte ; non essayés sur une vraie bouche ouverte (vignette seulement).
+- [ ] Essais sur de vrais téléphones Android et iPhone (fluidité du suivi, export avec effets de corps) : à faire par le fondateur après publication.
+- [ ] Non réalisables sans service externe payant : vieillissement du visage, déformations avancées ; suivi des mains non branché. À décider par le fondateur.
+- [ ] Ensuite, après validation du fondateur : effets en direct dans la caméra PANU, modèles de montage, gestion par le fondateur (activer, tendance, premium, statistiques), finitions du Studio (sous-titres automatiques, GIF, masques, fond vert, images clés, transitions, fondus, modèles partageables).
+
 # Filigrane PANU et partage multiplateforme (27 déc.)
 - [x] Logo et nom PANU incrustés dans les exports du Studio de montage, les clips, les images et vidéos PANU IA publiées ou téléchargées ; fichiers importés jamais marqués. Essayé : vidéo verticale et horizontale, image horizontale, carrée et verticale, export du Studio.
 - [x] Export sans filigrane réservé aux abonnés Premium et Pro pour leurs propres créations (réponse du fondateur).

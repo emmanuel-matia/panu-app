@@ -5,6 +5,9 @@ import {
   totalLength, trackEnd, trackGain, transitionLength,
   type AudioTrack, type Clip, type Cover, type MediaLayer, type Overlay, type Project, type VoiceEffect,
 } from "./editor-rules";
+import { activeFx, FX_BY_ID, fxNeeds } from "./fx-library";
+import { drawFx, type FxTrack } from "./fx-render";
+import { fxTracker } from "./fx-tracker";
 import { VIDEO_MAX_BYTES } from "./video-rules";
 
 export type { AudioTrack, Overlay, Project, VoiceEffect };
@@ -23,6 +26,8 @@ export interface FrameExtra {
   size?: { w: number; h: number };
   /** Filigrane PANU : `null` = nom seul (logo non chargé), absent = aucun filigrane. */
   mark?: CanvasImageSource | null;
+  /** Effets de la bibliothèque : effet à l'essai (jamais exporté), horloge de l'aperçu fixe et suivi corps / visage. */
+  fx?: { trial?: { fx: string; amount: number } | null; clock?: number; track?: (ctx: CanvasRenderingContext2D, needs: { corps: boolean; visage: boolean }) => FxTrack | null };
 }
 
 /** Valeur pseudo-aléatoire stable 0…1 (les particules gardent la même trajectoire à l'aperçu et à l'export). */
@@ -281,6 +286,13 @@ export function drawFrame(
       ctx.fillStyle = `rgba(255,255,255,${1 - tr})`;
       ctx.fillRect(0, 0, W, H);
     }
+    const fxList: { fx: string; amount: number }[] = activeFx(project.effects, t);
+    if (extra.fx?.trial && FX_BY_ID.has(extra.fx.trial.fx)) fxList.push(extra.fx.trial);
+    if (fxList.length) {
+      const needs = fxNeeds(fxList.map((s) => s.fx));
+      const track = needs.corps || needs.visage ? extra.fx?.track?.(ctx, needs) ?? null : null;
+      for (const s of fxList) drawFx(ctx, s.fx, t + (extra.fx?.clock ?? 0), W, H, s.amount, track, FX_BY_ID.get(s.fx)!.needs);
+    }
   }
   for (const l of project.layers) {
     const ls = extra.layers?.get(l.id);
@@ -355,6 +367,24 @@ export class TimelineEngine {
   private mark(): { mark: CanvasImageSource | null } | Record<string, never> {
     return this.watermark ? { mark: this.logo } : {};
   }
+  /** Effet de la bibliothèque à l'essai : visible à l'aperçu, jamais exporté. */
+  fxTrial: { fx: string; amount: number } | null = null;
+  private still: { t: number; src: Source | undefined; index: number; local: number; layers: Map<string, Source> } | null = null;
+  private fx(clock = 0, record = false): Pick<FrameExtra, "fx"> {
+    return { fx: { trial: record ? null : this.fxTrial, clock, track: (ctx, needs) => (fxTracker.ready(needs) ? fxTracker.track(ctx, needs) : null) } };
+  }
+  /** Charge le suivi du corps ou du visage dont le projet et l'effet à l'essai ont besoin ; false s'il est indisponible. */
+  prepareFx(): Promise<boolean> {
+    const ids = (this.getProject().effects ?? []).map((s) => s.fx);
+    if (this.fxTrial) ids.push(this.fxTrial.fx);
+    const needs = fxNeeds(ids);
+    return needs.corps || needs.visage ? fxTracker.ensure(needs) : Promise.resolve(true);
+  }
+  /** Redessine l'image fixe affichée avec l'horloge `clock` : les effets s'animent sans lancer la lecture. */
+  refresh(clock: number) {
+    const s = this.still;
+    if (s) drawFrame(this.ctx, this.getProject(), s.t, s.src, s.index, s.local, undefined, { layers: s.layers, ...this.mark(), ...this.fx(clock) });
+  }
 
   constructor(private canvas: HTMLCanvasElement, private getProject: () => Project) {
     this.ctx = canvas.getContext("2d")!;
@@ -417,7 +447,7 @@ export class TimelineEngine {
     const clip = cur ? p.clips[cur.index] : undefined;
     const ctx = target.getContext("2d");
     if (!cur || !clip || !ctx) return false;
-    const one: Project = { ...p, clips: [{ ...clip, transition: "aucune", effectSeconds: 0, ...patch }], overlays: [], layers: [] };
+    const one: Project = { ...p, clips: [{ ...clip, transition: "aucune", effectSeconds: 0, ...patch }], overlays: [], layers: [], effects: [] };
     drawFrame(ctx, one, 0.05, cur.src, 0, 0.05, undefined, { size: { w: target.width, h: target.height } });
     return true;
   }
@@ -541,9 +571,11 @@ export class TimelineEngine {
         layers.set(l.id, { el: v, w: v.videoWidth, h: v.videoHeight });
       }
     }
+    await this.prepareFx();
     if (mine !== this.token) return;
     this.current = src ? { index: at.index, src } : null;
-    drawFrame(this.ctx, this.getProject(), t, src, at.index, at.local, undefined, { layers, ...this.mark() });
+    this.still = { t, src, index: at.index, local: at.local, layers };
+    drawFrame(this.ctx, this.getProject(), t, src, at.index, at.local, undefined, { layers, ...this.mark(), ...this.fx() });
   }
 
   stop() {
@@ -564,6 +596,8 @@ export class TimelineEngine {
     this.resize();
     this.audioCtx();
     this.logo = await panuLogo();
+    await this.prepareFx();
+    this.still = null;
 
     let recorder: MediaRecorder | null = null;
     const chunks: Blob[] = [];
@@ -630,7 +664,7 @@ export class TimelineEngine {
         t = offset + Math.min(l, len);
         syncTracks(t);
         this.current = { index: i, src };
-        drawFrame(this.ctx, p, t, src, i, Math.max(0, l), prev, { layers: layerSources(t), ...this.mark() });
+        drawFrame(this.ctx, p, t, src, i, Math.max(0, l), prev, { layers: layerSources(t), ...this.mark(), ...this.fx(0, Boolean(opts.record)) });
         opts.onTime?.(t);
       };
 

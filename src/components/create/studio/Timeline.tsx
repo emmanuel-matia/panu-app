@@ -1,19 +1,21 @@
 import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
-import { Layers, Mic, Music, Plus, Smile, Type, Video, type LucideIcon } from "lucide-react";
+import { Layers, Mic, Music, Plus, Smile, Sparkles, Type, Video, type LucideIcon } from "lucide-react";
 
 import {
   clampClipTrim, clipLength, dropIndex, MIN_CLIP, moveSpan, PHOTO_MAX_SECONDS, resizeSpan, trackEnd,
   type AudioTrack, type Clip, type MediaLayer, type Overlay, type Project,
 } from "@/lib/editor-rules";
+import { FX_BY_ID, type FxSpan } from "@/lib/fx-library";
 import { cn } from "@/lib/utils";
 import { clock } from "./ui";
 
-export type Pick = { type: "layer" | "overlay" | "track"; id: string };
-export type RowId = "principale" | "superposition" | "texte" | "stickers" | "audio" | "voix";
+export type Pick = { type: "layer" | "overlay" | "track" | "fx"; id: string };
+export type RowId = "principale" | "effets" | "superposition" | "texte" | "stickers" | "audio" | "voix";
 type Edge = "move" | "start" | "end";
 
 const ROWS: { id: RowId; label: string; icon: LucideIcon; tall?: true }[] = [
   { id: "principale", label: "Vidéo principale", icon: Video, tall: true },
+  { id: "effets", label: "Effets", icon: Sparkles },
   { id: "superposition", label: "Superposition", icon: Layers },
   { id: "texte", label: "Texte", icon: Type },
   { id: "stickers", label: "Stickers", icon: Smile },
@@ -87,7 +89,7 @@ export function Timeline({
   const music = project.tracks.filter((t) => t.kind === "musique");
   const voices = project.tracks.filter((t) => t.kind === "voix");
   const filled: Record<RowId, boolean> = {
-    principale: true, superposition: project.layers.length > 0, texte: texts.length > 0, stickers: stickers.length > 0,
+    principale: true, effets: (project.effects?.length ?? 0) > 0, superposition: project.layers.length > 0, texte: texts.length > 0, stickers: stickers.length > 0,
     audio: music.length > 0, voix: voices.length > 0,
   };
   const rows = ROWS.filter((r) => showEmpty || filled[r.id]);
@@ -109,6 +111,11 @@ export function Timeline({
     const dt = d / px;
     const span = edge === "move" ? moveSpan(o.start, o.end, o.start + dt, total) : resizeSpan(o.start, o.end, edge, (edge === "start" ? o.start : o.end) + dt, total);
     onApply((p) => ({ ...p, overlays: p.overlays.map((x) => (x.id === o.id ? { ...x, ...span } : x)) }), `drag-${o.id}`);
+  };
+  const dragFx = (f: FxSpan) => (edge: Edge) => (d: number) => {
+    const dt = d / px;
+    const span = edge === "move" ? moveSpan(f.start, f.end, f.start + dt, total) : resizeSpan(f.start, f.end, edge, (edge === "start" ? f.start : f.end) + dt, total);
+    onApply((p) => ({ ...p, effects: (p.effects ?? []).map((x) => (x.id === f.id ? { ...x, ...span } : x)) }), `drag-${f.id}`);
   };
   const dragLayer = (l: MediaLayer) => (edge: Edge) => (d: number) => {
     const dt = d / px;
@@ -209,6 +216,12 @@ export function Timeline({
                   </Bar>
                 );
               }) : null}
+              {r.id === "effets" ? (project.effects ?? []).map((f) => (
+                <Bar key={f.id} left={f.start * px} width={(f.end - f.start) * px} selected={pick?.id === f.id} label={`Effet ${FX_BY_ID.get(f.fx)?.label ?? ""}`}
+                  onSelect={() => onPick({ type: "fx", id: f.id })} begin={dragFx(f)} className="bg-gold/80 text-background">
+                  <span className="flex h-full items-center gap-1 truncate px-3.5"><Sparkles className="size-3 shrink-0" /><span className="truncate">{FX_BY_ID.get(f.fx)?.label}</span></span>
+                </Bar>
+              )) : null}
               {r.id === "superposition" ? project.layers.map((l) => (
                 <Bar key={l.id} left={l.start * px} width={(l.end - l.start) * px} selected={pick?.id === l.id} label={`Superposition ${l.name}`}
                   onSelect={() => onPick({ type: "layer", id: l.id })} begin={dragLayer(l)} className="bg-accent text-accent-foreground"

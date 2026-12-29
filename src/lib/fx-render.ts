@@ -244,7 +244,7 @@ function feather(c: C, S: number) {
 function wings(e: Env, kind: "papillon" | "ange") {
   const b = e.body!;
   const c = e.ctx;
-  const S = Math.min(e.W * 0.42, Math.max(b.shoulder.w * 0.62, e.W * 0.16));
+  const S = Math.min(e.W * 0.4, Math.max(b.shoulder.w * 0.7, e.W * 0.18));
   const flap = kind === "papillon" ? 0.78 + 0.22 * Math.sin(e.t * 5) : 0.9 + 0.1 * Math.sin(e.t * 2.4);
   c.save();
   c.globalAlpha = 0.35 + 0.65 * e.k;
@@ -734,7 +734,7 @@ const FX: Record<string, (e: Env) => void> = {
     const f = e.face!;
     smooth(e, 0.4 * e.k);
     lipstick(e, "190,20,80", 0.65 * e.k);
-    blush(e, "255,90,130", 0.3 * e.k);
+    blush(e, "255,90,130", 0.2 * e.k);
     e.ctx.save();
     e.ctx.globalCompositeOperation = "multiply";
     for (const p of [f.eyeL, f.eyeR]) {

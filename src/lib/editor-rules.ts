@@ -1,4 +1,5 @@
 /** Règles pures du montage vidéo et de la retouche photo PANU (aucune dépendance navigateur). */
+import { cleanFxSpans, type FxSpan } from "./fx-library";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3] as const;
 export const MIN_CLIP = 0.3;
@@ -578,6 +579,8 @@ export interface Project {
   layers: MediaLayer[];
   quality?: Quality;
   cover?: Cover;
+  /** Effets de la bibliothèque posés sur la timeline (absent dans les anciens projets). */
+  effects?: FxSpan[];
 }
 
 export function emptyProject(format: FormatId = "9:16", fit: FitMode = "remplir"): Project {
@@ -636,6 +639,7 @@ export interface StoredMontage {
   layers?: (Omit<MediaLayer, "src"> & { file: number })[];
   quality?: Quality;
   cover?: { time: number; title: string; file?: number };
+  effects?: FxSpan[];
 }
 
 /** Prépare l'enregistrement ; renvoie aussi la liste ordonnée des sources à stocker. */
@@ -652,7 +656,7 @@ export function packMontage(p: Project): { stored: StoredMontage; sources: strin
   return {
     stored: {
       v: 1, format: p.format, fit: p.fit, originalVolume: p.originalVolume, clips, overlays: p.overlays, tracks, layers,
-      ...(p.quality ? { quality: p.quality } : {}), ...(cover ? { cover } : {}),
+      ...(p.quality ? { quality: p.quality } : {}), ...(cover ? { cover } : {}), ...(p.effects?.length ? { effects: p.effects } : {}),
     },
     sources,
   };
@@ -690,5 +694,6 @@ export function unpackMontage(text: string, urlOf: (file: number) => string | nu
     originalVolume: typeof s.originalVolume === "number" ? s.originalVolume : 1,
     ...(s.quality && QUALITIES.includes(s.quality) ? { quality: s.quality } : {}),
     ...(s.cover ? { cover: { time: s.cover.time, title: s.cover.title ?? "", ...(coverSrc ? { src: coverSrc } : {}) } } : {}),
+    ...(cleanFxSpans(s.effects).length ? { effects: cleanFxSpans(s.effects) } : {}),
   };
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft, ArrowLeftRight, ChevronLeft, ChevronRight, Copy, Crop, Gauge, Image as ImageIcon, Layers, Maximize, Music, Pause, Play, Plus,
-  Redo2, Rows3, Scissors, SlidersHorizontal, Smile, Sparkles, Star, Trash2, Type, Undo2, Upload, Volume2, X, ZoomIn, ZoomOut, type LucideIcon,
+  Redo2, Rows3, Scissors, SlidersHorizontal, Smile, Sparkles, Star, Trash2, Type, Undo2, Upload, Volume2, Wand2, X, ZoomIn, ZoomOut, type LucideIcon,
 } from "lucide-react";
 
 import { useAuth } from "@/hooks/useAuth";
@@ -23,17 +23,21 @@ import { readAudioInfo, readMediaSize, readVideoDuration, TimelineEngine, videoT
 import { cn } from "@/lib/utils";
 import { resolveVideoMime, VIDEO_MAX_BYTES } from "@/lib/video-rules";
 
+import { FX_BY_ID, fxNeeds, newFxSpan } from "@/lib/fx-library";
+
+import { FxLibrary } from "./studio/FxLibrary";
 import { AudioPanel, CoverPanel, LayerPanel, StickerPanel, TextPanel } from "./studio/panels";
 import { Timeline, type Pick, type RowId } from "./studio/Timeline";
 import { Chip, clock, Range } from "./studio/ui";
 
-type ToolId = "couper" | "vitesse" | "volume" | "zoom" | "transitions" | "effets" | "filtres" | "texte" | "stickers" | "superposition" | "audio" | "couverture" | "format";
+type ToolId = "bibliotheque" | "couper" | "vitesse" | "volume" | "zoom" | "transitions" | "effets" | "filtres" | "texte" | "stickers" | "superposition" | "audio" | "couverture" | "format";
 const TOOLS: { id: ToolId; label: string; icon: LucideIcon; simple?: true }[] = [
+  { id: "bibliotheque", label: "Effets", icon: Wand2, simple: true },
   { id: "couper", label: "Couper", icon: Scissors, simple: true },
   { id: "vitesse", label: "Vitesse", icon: Gauge },
   { id: "volume", label: "Volume", icon: Volume2 },
   { id: "zoom", label: "Zoom", icon: ZoomIn },
-  { id: "effets", label: "Effets", icon: Sparkles },
+  { id: "effets", label: "Effets de séquence", icon: Sparkles },
   { id: "superposition", label: "Superposition", icon: Layers, simple: true },
   { id: "stickers", label: "Stickers", icon: Smile, simple: true },
   { id: "filtres", label: "Filtres", icon: SlidersHorizontal, simple: true },
@@ -155,6 +159,10 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
   const [zoom, setZoom] = useState(2);
   const [allRows, setAllRows] = useState(false);
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
+  /** Effet de la bibliothèque à l'essai : visible dans l'aperçu, pas encore posé sur la vidéo. */
+  const [trial, setTrial] = useState<string | null>(null);
+  const [trialAmount, setTrialAmount] = useState(1);
+  const [fxState, setFxState] = useState<"pret" | "chargement" | "erreur">("pret");
   const [fxCategory, setFxCategory] = useState<EffectCategory | "toutes" | "favoris">("toutes");
   const [compare, setCompare] = useState(false);
   const [stamp, setStamp] = useState(0);
@@ -180,6 +188,7 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
   const overlay = pick?.type === "overlay" ? project.overlays.find((o) => o.id === pick.id) ?? null : null;
   const layer = pick?.type === "layer" ? project.layers.find((l) => l.id === pick.id) ?? null : null;
   const track = pick?.type === "track" ? project.tracks.find((t) => t.id === pick.id) ?? null : null;
+  const fxSpan = pick?.type === "fx" ? project.effects?.find((f) => f.id === pick.id) ?? null : null;
   const px = ZOOMS[zoom] ?? 32;
   const size = frameSize(project.format, project.quality);
 
@@ -290,13 +299,40 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
 
   // Image fixe à chaque modification, hors lecture.
   useEffect(() => {
+    if (engineRef.current) engineRef.current.fxTrial = trial ? { fx: trial, amount: trialAmount } : null;
     if (playing || exporting) return;
     let on = true;
     void engineRef.current?.preview(Math.min(time, Math.max(0, total - 0.02))).then(() => on && setStamp((s) => s + 1));
     return () => {
       on = false;
     };
-  }, [project, time, playing, exporting, total, hasClips, compare]);
+  }, [project, time, playing, exporting, total, hasClips, compare, trial, trialAmount]);
+
+  // Suivi du corps ou du visage : chargé seulement quand un effet en a besoin.
+  const fxIds = useMemo(() => [...(project.effects ?? []).map((f) => f.fx), ...(trial ? [trial] : [])].join(","), [project.effects, trial]);
+  useEffect(() => {
+    const needs = fxNeeds(fxIds ? fxIds.split(",") : []);
+    if (!needs.corps && !needs.visage) return setFxState("pret");
+    let on = true;
+    setFxState("chargement");
+    void engineRef.current?.prepareFx().then((ok) => {
+      if (!on) return;
+      setFxState(ok ? "pret" : "erreur");
+      if (ok && !playingRef.current) void engineRef.current?.preview(timeNow.current);
+    });
+    return () => { on = false; };
+  }, [fxIds, hasClips]);
+
+  // Hors lecture, l'image fixe s'anime tant qu'un effet de la bibliothèque est visible.
+  const fxLive = Boolean(trial) || (project.effects ?? []).some((f) => time >= f.start && time < f.end);
+  useEffect(() => {
+    if (!fxLive || playing || exporting || !hasClips) return;
+    let raf = 0;
+    const began = performance.now();
+    const tick = () => { engineRef.current?.refresh((performance.now() - began) / 1000); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [fxLive, playing, exporting, hasClips, stamp]);
 
   useEffect(() => { setCompare(false); }, [tool, index]);
 
@@ -386,7 +422,8 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
   function select(next: Pick | null) {
     setPick(next);
     if (!next) return;
-    if (next.type === "track") setTool("audio");
+    if (next.type === "fx") { setTrial(null); setTool("bibliotheque"); }
+    else if (next.type === "track") setTool("audio");
     else if (next.type === "layer") setTool("superposition");
     else setTool(project.overlays.find((o) => o.id === next.id)?.kind === "sticker" ? "stickers" : "texte");
   }
@@ -572,6 +609,23 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
     select({ type: "overlay", id: o.id });
   }
 
+  /** Bibliothèque : un effet choisi remplace l'effet sélectionné sur la timeline, sinon il passe à l'essai dans l'aperçu. */
+  function tryFx(id: string) {
+    if (fxSpan) apply((p) => ({ ...p, effects: (p.effects ?? []).map((f) => (f.id === fxSpan.id ? { ...f, fx: id } : f)) }));
+    else { setTrial(id); setTrialAmount(1); }
+  }
+  function addFx() {
+    if (!trial) return;
+    const span = { ...newFxSpan(crypto.randomUUID(), trial, time, total), amount: trialAmount };
+    apply((p) => ({ ...p, effects: [...(p.effects ?? []), span] }));
+    setTrial(null);
+    setPick({ type: "fx", id: span.id });
+    setAllRows(true);
+  }
+  const patchFx = (patch: { amount?: number; start?: number; end?: number }, tag?: string) => {
+    if (fxSpan) apply((p) => ({ ...p, effects: (p.effects ?? []).map((f) => (f.id === fxSpan.id ? { ...f, ...patch } : f)) }), tag);
+  };
+
   function toggleFavorite(key: string) {
     setFavorites((old) => {
       const next = new Set(old);
@@ -582,7 +636,7 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
     });
   }
 
-  const canSplit = track ? time - track.at >= MIN_CLIP && trackEnd(track, total) - time >= MIN_CLIP
+  const canSplit = fxSpan ? time - fxSpan.start >= MIN_CLIP && fxSpan.end - time >= MIN_CLIP : track ? time - track.at >= MIN_CLIP && trackEnd(track, total) - time >= MIN_CLIP
     : layer ? time - layer.start >= MIN_CLIP && layer.end - time >= MIN_CLIP
       : overlay ? time - overlay.start >= MIN_CLIP && overlay.end - time >= MIN_CLIP
         : hasClips;
@@ -590,7 +644,10 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
   /** Coupe l'élément sélectionné (ou la séquence sous le curseur) à la position de lecture. */
   function splitSelection() {
     const id = crypto.randomUUID();
-    if (track) {
+    if (fxSpan) {
+      const parts = splitSpan(fxSpan, time, id);
+      if (parts) apply((p) => ({ ...p, effects: (p.effects ?? []).flatMap((f) => (f.id === fxSpan.id ? parts : [f])) }));
+    } else if (track) {
       const parts = splitTrack(track, time, id, total);
       if (parts) apply((p) => ({ ...p, tracks: p.tracks.flatMap((t) => (t.id === track.id ? parts : [t])) }));
     } else if (layer) {
@@ -606,7 +663,7 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
     stopPlayback();
     if (pick) {
       const id = pick.id;
-      apply((p) => ({ ...p, tracks: p.tracks.filter((t) => t.id !== id), layers: p.layers.filter((l) => l.id !== id), overlays: p.overlays.filter((o) => o.id !== id) }));
+      apply((p) => ({ ...p, tracks: p.tracks.filter((t) => t.id !== id), layers: p.layers.filter((l) => l.id !== id), overlays: p.overlays.filter((o) => o.id !== id), ...(p.effects ? { effects: p.effects.filter((f) => f.id !== id) } : {}) }));
       setPick(null);
     } else {
       apply((p) => ({ ...p, clips: removeClip(p.clips, index) }));
@@ -616,7 +673,8 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
 
   function duplicateSelection() {
     const id = crypto.randomUUID();
-    if (overlay) apply((p) => ({ ...p, overlays: [...p.overlays, { ...overlay, id, x: Math.min(0.95, overlay.x + 0.05), y: Math.min(0.95, overlay.y + 0.05) }] }));
+    if (fxSpan) apply((p) => ({ ...p, effects: [...(p.effects ?? []), { ...fxSpan, id }] }));
+    else if (overlay) apply((p) => ({ ...p, overlays: [...p.overlays, { ...overlay, id, x: Math.min(0.95, overlay.x + 0.05), y: Math.min(0.95, overlay.y + 0.05) }] }));
     else if (layer) apply((p) => ({ ...p, layers: [...p.layers, { ...layer, id, x: Math.min(0.95, layer.x + 0.05), y: Math.min(0.95, layer.y + 0.05) }] }));
     else if (track) apply((p) => ({ ...p, tracks: [...p.tracks, { ...track, id }] }));
     else apply((p) => ({ ...p, clips: duplicateClip(p.clips, index, id) }));
@@ -679,7 +737,7 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
   }
   function gripDown(event: PointerEvent<HTMLSpanElement>) {
     const canvas = canvasRef.current;
-    const box = pick && pick.type !== "track" ? elementBox(project, { type: pick.type, id: pick.id }) : null;
+    const box = pick && pick.type !== "track" && pick.type !== "fx" ? elementBox(project, { type: pick.type, id: pick.id }) : null;
     if (!canvas || !box) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -747,13 +805,13 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
   const texts = project.overlays.filter((o) => o.kind !== "sticker");
   const sticker = overlay?.kind === "sticker" ? overlay : null;
   const text = overlay && overlay.kind !== "sticker" ? overlay : null;
-  const box = pick && pick.type !== "track" && !playing ? elementBox(project, { type: pick.type, id: pick.id }) : null;
+  const box = pick && pick.type !== "track" && pick.type !== "fx" && !playing ? elementBox(project, { type: pick.type, id: pick.id }) : null;
   const boxItem = layer ?? overlay;
   const boxShown = box && boxItem && time >= boxItem.start && time <= boxItem.end ? box : null;
   const ratio = size.w / size.h;
   const effects = (Object.keys(EFFECT_CATEGORIES) as Exclude<VisualEffect, "aucun">[]).filter((e) =>
     fxCategory === "toutes" ? true : fxCategory === "favoris" ? favorites.has(`fx:${e}`) : EFFECT_CATEGORIES[e].includes(fxCategory));
-  const selectionLabel = track ? "le son" : layer ? "la superposition" : sticker ? "le sticker" : text ? "le texte" : "la séquence";
+  const selectionLabel = fxSpan ? "l'effet" : track ? "le son" : layer ? "la superposition" : sticker ? "le sticker" : text ? "le texte" : "la séquence";
 
   const pickFiles = (
     <input ref={mediaInput} type="file" accept="video/*,image/*" multiple hidden aria-label="Importer des vidéos et des photos" onChange={(e) => void addMedia(e)} />
@@ -914,6 +972,7 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
                   if (row === "principale") mediaInput.current?.click();
                   else if (row === "superposition") { layerWidth.current = 0.45; layerInput.current?.click(); }
                   else if (row === "audio") audioInput.current?.click();
+                  else if (row === "effets") setTool("bibliotheque");
                   else setTool(row === "voix" ? "audio" : row);
                 }}
               />
@@ -935,7 +994,7 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
         </div>
 
         {tool ? (
-          <section aria-label={`Outil ${TOOLS.find((t) => t.id === tool)?.label ?? ""}`} className="max-h-[32dvh] shrink-0 space-y-3 overflow-y-auto border-t border-border bg-card px-3 py-3 lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l">
+          <section aria-label={`Outil ${TOOLS.find((t) => t.id === tool)?.label ?? ""}`} className={cn("shrink-0 space-y-3 overflow-y-auto border-t border-border bg-card px-3 py-3 lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l", tool === "bibliotheque" ? "max-h-[42dvh]" : "max-h-[32dvh]")}>
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
               <h2 className="truncate text-sm font-bold">
                 {TOOLS.find((t) => t.id === tool)?.label}
@@ -943,6 +1002,37 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
               </h2>
               <button type="button" aria-label="Fermer l'outil" onClick={() => setTool(null)} className="flex size-9 items-center justify-center rounded-full bg-muted"><X className="size-4" /></button>
             </div>
+
+            {tool === "bibliotheque" ? (
+              <FxLibrary selected={fxSpan?.fx ?? trial} favorites={favorites} onToggleFavorite={(id) => toggleFavorite(`lib:${id}`)} onTry={tryFx}>
+                {fxSpan ? (
+                  <>
+                    <p className="text-xs font-semibold text-accent">Posé sur la vidéo de {fxSpan.start.toFixed(1)} s à {fxSpan.end.toFixed(1)} s</p>
+                    {FX_BY_ID.get(fxSpan.fx)?.fixed ? null : <Range label="Intensité" min={0.2} max={1} step={0.05} value={fxSpan.amount} show={`${Math.round(fxSpan.amount * 100)} %`} onChange={(v) => patchFx({ amount: v }, "fx-amount")} />}
+                    <Range label="Commence à" min={0} max={Math.max(0.5, total)} step={0.1} value={Math.min(fxSpan.start, total)} show={`${fxSpan.start.toFixed(1)} s`} onChange={(v) => patchFx({ start: Math.min(v, fxSpan.end - MIN_CLIP) }, "fx-time")} />
+                    <Range label="Se termine à" min={0} max={Math.max(0.5, total)} step={0.1} value={Math.min(fxSpan.end, total)} show={`${fxSpan.end.toFixed(1)} s`} onChange={(v) => patchFx({ end: Math.max(v, fxSpan.start + MIN_CLIP) }, "fx-time")} />
+                    <div className="flex flex-wrap gap-2">
+                      <Chip onClick={() => patchFx({ start: 0, end: total })}>Toute la vidéo</Chip>
+                      <Chip onClick={deleteSelection}><Trash2 className="mr-1 inline size-4" />Supprimer</Chip>
+                      <Chip onClick={() => setPick(null)}>Terminer</Chip>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Touchez un autre effet pour le remplacer. Sur la timeline, faites glisser la barre dorée pour le déplacer ou tirez ses bords.</p>
+                  </>
+                ) : trial ? (
+                  <>
+                    {FX_BY_ID.get(trial)?.fixed ? null : <Range label="Intensité" min={0.2} max={1} step={0.05} value={trialAmount} show={`${Math.round(trialAmount * 100)} %`} onChange={setTrialAmount} />}
+                    <div className="flex flex-wrap gap-2">
+                      <Chip active onClick={addFx}><Plus className="mr-1 inline size-4" />Ajouter à la vidéo</Chip>
+                      <Chip onClick={() => setTrial(null)}>Arrêter l'essai</Chip>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Essai en cours dans l'aperçu : l'effet n'est exporté qu'une fois ajouté à la vidéo.</p>
+                  </>
+                ) : null}
+                {fxState === "chargement" ? <p role="status" className="text-xs text-muted-foreground">Chargement du suivi sur l'appareil…</p> : null}
+                {fxState === "erreur" ? <p role="alert" className="text-xs text-destructive">Suivi indisponible sur cet appareil ou sans connexion : les effets de corps et de visage ne s'afficheront pas.</p> : null}
+                {fxState === "pret" && FX_BY_ID.get(fxSpan?.fx ?? trial ?? "")?.needs !== "aucun" && (fxSpan || trial) ? <p className="text-xs text-muted-foreground">Cet effet apparaît quand {FX_BY_ID.get(fxSpan?.fx ?? trial ?? "")?.needs === "visage" ? "un visage" : "une personne"} est visible à l'image.</p> : null}
+              </FxLibrary>
+            ) : null}
 
             {tool === "couper" && clip ? (
               <>
