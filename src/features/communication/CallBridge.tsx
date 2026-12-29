@@ -13,7 +13,7 @@ import { listDirectConversations } from '@/lib/messages.functions';
 import { useAvatarUrl } from '@/components/profile/ProfileAvatar';
 import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PushBridge } from './PushBridge';
-import { startTone } from './ringtones';
+import { playMessageTone, startTone } from './ringtones';
 import { callReachability } from '@/lib/push.functions';
 import { nativeShell,acceptHash } from '@/lib/native-shell';
 /** Message clair quand le téléphone refuse la caméra ou le micro. */
@@ -69,9 +69,9 @@ export function CallBridge(){
  },[call?.id,call?.status==='ringing',attempt]);
  useEffect(()=>{if(!call||call.status!=='ringing'||!user)return;
  // Dans l'application Android, la sonnerie du téléphone est jouée par le système : PANU n'ajoute que la vibration.
- const callee=call.callee_id===user.id,shell=callee?nativeShell():null;let done=false;const vibrate=prefsRef.current.call_vibrate;let stop=startTone(callee?'ring':'ringback',!shell,vibrate);
+ const callee=call.callee_id===user.id,shell=callee?nativeShell():null;let done=false;const vibrate=prefsRef.current.call_vibrate;const ringSound=prefsRef.current.call_sound;let stop=startTone(callee?'ring':'ringback',callee?!shell&&ringSound:true,vibrate);
  // Si l'alerte du téléphone n'est pas arrivée (réseau lent, autorisation manquante), PANU ouvert sonne lui-même.
- const check=shell?setTimeout(()=>{void shell.callState({callId:call.id,ringing:true,active:true}).then(r=>{if(!done&&r?.notified===false){stop();stop=startTone('ring',true,vibrate);}}).catch(()=>undefined);},3500):undefined;
+ const check=shell?setTimeout(()=>{void shell.callState({callId:call.id,ringing:true,active:true}).then(r=>{if(!done&&r?.notified===false){stop();stop=startTone('ring',ringSound,vibrate);}}).catch(()=>undefined);},3500):undefined;
  return()=>{done=true;clearTimeout(check);stop();};
  },[call?.id,call?.status,user?.id]);
  const [pendingAccept,setPendingAccept]=useState<string|null>(null);
@@ -100,7 +100,7 @@ export function CallBridge(){
  if(!ringing&&'serviceWorker' in navigator)void navigator.serviceWorker.getRegistration().then(r=>r?.getNotifications({tag:`call-${id}`})).then(list=>list?.forEach(n=>n.close())).catch(()=>undefined);
  },[call?.id,call?.status]);
  useEffect(()=>{const rows=convs.data;if(!rows)return;const prev=unreadRef.current;const next=new Map(rows.map(r=>[r.conversationId,r.unreadCount]));unreadRef.current=next;if(!prev)return;const open=new URLSearchParams(window.location.search).get('conversation');
- for(const r of rows){if(r.unreadCount>(prev.get(r.conversationId)??0)&&r.conversationId!==open){const text=r.lastBody?.trim()||'Nouveau message vocal ou partage';toast(`Message de ${r.displayName}`,{description:text.slice(0,80)});if(document.visibilityState==='hidden'&&'Notification' in window&&Notification.permission==='granted')new Notification(`PANU · ${r.displayName}`,{body:text.slice(0,80),tag:`msg-${r.conversationId}`});}}
+ for(const r of rows){if(r.unreadCount>(prev.get(r.conversationId)??0)&&r.conversationId!==open){const text=r.lastBody?.trim()||'Nouveau message vocal ou partage';toast(`Message de ${r.displayName}`,{description:text.slice(0,80)});if(prefsRef.current.message_sound&&!nativeShell()&&document.visibilityState==='visible')playMessageTone();if(document.visibilityState==='hidden'&&'Notification' in window&&Notification.permission==='granted')new Notification(`PANU · ${r.displayName}`,{body:text.slice(0,80),tag:`msg-${r.conversationId}`});}}
  },[convs.data]);
  useEffect(()=>{if(!call||call.status!=='ringing'||call.callee_id!==user?.id||ringRef.current===call.id)return;ringRef.current=call.id;if('Notification' in window&&'serviceWorker' in navigator&&Notification.permission==='granted'&&document.visibilityState==='hidden')void navigator.serviceWorker.getRegistration().then(r=>r?.showNotification(call.name,{body:`Appel ${call.kind==='video'?'vidéo':'audio'} entrant`,icon:'/favicon.png',tag:`call-${call.id}`,requireInteraction:true,data:{type:'incoming-call',callId:call.id,path:'/communication'}})).catch(()=>undefined);},[call?.id,call?.status,user?.id]);
  if(!call)return <PushBridge/>;

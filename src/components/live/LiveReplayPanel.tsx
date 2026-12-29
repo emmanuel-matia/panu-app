@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { ShareMenu } from '@/components/share/ShareMenu';
 import { supabase } from '@/integrations/supabase/client';
 import { finalizeLiveReplay } from '@/lib/live-replay.functions';
-import { downloadLiveRecording, type LiveRecordingResult } from '@/lib/live-recording';
+import { saveWithNotice } from '@/lib/download-file';
+import { liveRecordingName, type LiveRecordingResult } from '@/lib/live-recording';
 import { LIVE_REPLAY_BADGE, replayTitle } from '@/lib/live-replay-rules';
 import { uploadVideoWithProgress } from '@/lib/video-upload';
 import { videoStoragePath } from '@/lib/video-rules';
@@ -73,7 +74,7 @@ export function LiveReplayPanel({ streamId, userId, title, recording, url, onNew
     {postId ? <Button asChild><Link to="/p/$postId" params={{ postId }}><Check />Voir la rediffusion</Link></Button> : null}
     {postId ? <ShareMenu url={`https://panu.site/p/${postId}`} title={replayTitle(title)} label="Partager la rediffusion" className="w-full" /> : null}
     {error && !postId ? <Button disabled={Boolean(busy)} onClick={() => void publish()}><RefreshCw />Réessayer la publication</Button> : null}
-    <Button variant="outline" onClick={() => { downloadLiveRecording(recording.blob, recording.mime); toast.info('Téléchargement demandé. Vérifiez votre navigateur ou votre galerie.'); }}><Download />Enregistrer dans mon téléphone</Button>
+    <Button variant="outline" onClick={() => void saveWithNotice(recording.blob, liveRecordingName(recording.mime))}><Download />Enregistrer dans mon téléphone</Button>
     {postId ? <Button variant="outline" className="text-destructive" disabled={Boolean(busy)} onClick={() => void remove()}>{busy === 'delete' ? <Loader2 className="animate-spin" /> : <Trash2 />}Supprimer la rediffusion</Button> : null}
    </div>
    <div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={busy === 'publish'} onClick={onNew}><Radio />Nouveau LIVE</Button><Button variant="ghost" asChild={busy !== 'publish'} disabled={busy === 'publish'}>{busy === 'publish' ? <span><Home />Accueil</span> : <Link to="/"><Home />Accueil</Link>}</Button></div>

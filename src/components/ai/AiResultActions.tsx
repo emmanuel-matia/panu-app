@@ -4,6 +4,7 @@ import { CheckCircle2, Download, Loader2, Send } from "lucide-react";
 import { useState } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
+import { saveUrlWithNotice } from "@/lib/download-file";
 import { publishAiCreation } from "@/lib/publish-media";
 
 import { CreationDownload } from "./CreationDownload";
@@ -28,6 +29,7 @@ export function AiResultActions({
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const [postId, setPostId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   async function handlePublish() {
     if (!user) return;
@@ -57,12 +59,14 @@ export function AiResultActions({
       {kind === "image" ? (
         <CreationDownload url={url} kind="image" name={downloadName} />
       ) : (
-        <a
-          href={`${url}${url.includes("?") ? "&" : "?"}download=${downloadName}`}
-          className="flex items-center justify-center gap-2 text-sm font-medium text-accent"
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => { setSaving(true); void saveUrlWithNotice(url, `${downloadName}.${mime.includes("wav") ? "wav" : mime.includes("mp4") ? "m4a" : "mp3"}`).finally(() => setSaving(false)); }}
+          className="flex w-full items-center justify-center gap-2 text-sm font-medium text-accent disabled:opacity-60"
         >
-          <Download className="size-4" /> Télécharger
-        </a>
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Télécharger
+        </button>
       )}
       {state === "done" && postId ? (
         <p className="flex items-center justify-center gap-2 text-sm text-foreground">

@@ -27,7 +27,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { useAuth } from "@/hooks/useAuth";
 import { useSettings } from "@/hooks/useSettings";
-import { deliverFile } from "@/lib/download-file";
+import { saveWithNotice } from "@/lib/download-file";
 import { listMessageContacts, sendDirectMessage } from "@/lib/messages.functions";
 import { postShareUrl } from "@/lib/media-rules";
 import type { FeedPost } from "@/lib/posts.functions";
@@ -293,14 +293,14 @@ export function VideoShareSheet({
 
           {canReuse && user ? <section aria-label="Créer à partir de cette vidéo" className="flex gap-2 overflow-x-auto border-b border-share-sheet-border px-4 py-4">
             <ShareAction icon={Images} label="Collage" onClick={() => { onOpenChange(false); void navigate({ to: "/creer/remix", search: { source: post.id, mode: "composition" } }); }} />
-            <ShareAction icon={FileImage} label="Créer un sticker" disabled={Boolean(busy)} onClick={() => void run("sticker", async () => { const blob = await createVideoSticker(post); await deliverFile(blob, `sticker-panu-${post.id}.png`); toast.success("Sticker PNG créé."); })} />
-            <ShareAction icon={busy === "gif" ? Loader2 : FileImage} label="Partager en GIF" disabled={Boolean(busy)} onClick={() => void run("gif", async () => { const blob = await createVideoGif(post); await deliverFile(blob, `panu-${post.id}.gif`); toast.success("GIF créé."); })} />
+            <ShareAction icon={FileImage} label="Créer un sticker" disabled={Boolean(busy)} onClick={() => void run("sticker", async () => { const blob = await createVideoSticker(post); await saveWithNotice(blob, `sticker-panu-${post.id}.png`); })} />
+            <ShareAction icon={busy === "gif" ? Loader2 : FileImage} label="Partager en GIF" disabled={Boolean(busy)} onClick={() => void run("gif", async () => { const blob = await createVideoGif(post); await saveWithNotice(blob, `panu-${post.id}.gif`); })} />
           </section> : null}
 
           <section aria-label="Autres actions" className="flex gap-2 overflow-x-auto px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {!user || post.authorId !== user.id ? <ShareAction icon={Flag} label="Signaler" onClick={() => { onOpenChange(false); onReport(); }} /> : null}
             <ShareAction icon={UserX} label="Pas intéressé(e)" onClick={() => { onOpenChange(false); onNotInterested(); }} />
-            {canReuse && user ? <ShareAction icon={busy === "download" ? Loader2 : Download} label="Télécharger" disabled={Boolean(busy)} onClick={() => void run("download", async () => { const file = await exportPostFile(post); await deliverFile(file, file.name); })} /> : null}
+            {canReuse && user ? <ShareAction icon={busy === "download" ? Loader2 : Download} label="Télécharger" disabled={Boolean(busy)} onClick={() => void run("download", async () => { const file = await exportPostFile(post); await saveWithNotice(file, file.name); })} /> : null}
             {canReuse && user ? <ShareAction icon={busy === "story" ? Loader2 : Bookmark} label="Ajouter à la Story" disabled={Boolean(busy)} onClick={() => void run("story", async () => { if (!user) return; await addSourceVideoToStory(post, user.id); await queryClient.invalidateQueries({ queryKey: ["stories"] }); await queryClient.invalidateQueries({ queryKey: ["posts"] }); toast.success("Vidéo ajoutée à votre story pour 24 h."); onOpenChange(false); })} /> : null}
             {canReuse && user ? <ShareAction icon={Users} label="Duo" onClick={() => { onOpenChange(false); void navigate({ to: "/creer/remix", search: { source: post.id, mode: "collab" } }); }} /> : null}
           </section>

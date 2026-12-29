@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Camera, Coins, Download, Loader2, PencilLine, RefreshCw, SearchX, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Camera, Coins, Loader2, PencilLine, RefreshCw, SearchX, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { AiResultActions } from "@/components/ai/AiResultActions";
+import { CreationDownload } from "@/components/ai/CreationDownload";
 import { GenerationStatus } from "@/components/ai/GenerationStatus";
 import { ActionButton } from "@/components/common/ActionButton";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -299,12 +300,7 @@ function TemplateRunner({
             >
               <PencilLine className="size-4" /> Modifier et publier
             </Link>
-            <a
-              href={`${result.url}${result.url.includes("?") ? "&" : "?"}download=panu-video.mp4`}
-              className="flex items-center justify-center gap-2 text-sm font-medium text-accent"
-            >
-              <Download className="size-4" /> Télécharger
-            </a>
+            <CreationDownload url={result.url} kind="video" name="panu-video" />
             <p className="text-center text-[0.6875rem] text-muted-foreground">Enregistrée dans votre espace privé. Vous la publiez depuis l'éditeur.</p>
           </>
         ) : template.kind === "image" ? (

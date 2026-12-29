@@ -113,3 +113,25 @@ describe("fil d'actualité", () => {
     expect(postMatchesFeedPrefs(base, { kind: "audio", category: "Musique", authorId: "a" }, undefined)).toBe(true);
   });
 });
+
+describe("qualité vidéo préférée", () => {
+  it("propose Automatique, 360p, 480p, 720p et 1080p", async () => {
+    const { VIDEO_QUALITIES } = await import("./prefs");
+    expect([...VIDEO_QUALITIES]).toEqual(["auto", "360", "480", "720", "1080"]);
+  });
+  it("garde le choix du compte et ramène les anciennes valeurs sur la nouvelle échelle", () => {
+    expect(parsePrefs({ video_quality: "480" }).video_quality).toBe("480");
+    expect(parsePrefs({ video_quality: "high" }).video_quality).toBe("1080");
+    expect(parsePrefs({ video_quality: "data_saver" }).video_quality).toBe("360");
+    expect(parsePrefs({ video_quality: "4k" }).video_quality).toBe("auto");
+  });
+  it("ne touche jamais au mode économie de données", () => {
+    const prefs = parsePrefs({ video_quality: "360" });
+    expect(prefs.data_mode).toBe("balanced");
+    expect(prefs.data_saver).toBe(false);
+  });
+  it("sonnerie des appels et son des messages activés par défaut, désactivables", () => {
+    expect(parsePrefs({}).call_sound).toBe(true);
+    expect(parsePrefs({ call_sound: false, message_sound: false })).toMatchObject({ call_sound: false, message_sound: false });
+  });
+});

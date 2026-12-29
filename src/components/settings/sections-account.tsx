@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, LogOut, MessageCircle, ShieldAlert } from "lucide-react";
+import { saveWithNotice } from "@/lib/download-file";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -139,13 +140,7 @@ export function AccountSection() {
         out[name] = results[i]?.data ?? [];
       });
       const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `panu-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success("Vos données ont été téléchargées");
+      await saveWithNotice(blob, `panu-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`);
     } catch {
       toast.error("Téléchargement impossible. Réessayez.");
     } finally {

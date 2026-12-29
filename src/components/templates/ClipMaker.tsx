@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, Clapperboard, Download, ImagePlus, Loader2, Send, Video, X } from "lucide-react";
+import { saveWithNotice } from "@/lib/download-file";
 import { useEffect, useRef, useState } from "react";
 
 import { ActionButton } from "@/components/common/ActionButton";
@@ -206,9 +207,9 @@ export function ClipMaker({
       {render.step === "done" ? (
         <>
           <video src={render.url} controls playsInline className="mx-auto aspect-[9/16] max-h-[65vh] rounded-2xl border border-border bg-background" />
-          <a href={render.url} download={`panu-clip.${ext}`} className="flex items-center justify-center gap-2 text-sm font-medium text-accent">
+          <button type="button" onClick={() => void saveWithNotice(render.blob, `panu-clip-${Date.now()}.${ext}`)} className="flex w-full items-center justify-center gap-2 text-sm font-medium text-accent">
             <Download className="size-4" /> Télécharger le clip
-          </a>
+          </button>
           {publish.state === "done" && publish.postId ? (
             <p className="flex items-center justify-center gap-2 text-sm text-foreground">
               <CheckCircle2 className="size-4 text-accent" /> Clip publié !{" "}

@@ -7,7 +7,7 @@ export type NativePermission = 'granted' | 'denied' | 'prompt';
 type NativeShell = {
   pushStatus(): Promise<{ available: boolean; permission: NativePermission; fullScreen?: boolean; /** Vrai si Android ne restreint pas PANU en arrière-plan ; absent avant le code 10. */ battery?: boolean }>;
   /** Absent des versions antérieures au code 5 : toujours appeler avec `.catch`. */
-  openSettings(options: { target: 'notifications' | 'fullScreen' | 'battery' }): Promise<void>;
+  openSettings(options: { target: 'notifications' | 'fullScreen' | 'battery' | 'calls' | 'messages' }): Promise<void>;
   requestPush(options: { request: boolean }): Promise<{ available: boolean; permission: NativePermission; token?: string }>;
   deleteToken(): Promise<void>;
   callState(options: { callId: string; ringing: boolean; active: boolean }): Promise<{ notified?: boolean } | undefined>;
@@ -17,7 +17,17 @@ type NativeShell = {
   shareFileAppend?(options: { data: string }): Promise<void>;
   /** `direct` : TikTok ou YouTube installé et ouvert directement ; sinon le choix d'application d'Android. */
   shareFileSend?(options: { mime: string; target: 'tiktok' | 'youtube' | 'any'; title: string }): Promise<{ opened: boolean; direct: boolean }>;
+  /** Enregistrement dans le dossier PANU du téléphone (absent avant le code 12) : début, morceaux en base64, fin vérifiée. */
+  saveFileBegin?(options: { name: string; mime: string; size: number }): Promise<void>;
+  saveFileAppend?(options: { data: string }): Promise<{ bytes: number }>;
+  saveFileEnd?(): Promise<{ uri: string; bytes: number; folder: string }>;
+  saveFileAbort?(): Promise<void>;
+  openFile?(options: { uri: string; mime: string }): Promise<{ opened: boolean }>;
+  /** État sonore du téléphone, en lecture seule (absent avant le code 12). */
+  soundStatus?(): Promise<NativeSoundStatus>;
 };
+export type NativeChannelState = { enabled: boolean; sound: boolean; vibration: boolean };
+export type NativeSoundStatus = { ringer: 'silent' | 'vibrate' | 'normal'; dnd: boolean; vibrator: boolean; calls: NativeChannelState; messages: NativeChannelState };
 
 export function nativeShell(): NativeShell | null {
   if (typeof window === 'undefined') return null;

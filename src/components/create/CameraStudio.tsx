@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Image as ImageIcon, Mic, MicOff, Music, Pause, Play, RefreshCw, Sparkles, Timer, X, Zap, ZapOff } from "lucide-react";
+import { saveWithNotice } from "@/lib/download-file";
 import { ActionButton } from "@/components/common/ActionButton";
 import { resolveMime, validateImageFile } from "@/lib/media-rules";
 import { resolveVideoMime, validateVideoFile, VIDEO_MAX_BYTES } from "@/lib/video-rules";
@@ -253,9 +254,7 @@ export function CameraStudio() {
   }
   function download() {
     if (!result) return;
-    const a = document.createElement("a"); a.href = result.url; a.download = `panu-${Date.now()}.${cameraFileExtension(result.blob.type)}`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setNotice("Téléchargement demandé. Vérifiez les fichiers de votre téléphone : PANU ne peut pas confirmer leur sauvegarde.");
+    void saveWithNotice(result.blob, `panu-${Date.now()}.${cameraFileExtension(result.blob.type)}`);
   }
   async function share() {
     if (!result) return;

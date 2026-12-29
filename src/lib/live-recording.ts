@@ -14,15 +14,6 @@ export function liveRecordingName(mime: string, startedAt = Date.now()) {
  return `panu-live-${new Date(startedAt).toISOString().replaceAll(':', '-').replaceAll('.', '-')}.${mime === 'video/mp4' ? 'mp4' : 'webm'}`;
 }
 
-/** Déclenche un téléchargement réel ; le navigateur ne confirme jamais son rangement dans la galerie. */
-export function downloadLiveRecording(blob: Blob, mime: string) {
- const url = URL.createObjectURL(blob);
- const anchor = document.createElement('a');
- anchor.href = url; anchor.download = liveRecordingName(mime); anchor.style.display = 'none';
- document.body.appendChild(anchor); anchor.click(); anchor.remove();
- setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
-
 /**
  * Records the broadcast on the host's device: the host canvas (effects included), guest thumbnails and one mix of
  * every audio source. All audio goes through a single destination node created before the recorder starts,

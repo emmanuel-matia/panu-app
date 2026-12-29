@@ -36,7 +36,7 @@ export function HomeHeader() {
           className="magic-button flex h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-[0.6875rem] font-extrabold tracking-wide whitespace-nowrap sm:px-3 sm:text-xs"
         >
           <Sparkles aria-hidden className="magic-twinkle size-3.5 shrink-0" strokeWidth={2.25} />
-          PANU MAGIC
+          <span className="max-[359px]:hidden">PANU MAGIC</span>
         </Link>
         <Link
           to="/decouvrir"
@@ -68,7 +68,7 @@ export function HomeHeader() {
         ) : (
           <Link
             to="/connexion"
-            className="shrink-0 rounded-full bg-electric px-3 py-2 text-xs font-semibold text-electric-foreground max-[380px]:px-2.5"
+            className="shrink-0 rounded-full bg-electric px-3 py-2 text-xs font-semibold text-electric-foreground max-[380px]:px-2.5 max-[359px]:px-2 max-[359px]:text-[0.6875rem]"
           >
             Connexion
           </Link>

@@ -640,3 +640,12 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [ ] Paiement en ligne des commandes via OPTGateway (choisi par le fondateur le 23 déc. 2026) : session de paiement par commande, « Payée » seulement sur confirmation du prestataire, interrupteur du fondateur.
 - [ ] Notifications des commandes dans la cloche PANU.
 - [ ] Reversement aux vendeurs : attend un prestataire de versement réellement activé.
+
+# Android version 12 (29 déc.)
+- [x] Téléchargements reliés à l'enregistrement dans le dossier PANU du téléphone (PANU AI, modèles, clips, caméra, mes données, LIVE, menu de partage), avec progression, confirmation et vraie erreur. Essayé avec un faux pont Android dans le navigateur ; à prouver sur téléphone avec la version 12.
+- [x] Débordement de l'accueil à 320 px corrigé ; 15 écrans sans débordement à 320, 360, 412 px et tablette (verticale, horizontale).
+- [x] Rappel « Faites sonner ce téléphone » en bandeau replié, dépliable, fermable.
+- [x] Qualité vidéo préférée (Automatique / 360p / 480p / 720p / 1080p) mémorisée dans le compte ; sans effet sur la lecture tant qu'une seule qualité existe par vidéo.
+- [x] Réglages « Sonnerie des appels » et « Son des messages », avec l'état réel du téléphone dans l'application Android.
+- [ ] Plusieurs qualités par vidéo (transcodage) : non construit.
+- [ ] Essais sur de vrais téléphones Android (téléchargements, sonneries) : attendent l'installation de la version 12 par le fondateur.

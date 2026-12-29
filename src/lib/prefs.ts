@@ -48,7 +48,8 @@ export type Prefs = {
   time_format: "24h" | "12h";
   content_languages: string[];
   // Multimédia
-  video_quality: "auto" | "high" | "data_saver";
+  /** Qualité vidéo préférée. Sans effet tant qu'une vidéo n'existe qu'en une seule qualité ; ne touche jamais au mode de données. */
+  video_quality: VideoQuality;
   autoplay: AutoplayPref;
   start_muted: boolean;
   upload_quality: "high" | "standard";
@@ -88,6 +89,10 @@ export type Prefs = {
   // Appels PANU
   /** Qui peut m'appeler : appliqué par le serveur avant de faire sonner le téléphone. */
   call_audience: Audience;
+  /** Sonnerie des appels entrants jouée par PANU ouvert (dans l'application Android, c'est le canal Android qui décide). */
+  call_sound: boolean;
+  /** Son joué par PANU ouvert à l'arrivée d'un message. */
+  message_sound: boolean;
   /** Vibration pendant la sonnerie dans PANU ouvert. */
   call_vibrate: boolean;
   /** Les appels vidéo démarrent avec la caméra allumée. */
@@ -96,6 +101,15 @@ export type Prefs = {
   // Parcours
   friends_prompt_dismissed: boolean;
 };
+
+export const VIDEO_QUALITIES = ["auto", "360", "480", "720", "1080"] as const;
+export type VideoQuality = (typeof VIDEO_QUALITIES)[number];
+/** Anciennes valeurs (« high », « data_saver ») ramenées sur la nouvelle échelle ; toute valeur inconnue devient Automatique. */
+export function normalizeVideoQuality(value: unknown): VideoQuality {
+  if (value === "high") return "1080";
+  if (value === "data_saver") return "360";
+  return (VIDEO_QUALITIES as readonly unknown[]).includes(value) ? (value as VideoQuality) : "auto";
+}
 
 export const DEFAULT_PREFS: Prefs = {
   show_videos: true,
@@ -151,6 +165,8 @@ export const DEFAULT_PREFS: Prefs = {
   message_requests: "everyone",
   profile_suggestions: true,
   call_audience: "everyone",
+  call_sound: true,
+  message_sound: true,
   call_vibrate: true,
   call_camera_on: true,
   call_video_quality: "auto",
@@ -176,6 +192,7 @@ export function parsePrefs(raw: unknown): Prefs {
   }
   result.tab_extras = sanitizeTabExtras(result.tab_extras);
   if (!["max", "balanced", "high"].includes(result.data_mode)) result.data_mode = "balanced";
+  result.video_quality = normalizeVideoQuality(source["video_quality"]);
   if (!["everyone", "followers", "nobody"].includes(result.call_audience)) result.call_audience = "everyone";
   if (!["auto", "saver", "high"].includes(result.call_video_quality)) result.call_video_quality = "auto";
   return result;

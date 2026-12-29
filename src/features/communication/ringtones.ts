@@ -29,3 +29,18 @@ export function startTone(mode: 'ring' | 'ringback', withSound = true, vibrate =
     void ctx?.close().catch(() => undefined);
   };
 }
+
+/** Deux notes brèves à l'arrivée d'un message dans PANU ouvert. Silencieux si le navigateur refuse le son. */
+export function playMessageTone(): void {
+  try {
+    const ctx = new AudioContext();
+    if (ctx.state !== 'running') { void ctx.close().catch(() => undefined); return; }
+    const t = ctx.currentTime + 0.02;
+    [[880, 0], [1175, 0.12]].forEach(([freq, delay]) => {
+      const g = ctx.createGain(), o = ctx.createOscillator(), at = t + (delay ?? 0);
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.12, at + 0.02); g.gain.linearRampToValueAtTime(0, at + 0.16);
+      o.frequency.value = freq ?? 880; o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at + 0.18);
+    });
+    setTimeout(() => { void ctx.close().catch(() => undefined); }, 600);
+  } catch { /* son indisponible */ }
+}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { BellRing, ChevronDown, X } from 'lucide-react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
@@ -79,19 +80,37 @@ export function PushBridge() {
   }, [user?.id, loading, register, list, ack, qc, revision]);
   if (!prompt || !user) return null;
   const snooze = () => { localStorage.setItem(`panu-push-later:${user.id}`, String(Date.now() + PUSH_SNOOZE_MS)); setPrompt(''); };
-  if (prompt === 'battery') return <aside aria-label="Laisser PANU sonner quand il est fermé" className="fixed bottom-24 inset-x-3 z-40 mx-auto max-w-sm space-y-2 rounded-lg border border-primary bg-surface p-4 shadow-lg">
-    <p className="text-sm font-semibold">Laissez PANU sonner même fermé</p>
-    <p className="text-xs text-muted-foreground">Android limite PANU en arrière-plan sur ce téléphone : un appel peut arriver en retard ou ne pas sonner. Dans la liste qui s’ouvre, choisissez PANU puis « Ne pas optimiser » (ou « Sans restriction »).</p>
-    <div className="flex flex-wrap items-start justify-between gap-2"><Button variant="outline" size="sm" onClick={() => void nativeShell()?.openSettings({ target: 'battery' }).catch(() => undefined)}>Ouvrir le réglage</Button><Button variant="ghost" size="sm" onClick={snooze}>Plus tard</Button><Button variant="ghost" size="sm" onClick={() => { localStorage.setItem(`panu-battery-done:${user.id}`, '1'); setPrompt(''); }}>Ne plus afficher</Button></div>
-  </aside>;
-  if (prompt === 'screen') return <aside aria-label="Afficher les appels PANU sur l’écran verrouillé" className="fixed bottom-24 inset-x-3 z-40 mx-auto max-w-sm space-y-2 rounded-lg border border-primary bg-surface p-4 shadow-lg">
-    <p className="text-sm font-semibold">Affichez les appels sur l’écran verrouillé</p>
-    <p className="text-xs text-muted-foreground">Votre téléphone sonne déjà. Pour que l’appel s’affiche en plein écran quand il est verrouillé, activez ce réglage Android pour PANU.</p>
-    <div className="flex items-start justify-between gap-2"><Button variant="outline" size="sm" onClick={() => void nativeShell()?.openSettings({ target: 'fullScreen' }).catch(() => undefined)}>Ouvrir le réglage</Button><Button variant="ghost" size="sm" onClick={snooze}>Plus tard</Button></div>
-  </aside>;
-  return <aside aria-label="Autoriser la sonnerie des appels PANU" className="fixed bottom-24 inset-x-3 z-40 mx-auto max-w-sm space-y-2 rounded-lg border border-primary bg-surface p-4 shadow-lg">
-    <p className="text-sm font-semibold">Faites sonner ce téléphone quand on vous appelle</p>
-    <p className="text-xs text-muted-foreground">Sans cette autorisation, votre téléphone ne sonne pas : vous ne voyez l’appel qu’en ouvrant PANU.</p>
-    <div className="flex items-start justify-between gap-2"><PushEnableButton label="Autoriser la sonnerie"/><Button variant="ghost" size="sm" onClick={snooze}>Plus tard</Button></div>
+  const forget = () => { localStorage.setItem(`panu-battery-done:${user.id}`, '1'); setPrompt(''); };
+  const settings = (target: 'battery' | 'fullScreen') => <Button variant="outline" size="sm" onClick={() => void nativeShell()?.openSettings({ target }).catch(() => undefined)}>Ouvrir le réglage</Button>;
+  if (prompt === 'battery') return <PromptBar label="Laisser PANU sonner quand il est fermé" title="Laissez PANU sonner même fermé" onClose={snooze}
+    text="Android limite PANU en arrière-plan sur ce téléphone : un appel peut arriver en retard ou ne pas sonner. Dans la liste qui s’ouvre, choisissez PANU puis « Ne pas optimiser » (ou « Sans restriction »).">
+    {settings('battery')}<Button variant="ghost" size="sm" onClick={forget}>Ne plus afficher</Button>
+  </PromptBar>;
+  if (prompt === 'screen') return <PromptBar label="Afficher les appels PANU sur l’écran verrouillé" title="Appels sur l’écran verrouillé" onClose={snooze}
+    text="Votre téléphone sonne déjà. Pour que l’appel s’affiche en plein écran quand il est verrouillé, activez ce réglage Android pour PANU.">
+    {settings('fullScreen')}
+  </PromptBar>;
+  return <PromptBar label="Autoriser la sonnerie des appels PANU" title="Faites sonner ce téléphone" onClose={snooze}
+    text="Sans cette autorisation, votre téléphone ne sonne pas quand on vous appelle : vous ne voyez l’appel qu’en ouvrant PANU.">
+    <PushEnableButton label="Autoriser la sonnerie"/>
+  </PromptBar>;
+}
+
+/** Bandeau d'une ligne au-dessus de la barre du bas : replié par défaut, il se déplie sur demande et se ferme d'un appui. */
+function PromptBar({ label, title, text, onClose, children }: { label: string; title: string; text: string; onClose: () => void; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <aside aria-label={label} className="fixed inset-x-2 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-sm rounded-xl border border-border bg-surface/95 shadow-lg backdrop-blur-sm">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex min-h-11 min-w-0 items-center gap-2 px-3 text-left">
+        <BellRing className="size-4 shrink-0 text-primary" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold">{title}</span>
+        <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      <button type="button" aria-label="Fermer ce rappel" onClick={onClose} className="flex size-11 items-center justify-center text-muted-foreground"><X className="size-4" aria-hidden /></button>
+    </div>
+    {open ? <div className="space-y-2 border-t border-border px-3 py-2.5">
+      <p className="text-xs text-muted-foreground">{text}</p>
+      <div className="flex flex-wrap items-start gap-2">{children}</div>
+    </div> : null}
   </aside>;
 }

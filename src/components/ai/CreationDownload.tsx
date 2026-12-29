@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { usePaymentAccess } from "@/hooks/usePaymentAccess";
-import { deliverFile } from "@/lib/download-file";
+import { saveWithNotice } from "@/lib/download-file";
 import { canExportClean } from "@/lib/watermark-rules";
 import { watermarkImage, watermarkVideo } from "@/lib/watermark";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,8 @@ export function CreationDownload({ url, kind, name, className }: { url: string; 
       const original = await response.blob();
       const out = clean && mayClean ? original : kind === "image" ? await watermarkImage(original) : await watermarkVideo(original, setProgress);
       const ext = out.type.includes("webm") ? "webm" : out.type.includes("mp4") ? "mp4" : out.type.includes("jpeg") ? "jpg" : out.type.includes("webp") ? "webp" : "png";
-      await deliverFile(out, `${name}.${ext}`);
+      setProgress(null);
+      await saveWithNotice(out, `${name}.${ext}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Téléchargement impossible. Réessayez.");
     } finally {

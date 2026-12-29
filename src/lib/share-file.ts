@@ -1,4 +1,4 @@
-import { downloadBlob } from "./download-file";
+import { blobBase64 as base64, downloadBlob } from "./download-file";
 import { nativeShell } from "./native-shell";
 import { fileRoute, UPLOAD_PAGES, type FileRoute, type FileTarget } from "./share-targets";
 
@@ -15,15 +15,6 @@ export function currentFileRoute(file?: File): FileRoute {
   const probe = file ?? new File([""], "panu.mp4", { type: "video/mp4" });
   const systemFiles = typeof navigator !== "undefined" && typeof navigator.share === "function" && Boolean(navigator.canShare?.({ files: [probe] }));
   return fileRoute({ nativeApp: Boolean(shell), nativeShare: typeof shell?.shareFileSend === "function", systemFiles });
-}
-
-function base64(chunk: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => reject(new Error("Lecture du fichier impossible."));
-    reader.readAsDataURL(chunk);
-  });
 }
 
 /** À appeler directement depuis un appui de l'utilisateur (le partage du téléphone l'exige). */
