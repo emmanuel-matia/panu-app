@@ -1,0 +1,88 @@
+/** Suivi du corps et du visage pour les effets (navigateur uniquement, MediaPipe sur l'appareil).
+ * Aucune image ne quitte le téléphone et rien n'est enregistré : seuls des repères temporaires sont calculés. */
+import type { FaceLandmarker, ImageSegmenter, NormalizedLandmark } from "@mediapipe/tasks-vision";
+
+import { loadFaceTracker } from "./face-tracker";
+import { faceFromLandmarks, bodyMarks } from "./fx-track-rules";
+import type { FxBody, FxTrack } from "./fx-render";
+import { loadSegmenter } from "./live-segmenter";
+
+export type FxTrackState = "inactif" | "chargement" | "pret" | "erreur";
+
+class FxTracker {
+  private seg: ImageSegmenter | null = null;
+  private face: FaceLandmarker | null = null;
+  private mask: HTMLCanvasElement | null = null;
+  private person: HTMLCanvasElement | null = null;
+  private stamp = 0;
+  private lastBody: Omit<FxBody, "person" | "mask"> | null = null;
+
+  /** Charge les modèles nécessaires (une seule fois) ; false si l'appareil ou la connexion ne le permet pas. */
+  async ensure(needs: { corps: boolean; visage: boolean }): Promise<boolean> {
+    try {
+      if (needs.corps && !this.seg) this.seg = await loadSegmenter();
+      if (needs.visage && !this.face) this.face = await loadFaceTracker();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  ready(needs: { corps: boolean; visage: boolean }): boolean {
+    return (!needs.corps || Boolean(this.seg)) && (!needs.visage || Boolean(this.face));
+  }
+
+  /** Analyse l'image actuellement dessinée sur `ctx` ; le résultat reste valable jusqu'à l'appel suivant. */
+  track(ctx: CanvasRenderingContext2D, needs: { corps: boolean; visage: boolean }): FxTrack | null {
+    const canvas = ctx.canvas;
+    const W = canvas.width, H = canvas.height;
+    const out: FxTrack = {};
+    const ts = (this.stamp = Math.max(this.stamp + 1, performance.now()));
+    if (needs.corps && this.seg) {
+      this.mask ??= document.createElement("canvas");
+      this.person ??= document.createElement("canvas");
+      const mask = this.mask, person = this.person;
+      let marks: ReturnType<typeof bodyMarks> = null;
+      try {
+        this.seg.segmentForVideo(canvas, ts, (r) => {
+          const m = r.confidenceMasks?.[0];
+          if (!m) return;
+          const w = m.width, h = m.height, data = m.getAsFloat32Array();
+          if (mask.width !== w || mask.height !== h) { mask.width = w; mask.height = h; }
+          const g = mask.getContext("2d")!;
+          const img = g.createImageData(w, h);
+          for (let i = 0; i < data.length; i++) {
+            const a = data[i]!;
+            img.data[i * 4 + 3] = a < 0.3 ? 0 : a > 0.7 ? 255 : Math.round(((a - 0.3) / 0.4) * 255);
+          }
+          g.putImageData(img, 0, 0);
+          marks = bodyMarks(data, w, h, W, H);
+        });
+      } catch { /* image illisible par le modèle : pas de silhouette pour cette image */ }
+      const found = marks ?? this.lastBody;
+      if (marks) this.lastBody = marks;
+      if (found) {
+        if (person.width !== W || person.height !== H) { person.width = W; person.height = H; }
+        const p = person.getContext("2d")!;
+        p.globalCompositeOperation = "source-over";
+        p.clearRect(0, 0, W, H);
+        p.drawImage(canvas, 0, 0);
+        p.globalCompositeOperation = "destination-in";
+        p.drawImage(mask, 0, 0, W, H);
+        out.body = { ...found, person, mask };
+      }
+    }
+    if (needs.visage && this.face) {
+      let lm: NormalizedLandmark[] | undefined;
+      try {
+        lm = this.face.detectForVideo(canvas, ts + 0.5).faceLandmarks[0];
+        this.stamp = ts + 0.5;
+      } catch { /* pas de visage pour cette image */ }
+      const face = lm ? faceFromLandmarks(lm, W, H) : null;
+      if (face) out.face = face;
+    }
+    return out.body || out.face ? out : null;
+  }
+}
+
+/** Un seul suivi pour toute l'application : les modèles sont lourds et ne se chargent qu'une fois. */
+export const fxTracker = new FxTracker();
