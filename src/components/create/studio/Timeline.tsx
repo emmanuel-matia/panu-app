@@ -1,8 +1,8 @@
 import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
-import { Layers, Mic, Music, Plus, Smile, Sparkles, Type, Video, type LucideIcon } from "lucide-react";
+import { EyeOff, Film, Layers, Mic, Music, Plus, Smile, Sparkles, Type, Video, type LucideIcon } from "lucide-react";
 
 import {
-  clampClipTrim, clipLength, dropIndex, MIN_CLIP, moveSpan, PHOTO_MAX_SECONDS, resizeSpan, trackEnd,
+  clampClipTrim, clipLength, clipSpeedAt, dropIndex, MIN_CLIP, moveSpan, patchVideoTrack, PHOTO_MAX_SECONDS, resizeSpan, trackEnd, withLane,
   type AudioTrack, type Clip, type MediaLayer, type Overlay, type Project,
 } from "@/lib/editor-rules";
 import { FX_BY_ID, type FxSpan } from "@/lib/fx-library";
@@ -75,10 +75,10 @@ function Wave({ peaks, from, to }: { peaks: number[]; from: number; to: number }
 }
 
 export function Timeline({
-  project, total, time, px, thumbs, peaks, clipIndex, pick, showEmpty, onSeek, onPickClip, onMoveClip, onPick, onApply, onAdd,
+  project, total, time, px, thumbs, peaks, clipIndex, lane = 0, pick, showEmpty, onSeek, onPickClip, onPickLane, onMoveClip, onPick, onApply, onAdd,
 }: {
   project: Project; total: number; time: number; px: number; thumbs: Record<string, string>; peaks: Record<string, number[]>;
-  clipIndex: number; pick: Pick | null; showEmpty: boolean;
+  clipIndex: number; lane?: number; pick: Pick | null; showEmpty: boolean; onPickLane?: (lane: number, index: number) => void;
   onSeek: (t: number) => void; onPickClip: (index: number) => void; onMoveClip: (id: string, to: number) => void; onPick: (p: Pick | null) => void;
   onApply: (fn: (p: Project) => Project, tag?: string) => void; onAdd: (row: RowId) => void;
 }) {
@@ -146,14 +146,26 @@ export function Timeline({
     }
     onApply((p) => ({ ...p, tracks: p.tracks.map((x) => (x.id === tr.id ? { ...x, ...next } : x)) }), `drag-${tr.id}`);
   };
-  const dragClip = (c: Clip, index: number) => (edge: Edge) => (d: number) => {
-    if (edge === "move") return onMoveClip(c.id, dropIndex(project.clips, index, d / px));
-    const dt = (d / px) * c.speed;
-    const next = c.kind === "photo"
+  /** Nouveau découpage d'une séquence dont un bord est tiré de `d` pixels (la vitesse au bord tiré convertit l'écran en fichier). */
+  const trimmed = (c: Clip, edge: Edge, d: number) => {
+    const dt = (d / px) * clipSpeedAt(c, edge === "start" ? c.start : c.end);
+    return c.kind === "photo"
       ? (edge === "end" ? { end: Math.min(PHOTO_MAX_SECONDS, Math.max(1, c.end + dt)) } : null)
       : edge === "start" ? clampClipTrim(Math.min(c.start + dt, c.end - MIN_CLIP), c.end, c.duration) : clampClipTrim(c.start, Math.max(c.end + dt, c.start + MIN_CLIP), c.duration);
+  };
+  const dragClip = (c: Clip, index: number) => (edge: Edge) => (d: number) => {
+    if (edge === "move") return onMoveClip(c.id, dropIndex(project.clips, index, d / px));
+    const next = trimmed(c, edge, d);
     if (next) onApply((p) => ({ ...p, clips: p.clips.map((x) => (x.id === c.id ? { ...x, ...next } : x)) }), `drag-${c.id}`);
   };
+  // Piste supplémentaire : glisser une séquence déplace toute la piste dans le temps ; ses bords la raccourcissent.
+  const dragLaneClip = (trackId: string, at: number, n: number, c: Clip) => (edge: Edge) => (d: number) => {
+    if (edge === "move") return onApply((p) => patchVideoTrack(p, trackId, (t) => ({ ...t, at: Math.min(Math.max(0, at + d / px), Math.max(0, total - MIN_CLIP)) })), `piste-${trackId}`);
+    const next = trimmed(c, edge, d);
+    if (next) onApply((p) => withLane(p, n, (clips) => clips.map((x) => (x.id === c.id ? { ...x, ...next } : x))), `drag-${c.id}`);
+  };
+  const extra = project.videoTracks ?? [];
+  const markers = project.markers ?? [];
 
   const overlayBar = (o: Overlay) => (
     <Bar key={o.id} left={o.start * px} width={(o.end - o.start) * px} selected={pick?.id === o.id} label={`${o.kind === "sticker" ? "Sticker" : "Texte"} ${o.content.split("\n")[0] ?? ""}`}
@@ -184,15 +196,22 @@ export function Timeline({
     <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] overflow-hidden rounded-xl border border-border bg-card" aria-label="Timeline du montage">
       <div className="border-r border-border">
         <div className="h-6" />
-        {rows.map((r) => (
+        {rows.flatMap((r) => [
           <div key={r.id} className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-t border-border px-2 lg:w-44", r.tall ? "h-14" : "h-9")}>
             <r.icon className="size-4 text-muted-foreground" />
             <span className="hidden truncate text-xs font-medium lg:block">{r.label}</span>
             <button type="button" aria-label={`Ajouter : ${r.label}`} onClick={() => onAdd(r.id)} className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted">
               <Plus className="size-4" />
             </button>
-          </div>
-        ))}
+          </div>,
+          ...(r.id === "principale" ? extra.map((tr, n) => (
+            <div key={tr.id} className="grid h-11 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-t border-border px-2 lg:w-44" title={tr.name}>
+              <Film className="size-4 text-accent" />
+              <span className="hidden truncate text-xs font-medium lg:block">{tr.name}</span>
+              <span className="flex size-7 items-center justify-center text-[0.625rem] font-bold text-muted-foreground">{tr.hidden ? <EyeOff className="size-3.5" /> : `V${n + 2}`}</span>
+            </div>
+          )) : []),
+        ])}
       </div>
       <div ref={scroller} className="overflow-x-auto overscroll-x-contain">
         <div className="relative" style={{ width }}>
@@ -200,8 +219,9 @@ export function Timeline({
             {ticks.map((s) => (
               <span key={s} className="absolute top-0 h-full border-l border-border pl-1 text-[0.625rem] tabular-nums text-muted-foreground" style={{ left: s * px }}>{clock(s)}</span>
             ))}
+            {markers.map((m) => <span key={m} aria-hidden data-testid="repere" className="absolute bottom-0 h-2.5 w-0.5 rounded-full bg-gold" style={{ left: m * px }} />)}
           </div>
-          {rows.map((r) => (
+          {rows.flatMap((r) => [
             <div key={r.id} className={cn("relative border-t border-border", r.tall ? "h-14" : "h-9")} onPointerDown={(e) => { if (e.target === e.currentTarget) onPick(null); }}>
               {r.id === "principale" ? project.clips.map((c, i) => {
                 const left = offset * px;
@@ -209,7 +229,7 @@ export function Timeline({
                 offset += len;
                 const thumb = thumbs[c.src];
                 return (
-                  <Bar key={c.id} left={left} width={len * px} selected={!pick && i === clipIndex} movable={project.clips.length > 1} label={`Séquence ${i + 1} : ${c.name}`}
+                  <Bar key={c.id} left={left} width={len * px} selected={!pick && lane === 0 && i === clipIndex} movable={project.clips.length > 1} label={`Séquence ${i + 1} : ${c.name}`}
                     onSelect={() => onPickClip(i)} begin={dragClip(c, i)} className="bg-muted"
                     style={thumb ? { backgroundImage: `url("${thumb}")`, backgroundSize: "auto 100%", backgroundRepeat: "repeat-x" } : {}}>
                     <span className="absolute right-3.5 bottom-0.5 rounded bg-background/75 px-1 text-[0.625rem] tabular-nums">{len.toFixed(1)} s</span>
@@ -233,8 +253,29 @@ export function Timeline({
               {r.id === "stickers" ? stickers.map(overlayBar) : null}
               {r.id === "audio" ? music.map(trackBar) : null}
               {r.id === "voix" ? voices.map(trackBar) : null}
-            </div>
-          ))}
+            </div>,
+            ...(r.id === "principale" ? extra.map((tr, n) => {
+              let at = tr.at;
+              return (
+                <div key={tr.id} className={cn("relative h-11 border-t border-border", tr.hidden ? "opacity-45" : "")} aria-label={tr.name}>
+                  {tr.clips.map((c, i) => {
+                    const left = at * px;
+                    const len = clipLength(c);
+                    at += len;
+                    const thumb = thumbs[c.src];
+                    return (
+                      <Bar key={c.id} left={left} width={len * px} selected={!pick && lane === n + 1 && i === clipIndex} label={`${tr.name}, séquence ${i + 1} : ${c.name}`}
+                        onSelect={() => onPickLane?.(n + 1, i)} begin={dragLaneClip(tr.id, tr.at, n + 1, c)} className="bg-accent/40"
+                        style={thumb ? { backgroundImage: `url("${thumb}")`, backgroundSize: "auto 100%", backgroundRepeat: "repeat-x" } : {}}>
+                        <span className="absolute right-3.5 bottom-0.5 rounded bg-background/75 px-1 text-[0.625rem] tabular-nums">{len.toFixed(1)} s</span>
+                      </Bar>
+                    );
+                  })}
+                </div>
+              );
+            }) : []),
+          ])}
+          {markers.map((m) => <span key={`l${m}`} aria-hidden className="pointer-events-none absolute top-6 bottom-0 w-px bg-gold/25" style={{ left: m * px }} />)}
           <div aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-foreground" style={{ left: time * px }}>
             <span className="absolute -left-[5px] top-0 size-3 rounded-b-full bg-primary" />
           </div>

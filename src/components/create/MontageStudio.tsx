@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  ArrowLeft, ArrowLeftRight, ChevronLeft, ChevronRight, Copy, Crop, Gauge, Image as ImageIcon, Layers, LayoutTemplate, Maximize, Music, Pause, Play, Plus,
+  Activity, ArrowLeft, ArrowLeftRight, ChevronLeft, Crosshair, Film, Wind, ChevronRight, Copy, Crop, Gauge, Image as ImageIcon, Layers, LayoutTemplate, Maximize, Music, Pause, Play, Plus,
   Redo2, Rows3, Scissors, SlidersHorizontal, Smile, Sparkles, Star, Trash2, Type, Undo2, Upload, Volume2, Wand2, X, ZoomIn, ZoomOut, type LucideIcon,
 } from "lucide-react";
 
@@ -13,14 +13,20 @@ import { buildDemoProject } from "@/lib/effect-demo";
 import { DEFAULT_CHROMA, keyframePose, slotPlacement, splitSlots, upsertKey, type SplitLayout } from "@/lib/effect-engine";
 import { fillTemplate, templateSlots, type SlotMedia, type TemplateSlot } from "@/lib/montage-template";
 import {
-  clampClipTrim, clipLength, clipToLayer, commit, duplicateClip, EFFECT_CATEGORIES, EFFECT_CATEGORY_LABELS, EFFECT_LABELS, elementBox, elementPose, freezeAt,
+  clampClipTrim, clipLength, clipSource, clipToLayer, commit, laneClips, MAX_VIDEO_TRACKS, moveToLane, orderVideoTrack, patchVideoTrack, snapCuts, withLane, duplicateClip, EFFECT_CATEGORIES, EFFECT_CATEGORY_LABELS, EFFECT_LABELS, elementBox, elementPose, freezeAt,
   emptyProject, exportBlocker, FILTER_LABELS, FIT_LABELS, FORMAT_IDS, FORMATS, frameSize, hitTest, layerToClip, locate, MAX_MONTAGE_SECONDS,
   MIN_CLIP, MOTION_PRESETS, moveClip, NEUTRAL_ADJUST, newClip, packMontage, PHOTO_MAX_SECONDS, QUALITIES, redo, removeClip, reorderClip, SPEEDS,
   splitAt, splitLayer, splitSpan, splitTrack, totalLength, trackEnd, TRANSITION_LABELS, TRANSITION_MAX, TRANSITION_MIN, transitionLength, undo,
   unpackMontage,
   type AudioTrack, type Clip, type EffectCategory, type FilterId, type FitMode, type FormatId, type History, type MediaLayer, type Overlay,
-  type Project, type Quality, type StoredMontage, type Transition, type VisualEffect,
+  type Project, type Quality, type StoredMontage, type Transition, type VideoTrack, type VisualEffect,
 } from "@/lib/editor-rules";
+import { fxTracker } from "@/lib/fx-tracker";
+import { analyseBeats, measureShake, reverseVideo, trackObject } from "@/lib/motion-analysis";
+import {
+  cleanMarkers, sortRamp, toggleMarker, trackPoint,
+  type BeatFx, type Distort, type DrawnMask, type Follow, type MotionBlur, type Parallax, type SpeedPoint, type Stab,
+} from "@/lib/motion-engine";
 import type { TextPreset } from "@/lib/studio-library";
 import { readAudioInfo, readMediaSize, readVideoDuration, TimelineEngine, videoThumb } from "@/lib/video-editor-engine";
 import { cn } from "@/lib/utils";
@@ -31,15 +37,20 @@ import { takeStudioHandoff } from "@/lib/studio-handoff";
 
 import { TemplatePanel, TemplateStart } from "./studio/EffectPanels";
 import { FxLibrary } from "./studio/FxLibrary";
+import { DrawnMaskGroup, FollowGroup, MaskStage, MotionPanel, RhythmPanel, SpeedPanel, TrackingPanel, VideoTracksPanel, type Busy, type MaskMode } from "./studio/MotionPanels";
 import { AudioPanel, CoverPanel, LayerPanel, StickerPanel, TextPanel } from "./studio/panels";
 import { Timeline, type Pick, type RowId } from "./studio/Timeline";
 import { Chip, clock, Range } from "./studio/ui";
 
-type ToolId = "bibliotheque" | "couper" | "vitesse" | "volume" | "zoom" | "transitions" | "effets" | "filtres" | "texte" | "stickers" | "superposition" | "audio" | "couverture" | "format" | "modele";
+type ToolId = "bibliotheque" | "couper" | "vitesse" | "volume" | "zoom" | "transitions" | "effets" | "filtres" | "texte" | "stickers" | "superposition" | "audio" | "couverture" | "format" | "modele" | "mouvement" | "suivi" | "rythme" | "pistes";
 const TOOLS: { id: ToolId; label: string; icon: LucideIcon; simple?: true }[] = [
   { id: "bibliotheque", label: "Effets", icon: Wand2, simple: true },
   { id: "couper", label: "Couper", icon: Scissors, simple: true },
   { id: "vitesse", label: "Vitesse", icon: Gauge },
+  { id: "mouvement", label: "Mouvement", icon: Wind },
+  { id: "suivi", label: "Suivi", icon: Crosshair },
+  { id: "rythme", label: "Rythme", icon: Activity },
+  { id: "pistes", label: "Pistes vidéo", icon: Film },
   { id: "volume", label: "Volume", icon: Volume2 },
   { id: "zoom", label: "Zoom", icon: ZoomIn },
   { id: "effets", label: "Effets de séquence", icon: Sparkles },
@@ -53,7 +64,8 @@ const TOOLS: { id: ToolId; label: string; icon: LucideIcon; simple?: true }[] = 
   { id: "format", label: "Format", icon: Crop, simple: true },
   { id: "modele", label: "Modèle", icon: LayoutTemplate },
 ];
-const CLIP_TOOLS: ToolId[] = ["couper", "vitesse", "volume", "zoom", "transitions", "effets", "filtres"];
+const CLIP_TOOLS: ToolId[] = ["couper", "vitesse", "volume", "zoom", "transitions", "effets", "filtres", "mouvement", "suivi", "pistes"];
+const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
 
 const MODE_KEY = "panu-montage-mode";
 const FAV_KEY = STUDIO_FAV_KEY;
@@ -160,6 +172,18 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
   const [importing, setImporting] = useState(false);
 
   const [sel, setSel] = useState(0);
+  /** Piste de la séquence sélectionnée : 0 = principale, 1… = pistes vidéo supplémentaires. */
+  const [lane, setLane] = useState(0);
+  const [busy, setBusy] = useState<(NonNullable<Busy> & { kind: "stab" | "suivi" | "inverse" }) | null>(null);
+  const job = useRef(0);
+  const [shake, setShake] = useState<number | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [maskMode, setMaskMode] = useState<MaskMode>(null);
+  const [bpm, setBpm] = useState<number | null | undefined>(undefined);
+  const [beatBusy, setBeatBusy] = useState(false);
+  const [handState, setHandState] = useState<"inactif" | "chargement" | "pret" | "erreur">("inactif");
+  /** Séquences d'origine des vidéos inversées pendant cette session (fichier inversé → séquence avant inversion). */
+  const originals = useRef(new Map<string, Clip>());
   const [pick, setPick] = useState<Pick | null>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -190,14 +214,23 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
   const layerWidth = useRef(0.45);
   const audioInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
-  const drag = useRef<{ type: "overlay" | "layer"; id: string; dx: number; dy: number } | null>(null);
+  const drag = useRef<{ type: "overlay" | "layer"; id: string; dx: number; dy: number; sx: number; sy: number } | null>(null);
   const grip = useRef<{ cx: number; cy: number; d0: number; base: number } | null>(null);
   const voice = useRef<{ rec: MediaRecorder; stream: MediaStream; at: number; chunks: Blob[] } | null>(null);
 
   const total = totalLength(project.clips);
   const hasClips = project.clips.length > 0;
-  const index = Math.min(sel, Math.max(0, project.clips.length - 1));
-  const clip = project.clips[index];
+  const laneNo = lane > 0 && project.videoTracks?.[lane - 1] ? lane : 0;
+  const laneTrack = laneNo ? project.videoTracks?.[laneNo - 1] ?? null : null;
+  const laneList = laneClips(project, laneNo);
+  const index = Math.min(sel, Math.max(0, laneList.length - 1));
+  const clip = laneList[index];
+  /** Temps écoulé dans la piste de la séquence sélectionnée, et instant de son fichier sous le curseur (null si le curseur est ailleurs). */
+  const laneTime = time - (laneTrack?.at ?? 0);
+  let clipBegin = 0;
+  for (let k = 0; k < index; k++) clipBegin += clipLength(laneList[k]!);
+  const clipLocalNow = laneTime - clipBegin;
+  const sourceNow = clip && clip.kind === "video" && clipLocalNow >= 0 && clipLocalNow <= clipLength(clip) ? clipSource(clip, clipLocalNow) : null;
   const overlay = pick?.type === "overlay" ? project.overlays.find((o) => o.id === pick.id) ?? null : null;
   const layer = pick?.type === "layer" ? project.layers.find((l) => l.id === pick.id) ?? null : null;
   const track = pick?.type === "track" ? project.tracks.find((t) => t.id === pick.id) ?? null : null;
@@ -206,7 +239,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
   const size = frameSize(project.format, project.quality);
 
   // Le moteur lit ce projet ; « Voir l'original » lui présente la séquence sans filtre ni réglage.
-  projectRef.current = compare && clip
+  projectRef.current = compare && clip && laneNo === 0
     ? { ...project, clips: project.clips.map((c, i) => (i === index ? { ...c, filter: "aucun" as const, adjust: { ...NEUTRAL_ADJUST } } : c)) }
     : project;
   playingRef.current = playing;
@@ -267,7 +300,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
         if (lost > 0) setNotice(`${lost} élément${lost > 1 ? "s" : ""} du projet n'${lost > 1 ? "ont" : "a"} pas pu être relu${lost > 1 ? "s" : ""} : le fichier n'est plus disponible sur cet appareil. Le reste du montage est intact.`);
         setTitle(row.title);
         setHist({ past: [], present: restored, future: [] });
-        for (const c of [...restored.clips, ...restored.layers]) {
+        for (const c of [...restored.clips, ...(restored.videoTracks ?? []).flatMap((t) => t.clips), ...restored.layers]) {
           if (c.kind === "photo") setThumbs((t) => ({ ...t, [c.src]: c.src }));
           else void videoThumb(c.src).then((d) => d && alive && setThumbs((t) => ({ ...t, [c.src]: d })));
         }
@@ -294,7 +327,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
 
   /** Vignettes et formes d'onde des médias d'un projet qui vient d'être ouvert (démonstration, modèle). */
   const showMedia = useCallback((p: Project) => {
-    for (const c of [...p.clips, ...p.layers]) {
+    for (const c of [...p.clips, ...(p.videoTracks ?? []).flatMap((t) => t.clips), ...p.layers]) {
       if (c.kind === "photo") setThumbs((t) => ({ ...t, [c.src]: c.src }));
       else void videoThumb(c.src).then((d) => d && setThumbs((t) => ({ ...t, [c.src]: d })));
     }
@@ -389,6 +422,22 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
   }, [fxLive, playing, exporting, hasClips, stamp]);
 
   useEffect(() => { setCompare(false); }, [tool, index]);
+  useEffect(() => { setPicking(false); setMaskMode(null); }, [tool, pick?.id]);
+
+  // Suivi des mains ou du visage : chargé seulement quand un élément s'y accroche.
+  const followsHand = [...project.layers, ...project.overlays].some((e) => e.follow?.type === "main");
+  const followsFace = [...project.layers, ...project.overlays].some((e) => e.follow?.type === "visage");
+  useEffect(() => {
+    if (!followsHand && !followsFace) return setHandState("inactif");
+    let on = true;
+    if (followsHand && !fxTracker.handsReady()) setHandState("chargement");
+    void engineRef.current?.prepareFx().then(() => {
+      if (!on) return;
+      setHandState(!followsHand ? "inactif" : fxTracker.handsReady() ? "pret" : "erreur");
+      if (!playingRef.current) void engineRef.current?.preview(timeNow.current).then(() => on && setStamp((v) => v + 1));
+    });
+    return () => { on = false; };
+  }, [followsHand, followsFace, hasClips]);
 
   const persist = useCallback(async () => {
     const p = hist.present;
@@ -464,7 +513,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
     if (playing) stopPlayback();
     setTime(t);
     const at = locate(project.clips, t);
-    if (at) setSel(at.index);
+    if (at && laneNo === 0) setSel(at.index);
   }
 
   function clipStart(i: number) {
@@ -649,8 +698,182 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
     }
   }
 
-  const patchClip = (patch: Partial<Clip>, tag?: string) =>
-    apply((p) => ({ ...p, clips: p.clips.map((c, i) => (i === index ? { ...c, ...patch } : c)) }), tag);
+  /** Modifie la séquence sélectionnée, quelle que soit sa piste. */
+  const editClip = (fn: (c: Clip) => Clip, tag?: string) => {
+    const id = clip?.id;
+    if (id) apply((p) => withLane(p, laneNo, (clips) => clips.map((c) => (c.id === id ? fn(c) : c))), tag);
+  };
+  const patchClip = (patch: Partial<Clip>, tag?: string) => editClip((c) => ({ ...c, ...patch }), tag);
+  /** Pose ou retire un réglage facultatif de la séquence (courbe de vitesse, stabilisation, flou, distorsion, parallaxe, objets suivis). */
+  const setClipKey = <K extends "ramp" | "stab" | "mblur" | "distort" | "parallax" | "tracks">(key: K, value: NonNullable<Clip[K]> | null, tag?: string) =>
+    editClip((c) => {
+      const next = { ...c };
+      delete next[key];
+      return value === null ? next : ({ ...next, [key]: value } as Clip);
+    }, tag ? `${tag}-${clip?.id ?? ""}` : undefined);
+  const editLane = (fn: (clips: Clip[]) => Clip[], tag?: string) => apply((p) => withLane(p, laneNo, fn), tag);
+
+  function cancelJob() {
+    job.current++;
+    setBusy(null);
+  }
+  const jobError = (e: unknown) => setError(e instanceof Error ? e.message : "L'analyse a échoué sur cet appareil.");
+
+  /** Stabilisation : mesure la trajectoire de l'image de la séquence sélectionnée. */
+  async function measureStab() {
+    if (!clip || clip.kind !== "video") return;
+    stopPlayback();
+    const mine = ++job.current;
+    const id = clip.id, ln = laneNo;
+    setError(null);
+    setBusy({ kind: "stab", label: "Mesure des tremblements…", done: 0 });
+    try {
+      const r = await measureShake(clip.src, clip.start, clip.end, (d) => { if (job.current === mine) setBusy((b) => b && { ...b, done: d }); }, () => job.current === mine);
+      if (!r || job.current !== mine) return;
+      setShake(r.shake);
+      const path = r.path.map(([x, y]): [number, number] => [round(x, 5), round(y, 5)]);
+      apply((p) => withLane(p, ln, (clips) => clips.map((c) => (c.id === id ? { ...c, stab: { level: c.stab?.level ?? "moyen", amount: c.stab?.amount ?? 1, from: r.from, step: r.step, path } } : c))));
+    } catch (e) {
+      jobError(e);
+    } finally {
+      if (job.current === mine) setBusy(null);
+    }
+  }
+
+  /** Suivi d'objet : le motif touché dans l'aperçu est cherché image par image dans la séquence. */
+  async function trackAt(pt: { x: number; y: number }) {
+    const engine = engineRef.current;
+    setPicking(false);
+    if (!engine || !clip || clip.kind !== "video" || laneNo !== 0) return;
+    if (sourceNow === null) return setError("Placez d'abord le curseur de lecture sur la séquence sélectionnée.");
+    const uv = engine.sourcePoint(pt.x, pt.y);
+    if (!uv) return setError("Touchez un point situé sur l'image de la vidéo.");
+    const mine = ++job.current;
+    const id = clip.id;
+    const name = `Objet ${(clip.tracks?.length ?? 0) + 1}`;
+    setError(null);
+    setBusy({ kind: "suivi", label: "Suivi de l'objet…", done: 0 });
+    try {
+      const r = await trackObject(clip.src, clip.start, clip.end, sourceNow, uv.u, uv.v, crypto.randomUUID(), name, (d) => { if (job.current === mine) setBusy((b) => b && { ...b, done: d }); }, () => job.current === mine);
+      if (!r || job.current !== mine) return;
+      const track = { ...r.track, pts: r.track.pts.map(([x, y]): [number, number] => [round(x, 4), round(y, 4)]) };
+      apply((p) => ({ ...p, clips: p.clips.map((c) => (c.id === id ? { ...c, tracks: [...(c.tracks ?? []), track] } : c)) }));
+      if (r.lost > 0.25) setNotice(`${name} n'a pas été retrouvé sur ${Math.round(r.lost * 100)} % de la séquence (sorti du cadre ou trop transformé) : sa dernière position connue est gardée sur ces images.`);
+    } catch (e) {
+      jobError(e);
+    } finally {
+      if (job.current === mine) setBusy(null);
+    }
+  }
+
+  /** Lecture inversée : fabrique le fichier inversé, ou remet la séquence d'origine quand elle est encore connue. */
+  async function reverseClip() {
+    if (!clip || clip.kind !== "video") return;
+    stopPlayback();
+    const before = clip.reversed ? originals.current.get(clip.src) : undefined;
+    if (before) {
+      editClip((c) => {
+        const { reversed: _r, ramp: _p, stab: _s, tracks: _t, ...rest } = c;
+        return {
+          ...rest, src: before.src, name: before.name, duration: before.duration, start: before.start, end: before.end,
+          ...(before.ramp ? { ramp: before.ramp } : {}), ...(before.stab ? { stab: before.stab } : {}), ...(before.tracks ? { tracks: before.tracks } : {}),
+        };
+      });
+      return;
+    }
+    const mine = ++job.current;
+    const origin = clip, ln = laneNo;
+    setError(null);
+    setBusy({ kind: "inverse", label: "Fabrication de la vidéo inversée…", done: 0 });
+    try {
+      const file = await reverseVideo(origin.src, files.current.get(origin.src), origin.start, origin.end, origin.name, (d) => { if (job.current === mine) setBusy((b) => b && { ...b, done: d }); }, () => job.current === mine);
+      if (!file || job.current !== mine) return;
+      if (file.size < 2000) throw new Error("Le fichier inversé est vide : ce navigateur n'a pas pu l'enregistrer.");
+      const url = register(file);
+      const duration = await readVideoDuration(url);
+      if (!Number.isFinite(duration) || duration < MIN_CLIP) throw new Error("La vidéo inversée ne peut pas être relue sur cet appareil.");
+      originals.current.set(url, origin);
+      void videoThumb(url).then((d) => d && setThumbs((t) => ({ ...t, [url]: d })));
+      apply((p) => withLane(p, ln, (clips) => clips.map((c) => {
+        if (c.id !== origin.id) return c;
+        const { ramp, stab: _s, tracks: _t, reversed: _r, ...rest } = c;
+        const span = c.end - c.start;
+        // La courbe de vitesse est retournée avec la séquence.
+        const mirrored = ramp?.length ? sortRamp(ramp.map((pt) => ({ t: Math.min(duration, Math.max(0, ((span - (pt.t - c.start)) / span) * duration)), v: pt.v }))) : [];
+        const name = c.reversed ? c.name.replace(/ \(inversée\)$/, "") : `${c.name} (inversée)`;
+        return { ...rest, src: url, name, duration, start: 0, end: duration, ...(mirrored.length ? { ramp: mirrored } : {}), ...(c.reversed ? {} : { reversed: true }) };
+      })));
+    } catch (e) {
+      jobError(e);
+    } finally {
+      if (job.current === mine) setBusy(null);
+    }
+  }
+
+  const setMarkers = (list: number[]) => apply((p) => {
+    const { markers: _m, ...rest } = p;
+    return list.length ? { ...rest, markers: list } : rest;
+  });
+  /** Rythme : battements d'un son du montage, convertis en repères de la timeline. */
+  async function detectBeatsOf(trackId: string) {
+    const tr = project.tracks.find((t) => t.id === trackId);
+    const file = tr ? files.current.get(tr.src) : undefined;
+    if (!tr || !file) return setError("Ce son est introuvable sur cet appareil.");
+    setBeatBusy(true);
+    setError(null);
+    try {
+      const r = await analyseBeats(file);
+      const rate = tr.effect === "grave" ? 0.8 : tr.effect === "aigue" ? 1.35 : 1;
+      const end = Math.min(total, trackEnd(tr, total));
+      const marks = cleanMarkers(r.beats.map((b) => tr.at + (b - (tr.start ?? 0)) / rate).filter((t) => t >= tr.at && t <= end), total);
+      setBpm(r.bpm ? Math.round(r.bpm * rate) : null);
+      if (marks.length) setMarkers(marks);
+      else setNotice("Aucun battement net n'a été trouvé dans la partie de ce son utilisée par le montage. Vous pouvez poser les repères à la main.");
+      setAllRows(true);
+    } catch (e) {
+      jobError(e);
+    } finally {
+      setBeatBusy(false);
+    }
+  }
+
+  /** Change la séquence sélectionnée de piste vidéo et la garde sélectionnée. */
+  function moveLane(to: number) {
+    if (!clip) return;
+    stopPlayback();
+    const id = clip.id;
+    const next = moveToLane(project, laneNo, index, to, crypto.randomUUID());
+    if (!next) return setError("Ce déplacement est impossible : la piste principale doit garder au moins une séquence, et le montage accepte trois pistes supplémentaires au plus.");
+    apply(() => next);
+    const main = next.clips.findIndex((c) => c.id === id);
+    const n = (next.videoTracks ?? []).findIndex((t) => t.clips.some((c) => c.id === id));
+    setPick(null);
+    setLane(main >= 0 ? 0 : n + 1);
+    setSel(main >= 0 ? main : (next.videoTracks?.[n]?.clips.findIndex((c) => c.id === id) ?? 0));
+    setAllRows(true);
+  }
+
+  /** Accroche (ou détache) un texte, un sticker ou une superposition à une cible suivie. */
+  function setFollow(type: "overlay" | "layer", id: string, follow: Follow | null) {
+    const at = engineRef.current?.report.anchors.get(id);
+    const place = <T extends { x: number; y: number; follow?: Follow }>(e: T): T => {
+      const { follow: _f, ...rest } = e;
+      // Accroché : la position devient un écart nul par rapport à la cible. Détaché : l'élément reste où il se trouvait.
+      return (follow ? { ...rest, x: 0.5, y: e.follow ? e.y : 0.5, follow } : { ...rest, x: at ? Math.min(0.98, Math.max(0.02, e.x + at.x - 0.5)) : e.x, y: at ? Math.min(0.98, Math.max(0.02, e.y + at.y - 0.5)) : e.y }) as T;
+    };
+    apply((p) => (type === "layer" ? { ...p, layers: p.layers.map((l) => (l.id === id ? place(l) : l)) } : { ...p, overlays: p.overlays.map((o) => (o.id === id ? place(o) : o)) }));
+  }
+  /** Nouveau texte ou sticker déjà accroché à une cible (objet suivi, main, visage). */
+  function attachNew(kind: "texte" | "sticker", follow: Follow) {
+    const span = follow.type === "objet" && clip ? { start: clipBegin, end: Math.min(total, clipBegin + clipLength(clip)) } : { start: 0, end: total };
+    const o: Overlay = kind === "sticker"
+      ? { id: crypto.randomUUID(), kind: "sticker", content: "⭐", ...span, x: 0.5, y: 0.5, size: 110, color: "#ffffff", animated: false, follow }
+      : { id: crypto.randomUUID(), kind: "texte", content: "Texte", ...span, x: 0.5, y: 0.42, size: 56, color: "#ffffff", animated: false, shadow: true, follow };
+    apply((p) => ({ ...p, overlays: [...p.overlays, o] }));
+    setAllRows(true);
+    select({ type: "overlay", id: o.id });
+  }
+  const followTargets = project.clips.flatMap((c, i) => (c.tracks ?? []).map((t) => ({ label: `${t.name} (séquence ${i + 1})`, follow: { type: "objet", clip: c.id, track: t.id } as Follow })));
   const patchAll = (patch: Partial<Clip>) => apply((p) => ({ ...p, clips: p.clips.map((c) => ({ ...c, ...patch })) }));
   const patchOverlay = (id: string, patch: Partial<Overlay>, tag?: string) =>
     apply((p) => ({ ...p, overlays: p.overlays.map((o) => (o.id === id ? { ...o, ...patch } : o)) }), tag ? `${tag}-${id}` : undefined);
@@ -720,7 +943,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
     } else if (overlay) {
       const parts = splitSpan(overlay, time, id);
       if (parts) apply((p) => ({ ...p, overlays: p.overlays.flatMap((o) => (o.id === overlay.id ? parts : [o])) }));
-    } else apply((p) => ({ ...p, clips: splitAt(p.clips, time, id) }));
+    } else editLane((clips) => splitAt(clips, laneTime, id));
   }
 
   function deleteSelection() {
@@ -730,7 +953,8 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
       apply((p) => ({ ...p, tracks: p.tracks.filter((t) => t.id !== id), layers: p.layers.filter((l) => l.id !== id), overlays: p.overlays.filter((o) => o.id !== id), ...(p.effects ? { effects: p.effects.filter((f) => f.id !== id) } : {}) }));
       setPick(null);
     } else {
-      apply((p) => ({ ...p, clips: removeClip(p.clips, index) }));
+      if (laneNo === 0 && project.clips.length < 2 && project.videoTracks?.length) return setError("La piste principale doit garder au moins une séquence tant que d'autres pistes vidéo existent.");
+      editLane((clips) => removeClip(clips, index));
       setSel(Math.max(0, index - 1));
     }
   }
@@ -741,12 +965,12 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
     else if (overlay) apply((p) => ({ ...p, overlays: [...p.overlays, { ...overlay, id, x: Math.min(0.95, overlay.x + 0.05), y: Math.min(0.95, overlay.y + 0.05) }] }));
     else if (layer) apply((p) => ({ ...p, layers: [...p.layers, { ...layer, id, x: Math.min(0.95, layer.x + 0.05), y: Math.min(0.95, layer.y + 0.05) }] }));
     else if (track) apply((p) => ({ ...p, tracks: [...p.tracks, { ...track, id }] }));
-    else apply((p) => ({ ...p, clips: duplicateClip(p.clips, index, id) }));
+    else editLane((clips) => duplicateClip(clips, index, id));
     if (pick) setPick({ type: pick.type, id });
   }
 
   async function clipToOverlay() {
-    if (!clip || project.clips.length < 2) return;
+    if (!clip || laneNo !== 0 || project.clips.length < 2) return;
     stopPlayback();
     const info = await readMediaSize(clip.src, clip.kind).catch(() => null);
     if (!info) return setError("Ce média ne peut pas être relu.");
@@ -780,7 +1004,9 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
   function stageDown(event: PointerEvent<HTMLCanvasElement>) {
     if (playing) return;
     const pt = point(event, event.currentTarget);
-    const hit = hitTest(project, pt.x, pt.y, time);
+    if (picking) return void trackAt(pt);
+    const anchors = engineRef.current?.report.anchors;
+    const hit = hitTest(project, pt.x, pt.y, time, (id) => anchors?.get(id) ?? null);
     if (!hit) {
       setPick(null);
       return;
@@ -789,14 +1015,17 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
     if (!item) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const shown = keyframePose(item.keys, time - item.start) ?? item;
-    drag.current = { ...hit, dx: shown.x - pt.x, dy: shown.y - pt.y };
+    // Élément accroché : sa position est un écart par rapport à la cible, que le glissement doit conserver.
+    const a = item.follow ? anchors?.get(item.id) : undefined;
+    const sx = a ? a.x - 0.5 : 0, sy = a ? a.y - 0.5 : 0;
+    drag.current = { ...hit, dx: shown.x + sx - pt.x, dy: shown.y + sy - pt.y, sx, sy };
     select(hit);
   }
   function stageMove(event: PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
     if (!d) return;
     const pt = point(event, event.currentTarget);
-    const pos = { x: Math.min(0.98, Math.max(0.02, pt.x + d.dx)), y: Math.min(0.98, Math.max(0.02, pt.y + d.dy)) };
+    const pos = { x: Math.min(0.98, Math.max(0.02, pt.x + d.dx)) - d.sx, y: Math.min(0.98, Math.max(0.02, pt.y + d.dy)) - d.sy };
     const item = d.type === "layer" ? project.layers.find((l) => l.id === d.id) : project.overlays.find((o) => o.id === d.id);
     // Avec des images clés, déplacer l'élément pose ou corrige l'image clé de l'instant du curseur.
     const patch = item?.keys?.length ? { keys: upsertKey(item.keys, time - item.start, pos, item) } : pos;
@@ -825,7 +1054,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
   /** Arrêt sur image : l'image affichée devient une photo de 2 s insérée à la position du curseur. */
   async function freezeFrame() {
     const engine = engineRef.current;
-    if (!engine || !clip || clip.kind !== "video") return;
+    if (!engine || !clip || clip.kind !== "video" || laneNo !== 0) return;
     stopPlayback();
     await engine.preview(time);
     const blob = await engine.grabFrame();
@@ -867,7 +1096,10 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
       const { keep: _k, ...rest } = m;
       return (keep ? { ...rest, keep: true } : rest) as T;
     };
-    apply((p) => ({ ...p, clips: p.clips.map(mark), layers: p.layers.map(mark) }));
+    apply((p) => ({
+      ...p, clips: p.clips.map(mark), layers: p.layers.map(mark),
+      ...(p.videoTracks ? { videoTracks: p.videoTracks.map((t) => ({ ...t, clips: t.clips.map(mark) })) } : {}),
+    }));
   }
 
   async function saveTemplate() {
@@ -976,19 +1208,30 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
   }
 
   const shownTools = useMemo(() => TOOLS.filter((t) => advanced || t.simple), [advanced]);
-  const paint = useCallback((c: HTMLCanvasElement, patch: Partial<Clip>) => { engineRef.current?.paintThumb(c, patch); }, []);
+  const thumbLane = useRef<{ track: string; clip: Clip } | undefined>(undefined);
+  thumbLane.current = laneTrack && clip ? { track: laneTrack.id, clip } : undefined;
+  const paint = useCallback((c: HTMLCanvasElement, patch: Partial<Clip>) => { engineRef.current?.paintThumb(c, patch, thumbLane.current); }, []);
   const texts = project.overlays.filter((o) => o.kind !== "sticker");
   const sticker = overlay?.kind === "sticker" ? overlay : null;
   const text = overlay && overlay.kind !== "sticker" ? overlay : null;
   const box = pick && pick.type !== "track" && pick.type !== "fx" && !playing ? elementBox(project, { type: pick.type, id: pick.id }) : null;
   const boxItem = layer ?? overlay;
   const boxPose = boxItem ? elementPose(boxItem, time) : null;
-  const boxShown = box && boxItem && boxPose && time >= boxItem.start && time <= boxItem.end
-    ? { ...box, x: box.x + boxPose.dx, y: box.y + boxPose.dy, hw: box.hw * boxPose.scale, hh: box.hh * boxPose.scale, rotation: box.rotation + boxPose.rot } : null;
+  // `stamp` change à chaque image fixe redessinée : la position des éléments accrochés est alors à jour.
+  const boxAnchor = boxItem?.follow && stamp >= 0 ? engineRef.current?.report.anchors.get(boxItem.id) : undefined;
+  const boxShown = box && boxItem && boxPose && time >= boxItem.start && time <= boxItem.end && (!boxItem.follow || boxAnchor)
+    ? { ...box, x: box.x + boxPose.dx + (boxAnchor ? boxAnchor.x - 0.5 : 0), y: box.y + boxPose.dy + (boxAnchor ? boxAnchor.y - 0.5 : 0), hw: box.hw * boxPose.scale, hh: box.hh * boxPose.scale, rotation: box.rotation + boxPose.rot } : null;
   const cursor = { time, onSeek: seek };
+  // Points dorés des objets suivis de la séquence, à l'endroit où le moteur les situe sur l'image affichée.
+  const trackDots = tool === "suivi" && canvasBox && clip && laneNo === 0 && sourceNow !== null && !playing && stamp >= 0
+    ? (clip.tracks ?? []).flatMap((tr) => {
+      const at = trackPoint(tr, sourceNow);
+      const f = at ? engineRef.current?.framePoint(at.u, at.v) : null;
+      return f ? [{ id: tr.id, name: tr.name, x: f.x, y: f.y }] : [];
+    }) : [];
   const visibleLayers = project.layers.filter((l) => time >= l.start && time <= l.end);
   const slots = templateSlots(project);
-  const fixedMedia = [...project.clips, ...project.layers].filter((m) => m.keep).filter((m, i, list) => list.findIndex((x) => x.src === m.src) === i).map((m) => ({ src: m.src, name: m.name }));
+  const fixedMedia = [...project.clips, ...(project.videoTracks ?? []).flatMap((t) => t.clips), ...project.layers].filter((m) => m.keep).filter((m, i, list) => list.findIndex((x) => x.src === m.src) === i).map((m) => ({ src: m.src, name: m.name }));
   const ratio = size.w / size.h;
   const effects = (Object.keys(EFFECT_CATEGORIES) as Exclude<VisualEffect, "aucun">[]).filter((e) =>
     fxCategory === "toutes" ? true : fxCategory === "favoris" ? favorites.has(`fx:${e}`) : EFFECT_CATEGORIES[e].includes(fxCategory));
@@ -1142,6 +1385,17 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
                   />
                 </div>
               ) : null}
+              {maskMode && layer && boxShown && canvasBox && tool === "superposition" ? (
+                <MaskStage
+                  box={boxShown} frame={canvasBox} mode={maskMode} mask={layer.maskPath} progress={(time - layer.start) / Math.max(0.01, layer.end - layer.start)}
+                  onDrawn={(pts) => { patchLayer(layer.id, { maskPath: { ...(layer.maskPath ?? {}), pts } }); setMaskMode("points"); }}
+                  onPoints={(pts) => layer.maskPath && patchLayer(layer.id, { maskPath: { ...layer.maskPath, pts } }, "mpts")}
+                />
+              ) : null}
+              {trackDots.map((d) => (
+                <span key={d.id} aria-hidden data-testid="objet-suivi" title={d.name} className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-gold" style={{ left: canvasBox!.left + d.x * canvasBox!.w, top: canvasBox!.top + d.y * canvasBox!.h }} />
+              ))}
+              {picking ? <span role="status" className="pointer-events-none absolute inset-x-4 top-12 rounded-full bg-background/85 px-3 py-1.5 text-center text-xs font-semibold">Touchez l'objet à suivre dans l'image</span> : null}
             </div>
             <span className="absolute top-3 left-3 rounded-full bg-background/70 px-2 py-0.5 text-[0.6875rem] font-semibold">{project.format} · {size.w} × {size.h}</span>
             {canFullscreen ? (
@@ -1183,10 +1437,20 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
 
             <div className={cn("overflow-y-auto lg:max-h-none", tool ? "max-h-[17dvh]" : "max-h-[30dvh]")}>
               <Timeline
-                project={project} total={total} time={time} px={px} thumbs={thumbs} peaks={peaks} clipIndex={index} pick={pick} showEmpty={allRows}
+                project={project} total={total} time={time} px={px} thumbs={thumbs} peaks={peaks} clipIndex={index} lane={laneNo} pick={pick} showEmpty={allRows}
                 onSeek={seek}
-                onPickClip={(i) => { setPick(null); setSel(i); if (tool && !CLIP_TOOLS.includes(tool)) setTool("couper"); if (time < clipStart(i) || time >= clipStart(i) + clipLength(project.clips[i]!)) { seek(clipStart(i) + 0.01); setSel(i); } }}
-                onMoveClip={(id, to) => { apply((p) => ({ ...p, clips: reorderClip(p.clips, id, to) }), `ordre-${id}`); setSel(to); }}
+                onPickLane={(n, i) => {
+                  setPick(null); setLane(n); setSel(i);
+                  if (!tool || !CLIP_TOOLS.includes(tool)) setTool("pistes");
+                  const tr = project.videoTracks?.[n - 1];
+                  if (!tr) return;
+                  let at = tr.at;
+                  for (let k = 0; k < i; k++) at += clipLength(tr.clips[k]!);
+                  const len = clipLength(tr.clips[i]!);
+                  if (time < at || time >= at + len) { if (playing) stopPlayback(); setTime(Math.min(Math.max(0, total - 0.02), at + 0.01)); }
+                }}
+                onPickClip={(i) => { setPick(null); setLane(0); setSel(i); if (tool && !CLIP_TOOLS.includes(tool)) setTool("couper"); if (time < clipStart(i) || time >= clipStart(i) + clipLength(project.clips[i]!)) { seek(clipStart(i) + 0.01); setSel(i); } }}
+                onMoveClip={(id, to) => { apply((p) => ({ ...p, clips: reorderClip(p.clips, id, to) }), `ordre-${id}`); setLane(0); setSel(to); }}
                 onPick={(p) => (p ? select(p) : setPick(null))}
                 onApply={apply}
                 onAdd={(row: RowId) => {
@@ -1219,7 +1483,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
               <h2 className="truncate text-sm font-bold">
                 {TOOLS.find((t) => t.id === tool)?.label}
-                {clip && CLIP_TOOLS.includes(tool) ? <span className="font-normal text-muted-foreground"> · séquence {index + 1}</span> : null}
+                {clip && CLIP_TOOLS.includes(tool) ? <span className="font-normal text-muted-foreground"> · séquence {index + 1}{laneTrack ? ` · ${laneTrack.name}` : ""}</span> : null}
               </h2>
               <button type="button" aria-label="Fermer l'outil" onClick={() => setTool(null)} className="flex size-9 items-center justify-center rounded-full bg-muted"><X className="size-4" /></button>
             </div>
@@ -1258,13 +1522,14 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
             {tool === "couper" && clip ? (
               <>
                 <div className="flex flex-wrap gap-2">
-                  <Chip onClick={() => apply((p) => ({ ...p, clips: splitAt(p.clips, time, crypto.randomUUID()) }))}><Scissors className="mr-1 inline size-4" />Scinder ici</Chip>
-                  <Chip onClick={() => apply((p) => ({ ...p, clips: duplicateClip(p.clips, index, crypto.randomUUID()) }))}><Copy className="mr-1 inline size-4" />Dupliquer</Chip>
-                  <Chip disabled={index === 0} onClick={() => { apply((p) => ({ ...p, clips: removeClip(moveClip(p.clips, index, -1), -1) })); setSel(index - 1); }}><ChevronLeft className="inline size-4" />Avancer</Chip>
-                  <Chip disabled={index >= project.clips.length - 1} onClick={() => { apply((p) => ({ ...p, clips: removeClip(moveClip(p.clips, index, 1), -1) })); setSel(index + 1); }}>Reculer<ChevronRight className="inline size-4" /></Chip>
-                  <Chip disabled={project.clips.length < 2} onClick={() => void clipToOverlay()}><Layers className="mr-1 inline size-4" />Mettre en superposition</Chip>
-                  {clip.kind === "video" ? <Chip onClick={() => void freezeFrame()}><Pause className="mr-1 inline size-4" />Arrêt sur image</Chip> : null}
-                  <Chip onClick={() => { stopPlayback(); apply((p) => ({ ...p, clips: removeClip(p.clips, index) })); setSel(Math.max(0, index - 1)); }}><Trash2 className="mr-1 inline size-4" />Supprimer</Chip>
+                  <Chip onClick={() => editLane((clips) => splitAt(clips, laneTime, crypto.randomUUID()))}><Scissors className="mr-1 inline size-4" />Scinder ici</Chip>
+                  <Chip onClick={() => editLane((clips) => duplicateClip(clips, index, crypto.randomUUID()))}><Copy className="mr-1 inline size-4" />Dupliquer</Chip>
+                  <Chip disabled={index === 0} onClick={() => { editLane((clips) => removeClip(moveClip(clips, index, -1), -1)); setSel(index - 1); }}><ChevronLeft className="inline size-4" />Avancer</Chip>
+                  <Chip disabled={index >= laneList.length - 1} onClick={() => { editLane((clips) => removeClip(moveClip(clips, index, 1), -1)); setSel(index + 1); }}>Reculer<ChevronRight className="inline size-4" /></Chip>
+                  {laneNo === 0 ? <Chip disabled={project.clips.length < 2} onClick={() => void clipToOverlay()}><Layers className="mr-1 inline size-4" />Mettre en superposition</Chip> : null}
+                  {clip.kind === "video" && laneNo === 0 ? <Chip onClick={() => void freezeFrame()}><Pause className="mr-1 inline size-4" />Arrêt sur image</Chip> : null}
+                  <Chip onClick={() => setTool("pistes")}><Film className="mr-1 inline size-4" />Changer de piste</Chip>
+                  <Chip onClick={deleteSelection}><Trash2 className="mr-1 inline size-4" />Supprimer</Chip>
                 </div>
                 {clip.kind === "photo" ? (
                   <Range label="Durée" min={1} max={PHOTO_MAX_SECONDS} step={0.5} value={clip.end} show={`${clip.end.toFixed(1)} s`} onChange={(v) => patchClip({ end: v }, "trim")} />
@@ -1280,10 +1545,53 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
 
             {tool === "vitesse" && clip ? (
               clip.kind === "photo" ? <p className="text-sm text-muted-foreground">Une photo n'a pas de vitesse : réglez sa durée dans « Couper ».</p> : (
-                <div className="flex flex-wrap gap-2">
-                  {SPEEDS.map((s) => <Chip key={s} active={clip.speed === s} onClick={() => patchClip({ speed: s })}>{s}×</Chip>)}
-                </div>
+                <SpeedPanel
+                  clip={clip} source={sourceNow} busy={busy?.kind === "inverse" ? busy : null} undoReverse={Boolean(clip.reversed && originals.current.has(clip.src))}
+                  onSpeed={(v) => editClip((c) => { const { ramp: _r, ...rest } = c; return { ...rest, speed: v }; })}
+                  onRamp={(ramp, tag) => setClipKey("ramp", ramp?.length ? ramp : null, tag)}
+                  onReverse={() => void reverseClip()} onCancel={cancelJob}
+                />
               )
+            ) : null}
+
+            {tool === "mouvement" && clip ? (
+              <MotionPanel
+                clip={clip} busy={busy?.kind === "stab" ? busy : null} shake={shake}
+                onMeasure={() => void measureStab()} onCancel={cancelJob}
+                onStab={(v: Stab | null, tag) => setClipKey("stab", v, tag)} onBlur={(v: MotionBlur | null, tag) => setClipKey("mblur", v, tag)}
+                onDistort={(v: Distort | null, tag) => setClipKey("distort", v, tag)} onParallax={(v: Parallax | null, tag) => setClipKey("parallax", v, tag)}
+              />
+            ) : null}
+
+            {tool === "suivi" ? (
+              <TrackingPanel
+                clip={clip && clip.kind === "video" && laneNo === 0 ? clip : null} picking={picking} busy={busy?.kind === "suivi" ? busy : null} hands={handState}
+                onPickMode={(on) => { stopPlayback(); setPick(null); setPicking(on); }} onCancel={cancelJob}
+                onDelete={(id) => { if (clip) setClipKey("tracks", (clip.tracks ?? []).filter((t) => t.id !== id).length ? (clip.tracks ?? []).filter((t) => t.id !== id) : null); }}
+                onAttach={attachNew}
+              />
+            ) : null}
+
+            {tool === "rythme" ? (
+              <RhythmPanel
+                tracks={project.tracks} markers={project.markers ?? []} bpm={bpm} busy={beatBusy} time={time} beat={project.beat} cuts={project.clips.length - 1}
+                onDetect={(id) => void detectBeatsOf(id)} onSeek={seek}
+                onToggle={() => setMarkers(toggleMarker(project.markers ?? [], time))}
+                onClear={() => setMarkers([])}
+                onSnap={() => apply((p) => ({ ...p, clips: snapCuts(p.clips, p.markers ?? []) }))}
+                onBeat={(b: BeatFx | null, tag) => apply((p) => { const { beat: _b, ...rest } = p; return b ? { ...rest, beat: b } : rest; }, tag)}
+              />
+            ) : null}
+
+            {tool === "pistes" ? (
+              <VideoTracksPanel
+                tracks={project.videoTracks ?? []} lane={laneNo} clipName={pick ? null : clip?.name ?? null} total={total}
+                canLeave={laneNo !== 0 || project.clips.length > 1} canAdd={(project.videoTracks?.length ?? 0) < MAX_VIDEO_TRACKS}
+                onMove={moveLane}
+                onPatch={(id, fn: (t: VideoTrack) => VideoTrack, tag) => apply((p) => patchVideoTrack(p, id, fn), tag ? `${tag}-${id}` : undefined)}
+                onOrder={(id, dir) => apply((p) => orderVideoTrack(p, id, dir))}
+                onDelete={(id) => { stopPlayback(); setLane(0); apply((p) => { const { videoTracks: _v, ...rest } = p; const left = (p.videoTracks ?? []).filter((t) => t.id !== id); return left.length ? { ...rest, videoTracks: left } : rest; }); }}
+              />
             ) : null}
 
             {tool === "volume" && clip ? (
@@ -1315,7 +1623,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
             ) : null}
 
             {tool === "transitions" && clip ? (
-              index === 0 ? <p className="text-sm text-muted-foreground">Une transition se place entre deux séquences : choisissez la deuxième séquence ou une suivante.</p> : (
+              laneNo !== 0 ? <p className="text-sm text-muted-foreground">Les transitions se règlent entre les séquences de la piste principale. Une piste supplémentaire se fond avec son opacité, dans « Pistes vidéo ».</p> : index === 0 ? <p className="text-sm text-muted-foreground">Une transition se place entre deux séquences : choisissez la deuxième séquence ou une suivante.</p> : (
                 <>
                   <div className="flex flex-wrap gap-2">
                     {(Object.keys(TRANSITION_LABELS) as Transition[]).map((t) => <Chip key={t} active={clip.transition === t} onClick={() => patchClip({ transition: t })}>{TRANSITION_LABELS[t]}</Chip>)}
@@ -1387,6 +1695,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
               <TextPanel
                 texts={texts} current={text} total={total} cursor={cursor} onPick={(id) => setPick({ type: "overlay", id })} onAdd={addText}
                 onPatch={(patch, tag) => text && patchOverlay(text.id, patch, tag)} onDelete={deleteSelection}
+                extra={text && advanced ? <FollowGroup follow={text.follow} mblur={text.mblur} targets={followTargets} onFollow={(f) => setFollow("overlay", text.id, f)} onBlur={(v) => patchOverlay(text.id, { mblur: v }, "mblur")} /> : null}
               />
             ) : null}
 
@@ -1395,6 +1704,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
                 current={sticker} total={total} cursor={cursor} favorites={favorites} onToggleFavorite={(c) => toggleFavorite(`stk:${c}`)} onAdd={addSticker}
                 onImport={() => { layerWidth.current = 0.25; layerInput.current?.click(); }}
                 onPatch={(patch, tag) => sticker && patchOverlay(sticker.id, patch, tag)} onDelete={deleteSelection}
+                extra={sticker && advanced ? <FollowGroup follow={sticker.follow} mblur={sticker.mblur} targets={followTargets} onFollow={(f) => setFollow("overlay", sticker.id, f)} onBlur={(v) => patchOverlay(sticker.id, { mblur: v }, "mblur")} /> : null}
               />
             ) : null}
 
@@ -1406,6 +1716,15 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
                 onPatch={(patch, tag) => layer && patchLayer(layer.id, patch, tag)}
                 onOrder={(dir) => layer && apply((p) => ({ ...p, layers: moveClip(p.layers, p.layers.findIndex((l) => l.id === layer.id), dir) }))}
                 onToMain={layerToMain} onSplit={splitSelection} onDelete={deleteSelection}
+                extra={layer && advanced ? (
+                  <>
+                    <DrawnMaskGroup
+                      mask={layer.maskPath} mode={maskMode} onMode={(m) => { stopPlayback(); setMaskMode(m); }}
+                      onMask={(m: DrawnMask | null, tag) => apply((p) => ({ ...p, layers: p.layers.map((l) => { if (l.id !== layer.id) return l; const { maskPath: _m, ...rest } = l; return m ? { ...rest, maskPath: m } : rest; }) }), tag ? `${tag}-${layer.id}` : undefined)}
+                    />
+                    <FollowGroup follow={layer.follow} mblur={layer.mblur} targets={followTargets} onFollow={(f) => setFollow("layer", layer.id, f)} onBlur={(v) => patchLayer(layer.id, { mblur: v }, "mblur")} />
+                  </>
+                ) : null}
               />
             ) : null}
 

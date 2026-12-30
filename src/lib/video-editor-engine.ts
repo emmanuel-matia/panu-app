@@ -669,6 +669,128 @@ export class TimelineEngine {
   /** Dernière image source affichée : sert aux vignettes de la bibliothèque. */
   private current: { index: number; src: Source } | null = null;
   private logo: HTMLImageElement | null = null;
+  private trackVideos = new Map<string, HTMLVideoElement>();
+  /** Dernière image de chaque piste supplémentaire (vignettes des outils). */
+  private laneNow = new Map<string, Source>();
+  private trail = { canvas: document.createElement("canvas"), primed: false };
+  /** Position des éléments accrochés et cadre de la vidéo principale, tels que dessinés sur la dernière image. */
+  readonly report: FrameReport = { anchors: new Map(), rect: null };
+  private warps = new Map<string, { canvas: HTMLCanvasElement; cx: CanvasRenderingContext2D; out: ImageData; tmp: Uint32Array }>();
+  private maps = new Map<string, Int32Array>();
+  private depths = new Map<string, { depth: Float32Array; person: boolean }>();
+
+  /** Convertit un point de l'aperçu (fractions du cadre) en point du fichier de la vidéo principale ; null hors de l'image. */
+  sourcePoint(x: number, y: number): { u: number; v: number } | null {
+    const r = this.report.rect;
+    if (!r) return null;
+    const u = ((r.mirror ? 1 - x : x) * r.W - r.x) / r.w;
+    const v = (y * r.H - r.y) / r.h;
+    return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? { u, v } : null;
+  }
+  /** Point de l'aperçu (fractions du cadre) où se trouve le point (u, v) du fichier de la vidéo principale. */
+  framePoint(u: number, v: number): Point | null {
+    const r = this.report.rect;
+    if (!r) return null;
+    const x = (r.x + u * r.w) / r.W;
+    return { x: r.mirror ? 1 - x : x, y: (r.y + v * r.h) / r.H };
+  }
+
+  /** Carte de profondeur d'une photo : la personne détectée passe au premier plan dès que le suivi du corps est chargé. */
+  private depthOf(clip: Clip, canvas: HTMLCanvasElement, w: number, h: number): Float32Array {
+    const key = `${clip.src}|${w}x${h}`;
+    const known = this.depths.get(key);
+    const canSeg = fxTracker.ready({ corps: true, visage: false });
+    if (known && (known.person || !canSeg)) return known.depth;
+    let person: Float32Array | null = null;
+    const m = canSeg ? fxTracker.personMask(canvas) : null;
+    if (m) {
+      person = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        const my = Math.min(m.h - 1, Math.floor((y * m.h) / h));
+        for (let x = 0; x < w; x++) person[y * w + x] = m.data[my * m.w + Math.min(m.w - 1, Math.floor((x * m.w) / w))] ?? 0;
+      }
+    }
+    const entry = { depth: buildDepth(person, w, h), person: Boolean(person) || canSeg };
+    if (this.depths.size > 6) this.depths.delete(this.depths.keys().next().value!);
+    this.depths.set(key, entry);
+    return entry.depth;
+  }
+
+  /** Distorsion et parallaxe 3D : l'image de la séquence est recopiée pixel par pixel dans un tampon réduit selon l'appareil. */
+  private warp = (clip: Clip, src: Source, t: number, local: number): Source => {
+    const dis = clip.distort && clip.distort.amount > 0 ? clip.distort : null;
+    const par = clip.kind === "photo" && clip.parallax && clip.parallax.depth > 0 ? clip.parallax : null;
+    if ((!dis && !par) || !src.w || !src.h) return src;
+    const animated = Boolean(par) || Boolean(dis && DISTORT_LABELS[dis.type].animated);
+    const side = animated ? Math.round(TIER.side * 0.7) : TIER.side;
+    const k = Math.min(1, side / Math.max(src.w, src.h));
+    const w = Math.max(2, Math.round(src.w * k)), h = Math.max(2, Math.round(src.h * k));
+    let buf = this.warps.get(clip.id);
+    if (!buf || buf.canvas.width !== w || buf.canvas.height !== h) {
+      const canvas = buf?.canvas ?? document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const cx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!cx) return src;
+      buf = { canvas, cx, out: cx.createImageData(w, h), tmp: new Uint32Array(w * h) };
+      if (this.warps.size > 4) this.warps.delete(this.warps.keys().next().value!);
+      this.warps.set(clip.id, buf);
+    }
+    try {
+      buf.cx.drawImage(src.el, 0, 0, w, h);
+      const depth = par ? this.depthOf(clip, buf.canvas, w, h) : null;
+      const img = buf.cx.getImageData(0, 0, w, h);
+      let from = new Uint32Array(img.data.buffer);
+      const out = new Uint32Array(buf.out.data.buffer);
+      const scratch = (name: string) => {
+        let m = this.maps.get(name);
+        if (!m || m.length !== w * h) { m = new Int32Array(w * h); this.maps.set(name, m); }
+        return m;
+      };
+      if (par && depth) {
+        const len = clipLength(clip) || 1;
+        const map = parallaxMap(depth, w, h, parallaxCam(par.move, local / len, local, par.speed), par.depth, scratch("parallaxe"));
+        const to = dis ? buf.tmp : out;
+        remap(from, to, map);
+        from = to;
+      }
+      if (dis) {
+        let map: Int32Array;
+        if (DISTORT_LABELS[dis.type].animated) map = distortMap(dis.type, dis.amount, w, h, t * (dis.speed ?? 1), scratch("anime"));
+        else {
+          const key = `${dis.type}|${dis.amount}|${w}x${h}`;
+          const known = this.maps.get(key);
+          map = known ?? distortMap(dis.type, dis.amount, w, h);
+          if (!known) {
+            if (this.maps.size > 8) this.maps.delete(this.maps.keys().next().value!);
+            this.maps.set(key, map);
+          }
+        }
+        remap(from, out, map);
+      }
+      buf.cx.putImageData(buf.out, 0, 0);
+    } catch {
+      return src;
+    }
+    return { el: buf.canvas, w, h };
+  };
+
+  /** Compléments de chaque image : pistes supplémentaires, distorsion / parallaxe, mains, positions rapportées. */
+  private more(tracks: ReadonlyMap<string, { clip: Clip; local: number; src: Source }>): Pick<FrameExtra, "tracks" | "warp" | "hands" | "report"> {
+    return { tracks, warp: this.warp, hands: (ctx) => (fxTracker.handsReady() ? fxTracker.hands(ctx.canvas) : null), report: this.report };
+  }
+
+  private trackVideo(key: string, src: string): HTMLVideoElement {
+    let v = this.trackVideos.get(key);
+    if (!v) {
+      v = document.createElement("video");
+      v.src = src;
+      v.playsInline = true;
+      v.preload = "auto";
+      this.trackVideos.set(key, v);
+    }
+    return v;
+  }
   /** Filigrane PANU incrusté à l'aperçu et à l'export ; retiré seulement pour un export Premium / Pro. */
   watermark = true;
   private mark(): { mark: CanvasImageSource | null } | Record<string, never> {
@@ -676,21 +798,28 @@ export class TimelineEngine {
   }
   /** Effet de la bibliothèque à l'essai : visible à l'aperçu, jamais exporté. */
   fxTrial: { fx: string; amount: number } | null = null;
-  private still: { t: number; src: Source | undefined; index: number; local: number; layers: Map<string, Source> } | null = null;
+  private still: { t: number; src: Source | undefined; index: number; local: number; layers: Map<string, Source>; tracks: Map<string, { clip: Clip; local: number; src: Source }> } | null = null;
   private fx(clock = 0, record = false): Pick<FrameExtra, "fx"> {
     return { fx: { trial: record ? null : this.fxTrial, clock, track: (ctx, needs) => (fxTracker.ready(needs) ? fxTracker.track(ctx, needs) : null) } };
   }
   /** Charge le suivi du corps ou du visage dont le projet et l'effet à l'essai ont besoin ; false s'il est indisponible. */
   prepareFx(): Promise<boolean> {
-    const ids = (this.getProject().effects ?? []).map((s) => s.fx);
+    const p = this.getProject();
+    const ids = (p.effects ?? []).map((s) => s.fx);
     if (this.fxTrial) ids.push(this.fxTrial.fx);
-    const needs = fxNeeds(ids);
-    return needs.corps || needs.visage ? fxTracker.ensure(needs) : Promise.resolve(true);
+    const base = fxNeeds(ids);
+    const follows = [...p.layers, ...p.overlays].map((e) => e.follow?.type);
+    const photos = [...p.clips, ...(p.videoTracks ?? []).flatMap((t) => t.clips)].some((c) => c.kind === "photo" && c.parallax && c.parallax.depth > 0);
+    const needs = { corps: base.corps || photos, visage: base.visage || follows.includes("visage") };
+    return Promise.all([
+      needs.corps || needs.visage ? fxTracker.ensure(needs) : true,
+      follows.includes("main") ? fxTracker.ensureHands() : true,
+    ]).then((r) => r.every(Boolean));
   }
   /** Redessine l'image fixe affichée avec l'horloge `clock` : les effets s'animent sans lancer la lecture. */
   refresh(clock: number) {
     const s = this.still;
-    if (s) drawFrame(this.ctx, this.getProject(), s.t, s.src, s.index, s.local, undefined, { layers: s.layers, ...this.mark(), ...this.fx(clock) });
+    if (s) drawFrame(this.ctx, this.getProject(), s.t, s.src, s.index, s.local, undefined, { layers: s.layers, ...this.more(s.tracks), ...this.mark(), ...this.fx(clock) });
   }
 
   constructor(private canvas: HTMLCanvasElement, private getProject: () => Project) {
@@ -748,14 +877,17 @@ export class TimelineEngine {
   }
 
   /** Vignette réelle : la séquence affichée, redessinée avec `patch` (effet, filtre…) dans `target`. */
-  paintThumb(target: HTMLCanvasElement, patch: Partial<Clip>): boolean {
+  paintThumb(target: HTMLCanvasElement, patch: Partial<Clip>, lane?: { track: string; clip: Clip }): boolean {
     const p = this.getProject();
     const cur = this.current;
-    const clip = cur ? p.clips[cur.index] : undefined;
+    const clip = lane ? lane.clip : cur ? p.clips[cur.index] : undefined;
+    const src = lane ? this.laneNow.get(lane.track) : cur?.src;
     const ctx = target.getContext("2d");
-    if (!cur || !clip || !ctx) return false;
-    const one: Project = { ...p, clips: [{ ...clip, transition: "aucune", effectSeconds: 0, ...patch }], overlays: [], layers: [], effects: [] };
-    drawFrame(ctx, one, 0.05, cur.src, 0, 0.05, undefined, { size: { w: target.width, h: target.height } });
+    if (!src || !clip || !ctx) return false;
+    const { ramp: _r, stab: _s, tracks: _t, mblur: _m, distort: _d, parallax: _p, ...plain } = clip;
+    const { videoTracks: _v, beat: _b, markers: _k, ...rest } = p;
+    const one: Project = { ...rest, clips: [{ ...plain, transition: "aucune", effectSeconds: 0, ...patch }], overlays: [], layers: [], effects: [] };
+    drawFrame(ctx, one, 0.05, src, 0, 0.05, undefined, { size: { w: target.width, h: target.height } });
     return true;
   }
 
@@ -876,9 +1008,23 @@ export class TimelineEngine {
       if (img) src = { el: img, w: img.naturalWidth, h: img.naturalHeight };
     } else {
       const v = this.video(clip);
-      await this.seekVideo(v, Math.min(clip.end - 0.05, clip.start + at.local * clip.speed));
+      await this.seekVideo(v, Math.min(clip.end - 0.05, clipSource(clip, at.local)));
       src = { el: v, w: v.videoWidth, h: v.videoHeight };
     }
+    const tracks = new Map<string, { clip: Clip; local: number; src: Source }>();
+    for (const tr of p.videoTracks ?? []) {
+      const e = tr.hidden ? null : trackClipAt(tr, t);
+      if (!e) continue;
+      if (e.clip.kind === "photo") {
+        const img = await this.image(e.clip).catch(() => null);
+        if (img) tracks.set(tr.id, { clip: e.clip, local: e.local, src: { el: img, w: img.naturalWidth, h: img.naturalHeight } });
+      } else {
+        const v = this.trackVideo(`${tr.id}|${e.clip.src}`, e.clip.src);
+        await this.seekVideo(v, Math.min(e.clip.end - 0.05, clipSource(e.clip, e.local)));
+        tracks.set(tr.id, { clip: e.clip, local: e.local, src: { el: v, w: v.videoWidth, h: v.videoHeight } });
+      }
+    }
+    tracks.forEach((e, id) => this.laneNow.set(id, e.src));
     const layers = new Map<string, Source>();
     for (const l of p.layers) {
       if (t < l.start || t > l.end) continue;
@@ -894,14 +1040,15 @@ export class TimelineEngine {
     await this.prepareFx();
     if (mine !== this.token) return;
     this.current = src ? { index: at.index, src } : null;
-    this.still = { t, src, index: at.index, local: at.local, layers };
-    drawFrame(this.ctx, this.getProject(), t, src, at.index, at.local, undefined, { layers, ...this.mark(), ...this.fx() });
+    this.still = { t, src, index: at.index, local: at.local, layers, tracks };
+    drawFrame(this.ctx, this.getProject(), t, src, at.index, at.local, undefined, { layers, ...this.more(tracks), ...this.mark(), ...this.fx() });
   }
 
   stop() {
     this.token++;
     this.videos.forEach((v) => v.pause());
     this.layerVideos.forEach((v) => v.pause());
+    this.trackVideos.forEach((v) => v.pause());
     this.audios.forEach((a) => a.pause());
   }
 
@@ -947,8 +1094,47 @@ export class TimelineEngine {
       }
     };
 
-    await Promise.all(p.layers.filter((l) => l.kind === "photo").map((l) => this.image(l).catch(() => null)));
+    const extraClips = (p.videoTracks ?? []).flatMap((tr) => tr.clips);
+    await Promise.all([...p.layers, ...extraClips].filter((l) => l.kind === "photo").map((l) => this.image(l).catch(() => null)));
     if (!alive()) return null;
+    if (this.trail.canvas.width !== this.canvas.width || this.trail.canvas.height !== this.canvas.height) {
+      this.trail.canvas.width = this.canvas.width;
+      this.trail.canvas.height = this.canvas.height;
+    }
+    this.trail.primed = false;
+    // Pistes vidéo supplémentaires : chaque piste lit sa séquence du moment, recalée si elle s'écarte de la timeline.
+    const onAir = new Map<string, { clip: string; v: HTMLVideoElement }>();
+    const trackSources = (t: number) => {
+      const map = new Map<string, { clip: Clip; local: number; src: Source }>();
+      for (const tr of p.videoTracks ?? []) {
+        const e = tr.hidden ? null : trackClipAt(tr, t);
+        const cur = onAir.get(tr.id);
+        if (!e || e.clip.kind === "photo") {
+          if (cur) { cur.v.pause(); onAir.delete(tr.id); }
+          const img = e ? this.loaded.get(e.clip.src) : undefined;
+          if (e && img) map.set(tr.id, { clip: e.clip, local: e.local, src: { el: img, w: img.naturalWidth, h: img.naturalHeight } });
+          continue;
+        }
+        const key = `${tr.id}|${e.clip.src}`;
+        const v = this.trackVideo(key, e.clip.src);
+        const want = clipSource(e.clip, e.local);
+        const rate = clipSpeedAt(e.clip, want);
+        if (!cur || cur.clip !== e.clip.id) {
+          if (cur && cur.v !== v) cur.v.pause();
+          onAir.set(tr.id, { clip: e.clip.id, v });
+          this.route(`t:${key}`, v).gain.value = tr.muted ? 0 : p.originalVolume * e.clip.volume;
+          v.currentTime = want;
+          v.playbackRate = rate;
+          void v.play().catch(() => {});
+        } else {
+          if (Math.abs(v.playbackRate - rate) > 0.01) v.playbackRate = rate;
+          if (Math.abs(v.currentTime - want) > 0.35 * Math.max(1, rate)) v.currentTime = want;
+        }
+        if (v.readyState >= 2) map.set(tr.id, { clip: e.clip, local: e.local, src: { el: v, w: v.videoWidth, h: v.videoHeight } });
+      }
+      map.forEach((e, id) => this.laneNow.set(id, e.src));
+      return map;
+    };
     const startedLayers = new Set<string>();
     const layerSources = (t: number) => {
       const map = new Map<string, Source>();
@@ -980,11 +1166,14 @@ export class TimelineEngine {
       const local0 = i === first.index ? first.local : 0;
       const len = clipLength(clip);
       const prev = hasPrev ? this.last : undefined;
-      const paint = (src: Source, l: number) => {
+      const paint = (src: Source, l: number, mediaTime?: number) => {
         t = offset + Math.min(l, len);
         syncTracks(t);
         this.current = { index: i, src };
-        drawFrame(this.ctx, p, t, src, i, Math.max(0, l), prev, { layers: layerSources(t), ...this.mark(), ...this.fx(0, Boolean(opts.record)) });
+        drawFrame(this.ctx, p, t, src, i, Math.max(0, l), prev, {
+          layers: layerSources(t), ...this.more(trackSources(t)), trail: this.trail, ...(mediaTime !== undefined ? { mediaTime } : {}),
+          ...this.mark(), ...this.fx(0, Boolean(opts.record)),
+        });
         opts.onTime?.(t);
       };
 
@@ -1007,17 +1196,20 @@ export class TimelineEngine {
         const v = this.video(clip);
         const g = this.route(`v:${clip.src}`, v);
         g.gain.value = p.originalVolume * clip.volume;
-        await this.seekVideo(v, clip.start + local0 * clip.speed);
+        await this.seekVideo(v, clipSource(clip, local0));
         if (!alive()) break;
-        v.playbackRate = clip.speed;
+        v.playbackRate = clipSpeedAt(clip, v.currentTime);
         await v.play().catch(() => {});
         await new Promise<void>((resolve) => {
           let stalledSince = 0;
           let lastTime = -1;
           const tick = () => {
             if (!alive()) return resolve();
-            const l = (v.currentTime - clip.start) / clip.speed;
-            paint({ el: v, w: v.videoWidth, h: v.videoHeight }, l);
+            // Courbe de vitesse : la cadence de lecture suit la courbe, et la position sur la timeline se déduit de l'image réellement affichée.
+            const rate = clipSpeedAt(clip, v.currentTime);
+            if (Math.abs(v.playbackRate - rate) > 0.01) v.playbackRate = rate;
+            const l = clipLocal(clip, v.currentTime);
+            paint({ el: v, w: v.videoWidth, h: v.videoHeight }, l, v.currentTime);
             // Un fichier illisible ne doit pas bloquer tout le montage.
             const now = performance.now();
             if (v.currentTime !== lastTime) {
@@ -1057,6 +1249,7 @@ export class TimelineEngine {
     this.stop();
     this.videos.forEach((v) => v.removeAttribute("src"));
     this.layerVideos.forEach((v) => v.removeAttribute("src"));
+    this.trackVideos.forEach((v) => v.removeAttribute("src"));
     void this.ac?.close();
   }
 }

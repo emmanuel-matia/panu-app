@@ -66,8 +66,9 @@ function Timing({ item, total, text, cursor, onPatch }: { item: Animated; total:
 }
 
 export function TextPanel({
-  texts, current, total, cursor, onPick, onAdd, onPatch, onDelete,
+  texts, current, total, cursor, extra, onPick, onAdd, onPatch, onDelete,
 }: {
+  extra?: ReactNode;
   texts: Overlay[]; current: Overlay | null; total: number; cursor?: Cursor; onPick: (id: string) => void; onAdd: (preset: TextPreset) => void;
   onPatch: (patch: Partial<Overlay>, tag?: string) => void; onDelete: () => void;
 }) {
@@ -121,6 +122,7 @@ export function TextPanel({
             <Range label="Rotation" min={-180} max={180} step={1} value={current.rotation ?? 0} show={`${current.rotation ?? 0}°`} onChange={(v) => onPatch({ rotation: v }, "rot")} />
           </Group>
           <Timing item={current} total={total} text cursor={cursor} onPatch={onPatch} />
+          {extra}
           <Chip onClick={onDelete}><Trash2 className="mr-1 inline size-4" />Supprimer ce texte</Chip>
           <p className="text-xs text-muted-foreground">Touchez le texte dans l'aperçu pour le déplacer ; tirez la poignée dorée pour l'agrandir.</p>
         </>
@@ -130,8 +132,9 @@ export function TextPanel({
 }
 
 export function StickerPanel({
-  current, total, cursor, favorites, onToggleFavorite, onAdd, onImport, onPatch, onDelete,
+  current, total, cursor, favorites, extra, onToggleFavorite, onAdd, onImport, onPatch, onDelete,
 }: {
+  extra?: ReactNode;
   current: Overlay | null; total: number; cursor?: Cursor; favorites: ReadonlySet<string>; onToggleFavorite: (char: string) => void; onAdd: (char: string) => void;
   onImport: () => void; onPatch: (patch: Partial<Overlay>, tag?: string) => void; onDelete: () => void;
 }) {
@@ -165,6 +168,7 @@ export function StickerPanel({
             <Range label="Rotation" min={-180} max={180} step={1} value={current.rotation ?? 0} show={`${current.rotation ?? 0}°`} onChange={(v) => onPatch({ rotation: v }, "rot")} />
           </Group>
           <Timing item={current} total={total} cursor={cursor} onPatch={onPatch} />
+          {extra}
           <Chip onClick={onDelete}><Trash2 className="mr-1 inline size-4" />Supprimer ce sticker</Chip>
         </>
       ) : null}
@@ -173,8 +177,9 @@ export function StickerPanel({
 }
 
 export function LayerPanel({
-  layers, current, total, canSplit, cursor, visible, onChroma, onSplitScreen, onPick, onImport, onPatch, onOrder, onToMain, onSplit, onDelete,
+  layers, current, total, canSplit, cursor, visible, extra, onChroma, onSplitScreen, onPick, onImport, onPatch, onOrder, onToMain, onSplit, onDelete,
 }: {
+  extra?: ReactNode;
   layers: MediaLayer[]; current: MediaLayer | null; total: number; canSplit: boolean; cursor: Cursor; visible: number;
   onChroma: (on: boolean) => void; onSplitScreen: (layout: SplitLayout) => void; onPick: (id: string) => void; onImport: () => void;
   onPatch: (patch: Partial<MediaLayer>, tag?: string) => void; onOrder: (dir: -1 | 1) => void; onToMain: () => void; onSplit: () => void; onDelete: () => void;
@@ -206,6 +211,7 @@ export function LayerPanel({
             </div>
           </Group>
           <CompositionGroup layer={current} onPatch={onPatch} onChroma={onChroma} />
+          {extra}
           <Timing item={current} total={total} cursor={cursor} onPatch={onPatch} />
           <Chip onClick={onDelete}><Trash2 className="mr-1 inline size-4" />Supprimer cette superposition</Chip>
           <p className="text-xs text-muted-foreground">Touchez l'élément dans l'aperçu pour le déplacer ; tirez la poignée dorée pour le redimensionner.</p>

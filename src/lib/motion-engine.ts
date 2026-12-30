@@ -355,17 +355,26 @@ export function smoothClosed(pts: readonly (readonly [number, number])[]): [numb
 }
 
 /** Contour du masque à l'avancement `p` (0 – 1) du calque : taille et position appliquées, animation comprise. */
-export function maskAt(m: DrawnMask, p: number): [number, number][] {
+export function maskState(m: DrawnMask, p: number): { x: number; y: number; scale: number; cx: number; cy: number } {
   const q = Math.min(1, Math.max(0, p));
   const e = q * q * (3 - 2 * q);
   const x0 = m.x ?? 0, y0 = m.y ?? 0, s0 = m.scale ?? 1;
-  const x = m.to ? x0 + (m.to.x - x0) * e : x0;
-  const y = m.to ? y0 + (m.to.y - y0) * e : y0;
-  const s = m.to ? s0 + (m.to.scale - s0) * e : s0;
   let cx = 0, cy = 0;
   for (const pt of m.pts) { cx += pt[0]; cy += pt[1]; }
-  cx /= m.pts.length || 1; cy /= m.pts.length || 1;
-  return m.pts.map((pt) => [cx + (pt[0] - cx) * s + x, cy + (pt[1] - cy) * s + y]);
+  return {
+    x: m.to ? x0 + (m.to.x - x0) * e : x0, y: m.to ? y0 + (m.to.y - y0) * e : y0, scale: m.to ? s0 + (m.to.scale - s0) * e : s0,
+    cx: cx / (m.pts.length || 1), cy: cy / (m.pts.length || 1),
+  };
+}
+export function maskAt(m: DrawnMask, p: number): [number, number][] {
+  const st = maskState(m, p);
+  return m.pts.map((pt) => [st.cx + (pt[0] - st.cx) * st.scale + st.x, st.cy + (pt[1] - st.cy) * st.scale + st.y]);
+}
+/** Point du tracé d'origine correspondant au point affiché `shown` à l'avancement `p` (inverse de `maskAt`). */
+export function maskRaw(m: DrawnMask, p: number, shown: readonly [number, number]): [number, number] {
+  const st = maskState(m, p);
+  const s = Math.max(0.05, st.scale);
+  return [st.cx + (shown[0] - st.x - st.cx) / s, st.cy + (shown[1] - st.y - st.cy) / s];
 }
 
 /** Le point (x, y) est-il dans le contour fermé ? */
