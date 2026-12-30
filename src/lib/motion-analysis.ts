@@ -61,16 +61,19 @@ function scratch(w: number, h: number): CanvasRenderingContext2D {
 export async function measureShake(src: string, from: number, to: number, onProgress: Progress, alive: Alive): Promise<Pick<Stab, "from" | "step" | "path"> & { shake: number } | null> {
   const v = await openVideo(src);
   try {
-    const step = Math.max(1 / 15, (to - from) / 900);
-    const n = Math.max(2, Math.floor((to - from) / step) + 1);
-    const w = 96, h = Math.max(24, Math.min(170, Math.round((96 * v.videoHeight) / Math.max(1, v.videoWidth))));
+    // Une mesure par image jusqu'à 30 s de vidéo, plus espacée au-delà : les secousses rapides ne sont corrigées que si elles sont mesurées.
+    const step = Math.max(1 / 30, (to - from) / 900);
+    const n = Math.max(2, Math.floor((to - from) / step));
+    // Relevés pris au milieu de chaque intervalle : un relevé posé pile sur un changement d'image tomberait au hasard sur l'une ou l'autre.
+    const first = from + step / 2;
+    const w = 192, h = Math.max(48, Math.min(342, Math.round((192 * v.videoHeight) / Math.max(1, v.videoWidth))));
     const cx = scratch(w, h);
     const path: [number, number][] = [];
     let prev: { cols: Float32Array; rows: Float32Array } | null = null;
     let x = 0, y = 0;
     for (let i = 0; i < n; i++) {
       if (!alive()) return null;
-      await seekTo(v, Math.min(to - 0.02, from + i * step));
+      await seekTo(v, Math.min(to - 0.01, first + i * step));
       const cur = profiles(gray(cx, v, w, h), w, h);
       if (prev) {
         x += profileShift(prev.cols, cur.cols, Math.round(w * 0.12)) / w;
@@ -80,7 +83,7 @@ export async function measureShake(src: string, from: number, to: number, onProg
       prev = cur;
       onProgress((i + 1) / n);
     }
-    return { from, step, path, shake: shakeAmount(path, 0.8 / step) };
+    return { from: first, step, path, shake: shakeAmount(path, 0.8 / step) };
   } finally {
     close(v);
   }
@@ -92,13 +95,14 @@ export async function trackObject(
 ): Promise<{ track: ObjectTrack; lost: number } | null> {
   const v = await openVideo(src);
   try {
-    const step = Math.max(1 / 12, (to - from) / 600);
+    const step = Math.max(1 / 15, (to - from) / 600);
     const n = Math.max(2, Math.floor((to - from) / step) + 1);
     const i0 = Math.min(n - 1, Math.max(0, Math.round((at - from) / step)));
     const w = 160, h = Math.max(40, Math.min(284, Math.round((160 * v.videoHeight) / Math.max(1, v.videoWidth))));
     const cx = scratch(w, h);
     const tw = 22, th = 22;
-    const range = Math.round(w * 0.09);
+    // Rayon de recherche : l'objet peut traverser 15 % de la largeur de l'image entre deux relevés.
+    const range = Math.round(w * 0.15);
     const timeOf = (i: number) => Math.min(to - 0.02, from + i * step);
     const grab = (frame: Float32Array, px: number, py: number) => {
       const out = new Float32Array(tw * th);

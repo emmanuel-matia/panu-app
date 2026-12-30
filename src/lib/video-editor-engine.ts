@@ -10,7 +10,7 @@ import { activeFx, FX_BY_ID, fxNeeds } from "./fx-library";
 import { drawFx, type FxTrack } from "./fx-render";
 import { fxTracker } from "./fx-tracker";
 import {
-  beatPulse, blurTaps, buildDepth, DISTORT_LABELS, distortMap, handPoint, maskAt, parallaxCam, parallaxMap, remap, renderTier, stabOffset, trackPoint,
+  beatPulse, blurTaps, buildDepth, DISTORT_LABELS, distortMap, handPoint, maskAt, parallaxCam, parallaxMap, parallaxPlanes, remap, renderTier, stabOffset, trackPoint,
   type Follow,
 } from "./motion-engine";
 import { VIDEO_MAX_BYTES } from "./video-rules";
@@ -716,6 +716,66 @@ export class TimelineEngine {
     return entry.depth;
   }
 
+  private planes = new Map<string, { back: HTMLCanvasElement; front: HTMLCanvasElement } | null>();
+  /** Plans d'une photo pour la parallaxe : la personne détourée (devant) et le décor où sa place est rebouchée avec les couleurs
+   * voisines (derrière). Null quand aucune personne n'est détectée ; indéfini tant que le suivi du corps n'est pas chargé. */
+  private planesOf(clip: Clip, src: Source, w: number, h: number): { back: HTMLCanvasElement; front: HTMLCanvasElement } | null | undefined {
+    const key = `${clip.src}|${w}x${h}`;
+    if (this.planes.has(key)) return this.planes.get(key);
+    if (!fxTracker.ready({ corps: true, visage: false })) return undefined;
+    const make = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+    const photo = make();
+    const pc = photo.getContext("2d");
+    if (!pc) return undefined;
+    pc.drawImage(src.el, 0, 0, w, h);
+    const m = fxTracker.personMask(photo);
+    let covered = 0;
+    if (m) for (let i = 0; i < m.data.length; i += 7) if (m.data[i]! > 0.5) covered++;
+    let out: { back: HTMLCanvasElement; front: HTMLCanvasElement } | null = null;
+    if (m && covered / (m.data.length / 7) > 0.03) {
+      const small = document.createElement("canvas");
+      small.width = m.w;
+      small.height = m.h;
+      const sc = small.getContext("2d")!;
+      const img = sc.createImageData(m.w, m.h);
+      for (let i = 0; i < m.data.length; i++) { img.data[i * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, (m.data[i]! - 0.35) / 0.3))); }
+      sc.putImageData(img, 0, 0);
+      const soft = Math.max(1, Math.round(Math.min(w, h) / 220));
+      // Premier plan : la photo, gardée seulement là où se trouve la personne (bord adouci).
+      const front = make();
+      const fc = front.getContext("2d")!;
+      fc.drawImage(photo, 0, 0);
+      fc.globalCompositeOperation = "destination-in";
+      fc.filter = `blur(${soft}px)`;
+      fc.drawImage(small, 0, 0, w, h);
+      // Décor : la personne (élargie) est effacée, puis le trou est rebouché par des copies de plus en plus réduites du décor restant.
+      const holed = make();
+      const hc = holed.getContext("2d")!;
+      hc.drawImage(photo, 0, 0);
+      hc.globalCompositeOperation = "destination-out";
+      hc.filter = `blur(${soft * 5}px)`;
+      for (let i = 0; i < 4; i++) hc.drawImage(small, 0, 0, w, h);
+      const back = make();
+      const bc = back.getContext("2d")!;
+      bc.drawImage(holed, 0, 0);
+      bc.globalCompositeOperation = "destination-over";
+      const tmp = document.createElement("canvas");
+      for (let div = 2; div <= 64; div *= 2) {
+        tmp.width = Math.max(1, Math.round(w / div));
+        tmp.height = Math.max(1, Math.round(h / div));
+        const tc = tmp.getContext("2d")!;
+        tc.drawImage(holed, 0, 0, tmp.width, tmp.height);
+        for (let i = 0; i < 3; i++) bc.drawImage(tmp, 0, 0, w, h);
+      }
+      bc.filter = `blur(${soft * 12}px)`;
+      bc.drawImage(photo, 0, 0);
+      out = { back, front };
+    }
+    if (this.planes.size > 4) this.planes.delete(this.planes.keys().next().value!);
+    this.planes.set(key, out);
+    return out;
+  }
+
   /** Distorsion et parallaxe 3D : l'image de la séquence est recopiée pixel par pixel dans un tampon réduit selon l'appareil. */
   private warp = (clip: Clip, src: Source, t: number, local: number): Source => {
     const dis = clip.distort && clip.distort.amount > 0 ? clip.distort : null;
@@ -737,19 +797,32 @@ export class TimelineEngine {
       this.warps.set(clip.id, buf);
     }
     try {
-      buf.cx.drawImage(src.el, 0, 0, w, h);
-      const depth = par ? this.depthOf(clip, buf.canvas, w, h) : null;
+      const cam = par ? parallaxCam(par.move, local / (clipLength(clip) || 1), local, par.speed) : null;
+      const planes = par ? this.planesOf(clip, src, w, h) : null;
+      if (par && cam && planes) {
+        // Deux plans réels : le décor rebouché derrière, la personne détourée devant, chacun avec son déplacement.
+        const pose = parallaxPlanes(cam, par.depth, w);
+        buf.cx.setTransform(1, 0, 0, 1, 0, 0);
+        buf.cx.clearRect(0, 0, w, h);
+        for (const [layer, at] of [[planes.back, pose.back], [planes.front, pose.front]] as const) {
+          buf.cx.setTransform(at.scale, 0, 0, at.scale, w / 2 - (w / 2) * at.scale + at.dx, h / 2 - (h / 2) * at.scale + at.dy);
+          buf.cx.drawImage(layer, 0, 0);
+        }
+        buf.cx.setTransform(1, 0, 0, 1, 0, 0);
+        if (!dis) return { el: buf.canvas, w, h };
+      } else buf.cx.drawImage(src.el, 0, 0, w, h);
+      // Sans personne détectée : profondeur estimée d'après le cadrage, déplacée pixel par pixel.
+      const depth = par && !planes ? this.depthOf(clip, buf.canvas, w, h) : null;
       const img = buf.cx.getImageData(0, 0, w, h);
-      let from = new Uint32Array(img.data.buffer);
+      let from: Uint32Array = new Uint32Array(img.data.buffer);
       const out = new Uint32Array(buf.out.data.buffer);
       const scratch = (name: string) => {
         let m = this.maps.get(name);
         if (!m || m.length !== w * h) { m = new Int32Array(w * h); this.maps.set(name, m); }
         return m;
       };
-      if (par && depth) {
-        const len = clipLength(clip) || 1;
-        const map = parallaxMap(depth, w, h, parallaxCam(par.move, local / len, local, par.speed), par.depth, scratch("parallaxe"));
+      if (par && cam && depth) {
+        const map = parallaxMap(depth, w, h, cam, par.depth, scratch("parallaxe"));
         const to = dis ? buf.tmp : out;
         remap(from, to, map);
         from = to;
@@ -776,8 +849,8 @@ export class TimelineEngine {
   };
 
   /** Compléments de chaque image : pistes supplémentaires, distorsion / parallaxe, mains, positions rapportées. */
-  private more(tracks: ReadonlyMap<string, { clip: Clip; local: number; src: Source }>): Pick<FrameExtra, "tracks" | "warp" | "hands" | "report"> {
-    return { tracks, warp: this.warp, hands: (ctx) => (fxTracker.handsReady() ? fxTracker.hands(ctx.canvas) : null), report: this.report };
+  private more(tracks: ReadonlyMap<string, { clip: Clip; local: number; src: Source }>, playing = false): Pick<FrameExtra, "tracks" | "warp" | "hands" | "report"> {
+    return { tracks, warp: this.warp, hands: (ctx) => (fxTracker.handsReady() ? fxTracker.hands(ctx.canvas, !playing) : null), report: this.report };
   }
 
   private trackVideo(key: string, src: string): HTMLVideoElement {
@@ -1171,7 +1244,7 @@ export class TimelineEngine {
         syncTracks(t);
         this.current = { index: i, src };
         drawFrame(this.ctx, p, t, src, i, Math.max(0, l), prev, {
-          layers: layerSources(t), ...this.more(trackSources(t)), trail: this.trail, ...(mediaTime !== undefined ? { mediaTime } : {}),
+          layers: layerSources(t), ...this.more(trackSources(t), true), trail: this.trail, ...(mediaTime !== undefined ? { mediaTime } : {}),
           ...this.mark(), ...this.fx(0, Boolean(opts.record)),
         });
         opts.onTime?.(t);
@@ -1199,6 +1272,20 @@ export class TimelineEngine {
         await this.seekVideo(v, clipSource(clip, local0));
         if (!alive()) break;
         v.playbackRate = clipSpeedAt(clip, v.currentTime);
+        // Instant exact de l'image affichée (quand le navigateur le fournit) : la stabilisation et le suivi d'objet s'y calent.
+        let frameTime: number | null = null;
+        let watching = true;
+        const onFrame = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: (now: number, meta: { mediaTime: number }) => void) => number }).requestVideoFrameCallback?.bind(v);
+        let paintedAt = 0;
+        // Chaque nouvelle image de la vidéo est dessinée au moment où le navigateur la présente, avec son instant exact.
+        const watch = () => onFrame?.((_now, meta) => {
+          if (!watching || !alive()) return;
+          frameTime = meta.mediaTime;
+          paintedAt = performance.now();
+          paint({ el: v, w: v.videoWidth, h: v.videoHeight }, clipLocal(clip, Math.min(clip.end, Math.max(clip.start, meta.mediaTime))), meta.mediaTime);
+          watch();
+        });
+        watch();
         await v.play().catch(() => {});
         await new Promise<void>((resolve) => {
           let stalledSince = 0;
@@ -1209,15 +1296,18 @@ export class TimelineEngine {
             const rate = clipSpeedAt(clip, v.currentTime);
             if (Math.abs(v.playbackRate - rate) > 0.01) v.playbackRate = rate;
             const l = clipLocal(clip, v.currentTime);
-            paint({ el: v, w: v.videoWidth, h: v.videoHeight }, l, v.currentTime);
-            // Un fichier illisible ne doit pas bloquer tout le montage.
             const now = performance.now();
+            // Sans nouvelle image depuis un instant (ralenti, navigateur sans ce signal), l'image en cours est redessinée pour que
+            // textes, effets et calques continuent de s'animer.
+            if (now - paintedAt > 120) paint({ el: v, w: v.videoWidth, h: v.videoHeight }, l, frameTime ?? v.currentTime);
+            // Un fichier illisible ne doit pas bloquer tout le montage.
             if (v.currentTime !== lastTime) {
               lastTime = v.currentTime;
               stalledSince = now;
             }
             if (v.currentTime >= clip.end - 0.04 || v.ended || now - stalledSince > 5000) {
               v.pause();
+              watching = false;
               return resolve();
             }
             requestAnimationFrame(tick);

@@ -871,7 +871,8 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
       : { id: crypto.randomUUID(), kind: "texte", content: "Texte", ...span, x: 0.5, y: 0.42, size: 56, color: "#ffffff", animated: false, shadow: true, follow };
     apply((p) => ({ ...p, overlays: [...p.overlays, o] }));
     setAllRows(true);
-    select({ type: "overlay", id: o.id });
+    setPick({ type: "overlay", id: o.id });
+    setTool(kind === "sticker" ? "stickers" : "texte");
   }
   const followTargets = project.clips.flatMap((c, i) => (c.tracks ?? []).map((t) => ({ label: `${t.name} (séquence ${i + 1})`, follow: { type: "objet", clip: c.id, track: t.id } as Follow })));
   const patchAll = (patch: Partial<Clip>) => apply((p) => ({ ...p, clips: p.clips.map((c) => ({ ...c, ...patch })) }));
@@ -893,7 +894,9 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
   function addSticker(char: string) {
     const o: Overlay = { id: crypto.randomUUID(), kind: "sticker", content: char, ...spanAt(4), x: 0.5, y: 0.4, size: 120, color: "#ffffff", animated: false, animIn: "zoom", animOut: "fondu" };
     apply((p) => ({ ...p, overlays: [...p.overlays, o] }));
-    select({ type: "overlay", id: o.id });
+    // Le sticker vient d'être créé : il n'est pas encore dans `project`, l'outil est donc choisi ici.
+    setPick({ type: "overlay", id: o.id });
+    setTool("stickers");
   }
 
   /** Bibliothèque : un effet choisi remplace l'effet sélectionné sur la timeline, sinon il passe à l'essai dans l'aperçu. */

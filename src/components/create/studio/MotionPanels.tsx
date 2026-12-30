@@ -370,9 +370,9 @@ export function MaskStage({
         setTrace([at(e)]);
       }}
       onPointerMove={(e) => {
-        if (mode === "dessin" && drawing.current) setTrace((t) => [...t, at(e)]);
+        const p = at(e);
+        if (mode === "dessin" && drawing.current) setTrace((t) => [...t, p]);
         else if (mode === "points" && handle.current !== null && mask) {
-          const p = at(e);
           const raw = maskRaw(mask, progress, toLayer(p[0], p[1]));
           onPoints(mask.pts.map((x, i) => (i === handle.current ? raw : x)));
         }
@@ -390,7 +390,7 @@ export function MaskStage({
       {trace.length > 1 ? <polyline points={trace.map((p) => p.join(",")).join(" ")} fill="none" className="stroke-primary" strokeWidth={3} vectorEffect="non-scaling-stroke" pointerEvents="none" /> : null}
       {mode === "points" ? shown.map((p, i) => (
         <ellipse
-          key={i} cx={p[0]} cy={p[1]} rx={9 / frame.w} ry={9 / frame.h} role="button" aria-label={`Point ${i + 1} du masque`} className="cursor-grab fill-gold stroke-background" strokeWidth={2} vectorEffect="non-scaling-stroke"
+          key={i} cx={p[0]} cy={p[1]} rx={6 / frame.w} ry={6 / frame.h} role="button" aria-label={`Point ${i + 1} du masque`} className="cursor-grab fill-gold stroke-background" strokeWidth={1.5} vectorEffect="non-scaling-stroke"
           onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId); handle.current = i; }}
         />
       )) : null}

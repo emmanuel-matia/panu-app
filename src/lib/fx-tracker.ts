@@ -46,11 +46,20 @@ class FxTracker {
     return Boolean(this.hand);
   }
   /** Repères (21 points, fractions de l'image) de chaque main visible sur `canvas`. */
-  hands(canvas: HTMLCanvasElement): { x: number; y: number }[][] {
+  private handsLast: { at: number; cost: number; out: { x: number; y: number }[][] } | null = null;
+  /** `fresh` faux (lecture, export) : sur un appareil lent, la détection n'est refaite qu'une image sur plusieurs
+   * et la dernière position connue sert entre-temps, pour que la vidéo reste fluide. */
+  hands(canvas: HTMLCanvasElement, fresh = true): { x: number; y: number }[][] {
     if (!this.hand) return [];
-    const ts = (this.stamp = Math.max(this.stamp + 1, performance.now()));
+    const began = performance.now();
+    const last = this.handsLast;
+    if (!fresh && last && began - last.at < Math.min(400, last.cost * 2)) return last.out;
+    const ts = (this.stamp = Math.max(this.stamp + 1, began));
     try {
-      return this.hand.detectForVideo(canvas, ts).landmarks.map((lm) => lm.map((p) => ({ x: p.x, y: p.y })));
+      const out = this.hand.detectForVideo(canvas, ts).landmarks.map((lm) => lm.map((p) => ({ x: p.x, y: p.y })));
+      const now = performance.now();
+      this.handsLast = { at: now, cost: now - began, out };
+      return out;
     } catch {
       return [];
     }

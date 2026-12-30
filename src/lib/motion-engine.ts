@@ -190,6 +190,12 @@ export function stabOffset(st: Stab, s: number): { dx: number; dy: number; zoom:
   const { fix, zoom } = stabFix(st);
   if (!fix.length) return { dx: 0, dy: 0, zoom: 1 };
   const f = Math.min(fix.length - 1, Math.max(0, (s - st.from) / st.step));
+  // Mesure image par image : chaque image garde sa propre correction (une image vidéo ne se déplace pas entre deux relevés).
+  // Mesure plus espacée (longues vidéos) : la correction glisse d'un relevé au suivant.
+  if (st.step <= 1 / 24) {
+    const near = fix[Math.min(fix.length - 1, Math.floor(f + 0.5 + 1e-3))]!;
+    return { dx: near[0], dy: near[1], zoom };
+  }
   const i = Math.floor(f), j = Math.min(fix.length - 1, i + 1), p = f - i;
   const a = fix[i]!, b = fix[j]!;
   return { dx: a[0] + (b[0] - a[0]) * p, dy: a[1] + (b[1] - a[1]) * p, zoom };
@@ -519,7 +525,7 @@ export function buildDepth(person: ArrayLike<number> | null, w: number, h: numbe
     }
   }
   // Adoucit les frontières pour éviter les déchirures au bord du premier plan.
-  const r = Math.max(1, Math.round(Math.min(w, h) / 90));
+  const r = Math.max(1, Math.round(Math.min(w, h) / 45));
   for (let pass = 0; pass < 2; pass++) {
     const tmp = new Float32Array(w * h);
     for (let y = 0; y < h; y++) {
@@ -554,16 +560,36 @@ export function parallaxMap(depth: Float32Array, w: number, h: number, cam: { ox
   const base = 1 / (1 + k * 0.1);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const near = depth[y * w + x]! - 0.5;
-      const zoom = base / (1 + cam.z * k * 0.5 * (0.4 + near));
-      const sx = cx + (x - cx) * zoom - cam.ox * shift * near * 2;
-      const sy = cy + (y - cy) * zoom - cam.oy * shift * near * 2;
-      const ix = sx < 0 ? 0 : sx > w - 1 ? w - 1 : Math.round(sx);
-      const iy = sy < 0 ? 0 : sy > h - 1 ? h - 1 : Math.round(sy);
+      // Le pixel d'arrivée prend la profondeur de l'endroit d'où il vient : deux corrections successives évitent
+      // de dédoubler le bord du premier plan sur le fond.
+      let near = depth[y * w + x]! - 0.5;
+      let ix = x, iy = y;
+      for (let pass = 0; pass < 3; pass++) {
+        const zoom = base / (1 + cam.z * k * 0.5 * (0.4 + near));
+        const sx = cx + (x - cx) * zoom - cam.ox * shift * near * 2;
+        const sy = cy + (y - cy) * zoom - cam.oy * shift * near * 2;
+        ix = sx < 0 ? 0 : sx > w - 1 ? w - 1 : Math.round(sx);
+        iy = sy < 0 ? 0 : sy > h - 1 ? h - 1 : Math.round(sy);
+        near = depth[iy * w + ix]! - 0.5;
+      }
       map[y * w + x] = iy * w + ix;
     }
   }
   return map;
+}
+
+/** Parallaxe à deux plans (personne détourée devant, décor derrière) : décalage en pixels et échelle de chaque plan.
+ * Au repos, les deux plans se superposent exactement ; quand la caméra bouge, le premier plan part à l'opposé du décor et plus vite. */
+export function parallaxPlanes(cam: { ox: number; oy: number; z: number }, amount: number, w: number): {
+  back: { dx: number; dy: number; scale: number }; front: { dx: number; dy: number; scale: number };
+} {
+  const k = Math.min(1, Math.max(0, amount));
+  const shift = k * 0.03 * w;
+  const base = 1 + k * 0.1;
+  return {
+    back: { dx: cam.ox * shift * 0.6, dy: cam.oy * shift * 0.6, scale: base * (1 + cam.z * k * 0.04) },
+    front: { dx: 0 - cam.ox * shift, dy: 0 - cam.oy * shift, scale: base * (1 + cam.z * k * 0.2) },
+  };
 }
 
 // ───────────────────────── Synchronisation au rythme ─────────────────────────
@@ -587,12 +613,20 @@ export function detectBeats(samples: Float32Array, rate: number): { bpm: number 
   const fps = rate / hop;
   // Tempo : décalage (60 – 180 battements par minute) où le son se ressemble le plus.
   let bestLag = 0, bestScore = 0, total = 0, count = 0;
+  const scores: [number, number][] = [];
   for (let lag = Math.round((fps * 60) / 180); lag <= Math.round((fps * 60) / 60) && lag < n / 2; lag++) {
     let score = 0;
     for (let i = 0; i + lag < n; i++) score += onset[i]! * onset[i + lag]!;
     score /= n - lag;
     total += score; count++;
+    scores.push([lag, score]);
     if (score > bestScore) { bestScore = score; bestLag = lag; }
+  }
+  // Un rythme se ressemble aussi tous les deux ou quatre temps : on retient le battement le plus serré presque aussi net que le meilleur.
+  for (let k = 1; k < scores.length - 1; k++) {
+    const [lag, score] = scores[k]!;
+    if (lag >= bestLag) break;
+    if (score >= bestScore * 0.75 && score >= scores[k - 1]![1] && score >= scores[k + 1]![1]) { bestLag = lag; bestScore = score; break; }
   }
   const peaks = (minGap: number, level: number): number[] => {
     const out: number[] = [];
