@@ -9,7 +9,13 @@ import { searchStickers, STICKER_GROUPS, TEXT_PRESETS, type TextPreset } from "@
 import { VOICE_EFFECT_LABELS } from "@/lib/video-editor-engine";
 import { cn } from "@/lib/utils";
 
+import type { Keyframe, SplitLayout } from "@/lib/effect-engine";
+
+import { CompositionGroup, KeyframeEditor, SplitScreenGroup } from "./EffectPanels";
 import { Chip, Range } from "./ui";
+
+/** Curseur de lecture transmis aux panneaux qui posent des images clés. */
+export type Cursor = { time: number; onSeek: (t: number) => void };
 
 /** Couleurs proposées pour les textes incrustés (contenu de la vidéo, pas thème de l'interface). */
 const TEXT_COLORS = ["#ffffff", "#ffe14d", "#ff5fa8", "#5ad1ff", "#8dff7a", "#111111"];
@@ -23,10 +29,10 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-type Animated = { start: number; end: number; animIn?: ElementAnim; animOut?: ElementAnim; loop?: LoopAnim; motion?: Motion; animated?: boolean };
+type Animated = { start: number; end: number; x: number; y: number; animIn?: ElementAnim; animOut?: ElementAnim; loop?: LoopAnim; motion?: Motion; animated?: boolean; keys?: Keyframe[] };
 
 /** Durée à l'écran, animations d'entrée / sortie / boucle et image clé de fin d'un élément. */
-function Timing({ item, total, text, onPatch }: { item: Animated; total: number; text?: boolean; onPatch: (patch: Partial<Animated>, tag?: string) => void }) {
+function Timing({ item, total, text, cursor, onPatch }: { item: Animated; total: number; text?: boolean; cursor?: Cursor | undefined; onPatch: (patch: Partial<Animated>, tag?: string) => void }) {
   const anims = (Object.keys(ANIM_LABELS) as ElementAnim[]).filter((a) => text || a !== "machine");
   const animIn = item.animIn ?? (item.animated ? "fondu" : "aucune");
   const animOut = item.animOut ?? (item.animated ? "fondu" : "aucune");
@@ -54,14 +60,15 @@ function Timing({ item, total, text, onPatch }: { item: Animated; total: number;
         <Range label="Rotation finale" min={-360} max={360} step={5} value={motion.rot} show={`${motion.rot}°`} onChange={(v) => move({ rot: v })} />
         <p className="text-xs text-muted-foreground">L'élément part de sa position actuelle et atteint ces valeurs à la fin de sa durée. Lancez la lecture pour le voir.</p>
       </Group>
+      {cursor ? <KeyframeEditor item={item} time={cursor.time} onSeek={cursor.onSeek} onKeys={(keys, tag) => onPatch({ keys }, tag)} /> : null}
     </>
   );
 }
 
 export function TextPanel({
-  texts, current, total, onPick, onAdd, onPatch, onDelete,
+  texts, current, total, cursor, onPick, onAdd, onPatch, onDelete,
 }: {
-  texts: Overlay[]; current: Overlay | null; total: number; onPick: (id: string) => void; onAdd: (preset: TextPreset) => void;
+  texts: Overlay[]; current: Overlay | null; total: number; cursor?: Cursor; onPick: (id: string) => void; onAdd: (preset: TextPreset) => void;
   onPatch: (patch: Partial<Overlay>, tag?: string) => void; onDelete: () => void;
 }) {
   return (
@@ -113,7 +120,7 @@ export function TextPanel({
             <Range label="Taille" min={20} max={200} step={2} value={current.size} show={`${Math.round(current.size)}`} onChange={(v) => onPatch({ size: v }, "size")} />
             <Range label="Rotation" min={-180} max={180} step={1} value={current.rotation ?? 0} show={`${current.rotation ?? 0}°`} onChange={(v) => onPatch({ rotation: v }, "rot")} />
           </Group>
-          <Timing item={current} total={total} text onPatch={onPatch} />
+          <Timing item={current} total={total} text cursor={cursor} onPatch={onPatch} />
           <Chip onClick={onDelete}><Trash2 className="mr-1 inline size-4" />Supprimer ce texte</Chip>
           <p className="text-xs text-muted-foreground">Touchez le texte dans l'aperçu pour le déplacer ; tirez la poignée dorée pour l'agrandir.</p>
         </>
@@ -123,9 +130,9 @@ export function TextPanel({
 }
 
 export function StickerPanel({
-  current, total, favorites, onToggleFavorite, onAdd, onImport, onPatch, onDelete,
+  current, total, cursor, favorites, onToggleFavorite, onAdd, onImport, onPatch, onDelete,
 }: {
-  current: Overlay | null; total: number; favorites: ReadonlySet<string>; onToggleFavorite: (char: string) => void; onAdd: (char: string) => void;
+  current: Overlay | null; total: number; cursor?: Cursor; favorites: ReadonlySet<string>; onToggleFavorite: (char: string) => void; onAdd: (char: string) => void;
   onImport: () => void; onPatch: (patch: Partial<Overlay>, tag?: string) => void; onDelete: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -157,7 +164,7 @@ export function StickerPanel({
             <Range label="Taille" min={30} max={320} step={2} value={current.size} show={`${Math.round(current.size)}`} onChange={(v) => onPatch({ size: v }, "size")} />
             <Range label="Rotation" min={-180} max={180} step={1} value={current.rotation ?? 0} show={`${current.rotation ?? 0}°`} onChange={(v) => onPatch({ rotation: v }, "rot")} />
           </Group>
-          <Timing item={current} total={total} onPatch={onPatch} />
+          <Timing item={current} total={total} cursor={cursor} onPatch={onPatch} />
           <Chip onClick={onDelete}><Trash2 className="mr-1 inline size-4" />Supprimer ce sticker</Chip>
         </>
       ) : null}
@@ -166,9 +173,10 @@ export function StickerPanel({
 }
 
 export function LayerPanel({
-  layers, current, total, canSplit, onPick, onImport, onPatch, onOrder, onToMain, onSplit, onDelete,
+  layers, current, total, canSplit, cursor, visible, onChroma, onSplitScreen, onPick, onImport, onPatch, onOrder, onToMain, onSplit, onDelete,
 }: {
-  layers: MediaLayer[]; current: MediaLayer | null; total: number; canSplit: boolean; onPick: (id: string) => void; onImport: () => void;
+  layers: MediaLayer[]; current: MediaLayer | null; total: number; canSplit: boolean; cursor: Cursor; visible: number;
+  onChroma: (on: boolean) => void; onSplitScreen: (layout: SplitLayout) => void; onPick: (id: string) => void; onImport: () => void;
   onPatch: (patch: Partial<MediaLayer>, tag?: string) => void; onOrder: (dir: -1 | 1) => void; onToMain: () => void; onSplit: () => void; onDelete: () => void;
 }) {
   const rank = current ? layers.findIndex((l) => l.id === current.id) : -1;
@@ -180,6 +188,7 @@ export function LayerPanel({
           {layers.map((l) => <Chip key={l.id} active={l.id === current?.id} onClick={() => onPick(l.id)}><span className="inline-block max-w-28 truncate align-bottom">{l.name}</span></Chip>)}
         </div>
       ) : <p className="text-sm text-muted-foreground">La superposition est placée à la position du curseur de lecture, au-dessus de la vidéo principale.</p>}
+      {layers.length ? <SplitScreenGroup available={visible} onSplit={onSplitScreen} /> : null}
       {current ? (
         <>
           <Group title="Réglages">
@@ -196,7 +205,8 @@ export function LayerPanel({
               <Chip onClick={onToMain}>Mettre sur la piste principale</Chip>
             </div>
           </Group>
-          <Timing item={current} total={total} onPatch={onPatch} />
+          <CompositionGroup layer={current} onPatch={onPatch} onChroma={onChroma} />
+          <Timing item={current} total={total} cursor={cursor} onPatch={onPatch} />
           <Chip onClick={onDelete}><Trash2 className="mr-1 inline size-4" />Supprimer cette superposition</Chip>
           <p className="text-xs text-muted-foreground">Touchez l'élément dans l'aperçu pour le déplacer ; tirez la poignée dorée pour le redimensionner.</p>
         </>

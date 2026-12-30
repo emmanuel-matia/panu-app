@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  ArrowLeft, ArrowLeftRight, ChevronLeft, ChevronRight, Copy, Crop, Gauge, Image as ImageIcon, Layers, Maximize, Music, Pause, Play, Plus,
+  ArrowLeft, ArrowLeftRight, ChevronLeft, ChevronRight, Copy, Crop, Gauge, Image as ImageIcon, Layers, LayoutTemplate, Maximize, Music, Pause, Play, Plus,
   Redo2, Rows3, Scissors, SlidersHorizontal, Smile, Sparkles, Star, Trash2, Type, Undo2, Upload, Volume2, Wand2, X, ZoomIn, ZoomOut, type LucideIcon,
 } from "lucide-react";
 
 import { useAuth } from "@/hooks/useAuth";
 import { usePaymentAccess } from "@/hooks/usePaymentAccess";
 import { canExportClean } from "@/lib/watermark-rules";
-import { listDrafts, saveDraft } from "@/lib/create-drafts";
+import { deleteDraft, listDrafts, saveDraft, type CreationDraft } from "@/lib/create-drafts";
+import { buildDemoProject } from "@/lib/effect-demo";
+import { DEFAULT_CHROMA, keyframePose, slotPlacement, splitSlots, upsertKey, type SplitLayout } from "@/lib/effect-engine";
+import { fillTemplate, templateSlots, type SlotMedia, type TemplateSlot } from "@/lib/montage-template";
 import {
-  clampClipTrim, clipLength, clipToLayer, commit, duplicateClip, EFFECT_CATEGORIES, EFFECT_CATEGORY_LABELS, EFFECT_LABELS, elementBox,
+  clampClipTrim, clipLength, clipToLayer, commit, duplicateClip, EFFECT_CATEGORIES, EFFECT_CATEGORY_LABELS, EFFECT_LABELS, elementBox, elementPose, freezeAt,
   emptyProject, exportBlocker, FILTER_LABELS, FIT_LABELS, FORMAT_IDS, FORMATS, frameSize, hitTest, layerToClip, locate, MAX_MONTAGE_SECONDS,
   MIN_CLIP, MOTION_PRESETS, moveClip, NEUTRAL_ADJUST, newClip, packMontage, PHOTO_MAX_SECONDS, QUALITIES, redo, removeClip, reorderClip, SPEEDS,
   splitAt, splitLayer, splitSpan, splitTrack, totalLength, trackEnd, TRANSITION_LABELS, TRANSITION_MAX, TRANSITION_MIN, transitionLength, undo,
@@ -26,12 +29,13 @@ import { resolveVideoMime, VIDEO_MAX_BYTES } from "@/lib/video-rules";
 import { FX_BY_ID, fxNeeds, newFxSpan, STUDIO_FAV_KEY } from "@/lib/fx-library";
 import { takeStudioHandoff } from "@/lib/studio-handoff";
 
+import { TemplatePanel, TemplateStart } from "./studio/EffectPanels";
 import { FxLibrary } from "./studio/FxLibrary";
 import { AudioPanel, CoverPanel, LayerPanel, StickerPanel, TextPanel } from "./studio/panels";
 import { Timeline, type Pick, type RowId } from "./studio/Timeline";
 import { Chip, clock, Range } from "./studio/ui";
 
-type ToolId = "bibliotheque" | "couper" | "vitesse" | "volume" | "zoom" | "transitions" | "effets" | "filtres" | "texte" | "stickers" | "superposition" | "audio" | "couverture" | "format";
+type ToolId = "bibliotheque" | "couper" | "vitesse" | "volume" | "zoom" | "transitions" | "effets" | "filtres" | "texte" | "stickers" | "superposition" | "audio" | "couverture" | "format" | "modele";
 const TOOLS: { id: ToolId; label: string; icon: LucideIcon; simple?: true }[] = [
   { id: "bibliotheque", label: "Effets", icon: Wand2, simple: true },
   { id: "couper", label: "Couper", icon: Scissors, simple: true },
@@ -47,6 +51,7 @@ const TOOLS: { id: ToolId; label: string; icon: LucideIcon; simple?: true }[] = 
   { id: "audio", label: "Audio", icon: Music, simple: true },
   { id: "couverture", label: "Couverture", icon: ImageIcon, simple: true },
   { id: "format", label: "Format", icon: Crop, simple: true },
+  { id: "modele", label: "Modèle", icon: LayoutTemplate },
 ];
 const CLIP_TOOLS: ToolId[] = ["couper", "vitesse", "volume", "zoom", "transitions", "effets", "filtres"];
 
@@ -117,7 +122,7 @@ function FxTile({
 }
 
 /** Studio de montage PANU : timeline multipiste, outils, voix off, couverture et export réel sur l'appareil. */
-export function MontageStudio({ projectId }: { projectId?: string }) {
+export function MontageStudio({ projectId, templateId }: { projectId?: string; templateId?: string }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const { plan } = usePaymentAccess();
@@ -141,7 +146,14 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [peaks, setPeaks] = useState<Record<string, number[]>>({});
   const [title, setTitle] = useState("");
-  const [ready, setReady] = useState(!projectId);
+  const [ready, setReady] = useState(!projectId && !templateId);
+  /** Modèle en cours d'ouverture : le membre remplace ses médias avant d'entrer dans le Studio. */
+  const [tpl, setTpl] = useState<{ project: Project; title: string; slots: TemplateSlot[] } | null>(null);
+  const [fills, setFills] = useState<Map<string, SlotMedia>>(() => new Map());
+  const [tplBusy, setTplBusy] = useState(false);
+  const [tplState, setTplState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [models, setModels] = useState<CreationDraft[]>([]);
+  const [demoBusy, setDemoBusy] = useState(false);
   const [saved, setSaved] = useState<"idle" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -279,6 +291,47 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
       alive = false;
     };
   }, [projectId, userId]);
+
+  /** Vignettes et formes d'onde des médias d'un projet qui vient d'être ouvert (démonstration, modèle). */
+  const showMedia = useCallback((p: Project) => {
+    for (const c of [...p.clips, ...p.layers]) {
+      if (c.kind === "photo") setThumbs((t) => ({ ...t, [c.src]: c.src }));
+      else void videoThumb(c.src).then((d) => d && setThumbs((t) => ({ ...t, [c.src]: d })));
+    }
+    for (const tr of p.tracks) {
+      const file = files.current.get(tr.src);
+      if (file) void readAudioInfo(file).then((info) => info.peaks && setPeaks((k) => ({ ...k, [tr.src]: info.peaks! })));
+    }
+  }, []);
+
+  // Ouverture d'un modèle enregistré sur l'appareil.
+  useEffect(() => {
+    if (!templateId || !userId) return;
+    let alive = true;
+    void listDrafts(userId)
+      .then((rows) => {
+        if (!alive) return;
+        const row = rows.find((r) => r.id === templateId && r.kind === "modele");
+        if (!row) return setError("Ce modèle est introuvable sur cet appareil.");
+        const urls = row.files.map((f) => (f instanceof Blob && f.size > 0 ? URL.createObjectURL(f) : null));
+        const restored = unpackMontage(row.text, (i) => urls[i] ?? null);
+        if (!restored || !restored.clips.length) return setError("Ce modèle ne peut pas être relu.");
+        row.files.forEach((f, i) => { const url = urls[i]; if (url) files.current.set(url, f); });
+        setTpl({ project: restored, title: row.title, slots: templateSlots(restored) });
+        showMedia(restored);
+      })
+      .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : "Modèle illisible."))
+      .finally(() => alive && setReady(true));
+    return () => { alive = false; };
+  }, [templateId, userId, showMedia]);
+
+  // « Mes modèles » de l'écran d'accueil du Studio.
+  useEffect(() => {
+    if (!userId || projectId || templateId) return;
+    let alive = true;
+    void listDrafts(userId).then((rows) => alive && setModels(rows.filter((r) => r.kind === "modele"))).catch(() => undefined);
+    return () => { alive = false; };
+  }, [userId, projectId, templateId, tplState]);
 
   // Moteur : créé quand l'aperçu existe.
   useEffect(() => {
@@ -735,7 +788,8 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
     const item = hit.type === "layer" ? project.layers.find((l) => l.id === hit.id) : project.overlays.find((o) => o.id === hit.id);
     if (!item) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { ...hit, dx: item.x - pt.x, dy: item.y - pt.y };
+    const shown = keyframePose(item.keys, time - item.start) ?? item;
+    drag.current = { ...hit, dx: shown.x - pt.x, dy: shown.y - pt.y };
     select(hit);
   }
   function stageMove(event: PointerEvent<HTMLCanvasElement>) {
@@ -743,8 +797,11 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
     if (!d) return;
     const pt = point(event, event.currentTarget);
     const pos = { x: Math.min(0.98, Math.max(0.02, pt.x + d.dx)), y: Math.min(0.98, Math.max(0.02, pt.y + d.dy)) };
-    if (d.type === "layer") patchLayer(d.id, pos, "pos");
-    else patchOverlay(d.id, pos, "pos");
+    const item = d.type === "layer" ? project.layers.find((l) => l.id === d.id) : project.overlays.find((o) => o.id === d.id);
+    // Avec des images clés, déplacer l'élément pose ou corrige l'image clé de l'instant du curseur.
+    const patch = item?.keys?.length ? { keys: upsertKey(item.keys, time - item.start, pos, item) } : pos;
+    if (d.type === "layer") patchLayer(d.id, patch, "pos");
+    else patchOverlay(d.id, patch, "pos");
   }
   function gripDown(event: PointerEvent<HTMLSpanElement>) {
     const canvas = canvasRef.current;
@@ -763,6 +820,113 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
     const f = Math.hypot(event.clientX - g.cx, event.clientY - g.cy) / g.d0;
     if (layer) patchLayer(layer.id, { width: Math.min(1.5, Math.max(0.08, g.base * f)) }, "w");
     else if (overlay) patchOverlay(overlay.id, { size: Math.round(Math.min(320, Math.max(20, g.base * f))) }, "size");
+  }
+
+  /** Arrêt sur image : l'image affichée devient une photo de 2 s insérée à la position du curseur. */
+  async function freezeFrame() {
+    const engine = engineRef.current;
+    if (!engine || !clip || clip.kind !== "video") return;
+    stopPlayback();
+    await engine.preview(time);
+    const blob = await engine.grabFrame();
+    if (!blob) return setError("L'image de cet instant ne peut pas être lue.");
+    const url = register(new File([blob], `arret-sur-image-${Math.round(time * 10) / 10}s.jpg`, { type: "image/jpeg" }));
+    setThumbs((t) => ({ ...t, [url]: url }));
+    const still = { ...newClip(crypto.randomUUID(), url, "Arrêt sur image", 0, "photo"), end: 2, filter: clip.filter, adjust: { ...clip.adjust }, keep: true };
+    apply((p) => ({ ...p, clips: freezeAt(p.clips, time, crypto.randomUUID(), still) ?? p.clips }));
+  }
+
+  /** Écran partagé : les superpositions visibles au curseur remplissent les cases, dans l'ordre des calques. */
+  function splitScreen(layout: SplitLayout) {
+    const cells = splitSlots(layout);
+    const ids = visibleLayers.slice(0, cells.length).map((l) => l.id);
+    if (ids.length < cells.length) return;
+    apply((p) => ({
+      ...p,
+      layers: p.layers.map((l) => {
+        const cell = cells[ids.indexOf(l.id)];
+        if (!cell) return l;
+        const { keys: _k, mask: _m, ...rest } = l;
+        return { ...rest, ...slotPlacement(cell, size.w, size.h), rotation: 0, cover: true };
+      }),
+    }));
+  }
+
+  function setChroma(on: boolean) {
+    if (!layer) return;
+    apply((p) => ({ ...p, layers: p.layers.map((l) => {
+      if (l.id !== layer.id) return l;
+      const { chroma: _c, ...rest } = l;
+      return on ? { ...rest, chroma: { ...DEFAULT_CHROMA } } : rest;
+    }) }));
+  }
+
+  function keepMedia(src: string, keep: boolean) {
+    const mark = <T extends { src: string; keep?: boolean }>(m: T): T => {
+      if (m.src !== src) return m;
+      const { keep: _k, ...rest } = m;
+      return (keep ? { ...rest, keep: true } : rest) as T;
+    };
+    apply((p) => ({ ...p, clips: p.clips.map(mark), layers: p.layers.map(mark) }));
+  }
+
+  async function saveTemplate() {
+    if (!userId || !project.clips.length) return;
+    setTplState("saving");
+    try {
+      const { stored, sources } = packMontage(project);
+      const list = sources.map((src) => files.current.get(src));
+      if (list.some((f) => !f)) throw new Error("Un média du projet est introuvable.");
+      await saveDraft({ id: crypto.randomUUID(), userId, kind: "modele", title: title.trim() || "Modèle sans titre", text: JSON.stringify(stored), files: list as File[], updatedAt: Date.now() });
+      setTplState("saved");
+    } catch {
+      setTplState("error");
+    }
+  }
+
+  async function openDemo() {
+    setDemoBusy(true);
+    setError(null);
+    try {
+      const demo = await buildDemoProject(register, () => crypto.randomUUID());
+      setTitle("Démonstration PANU Effect Studio");
+      setHist({ past: [], present: demo, future: [] });
+      showMedia(demo);
+      setAdvanced(true);
+      localStorage.setItem(MODE_KEY, "avance");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Le projet de démonstration n'a pas pu être créé.");
+    } finally {
+      setDemoBusy(false);
+    }
+  }
+
+  async function pickSlot(slot: TemplateSlot, file: File) {
+    const isImage = file.type.startsWith("image/");
+    if ((!isImage && !resolveVideoMime(file)) || file.size === 0 || file.size > MEDIA_MAX_BYTES) return setError(`Non ajouté (format illisible ou fichier trop lourd) : ${file.name}`);
+    setTplBusy(true);
+    setError(null);
+    const url = register(file);
+    try {
+      const kind = isImage ? "photo" as const : "video" as const;
+      const info = await readMediaSize(url, kind);
+      const duration = kind === "video" ? (info.duration > 0 ? info.duration : await readVideoDuration(url)) : 0;
+      if (kind === "video" && (!Number.isFinite(duration) || duration < MIN_CLIP)) throw new Error("durée");
+      setFills((m) => new Map(m).set(slot.src, { src: url, name: file.name, kind, duration, aspect: info.w / info.h }));
+    } catch {
+      setError(`Ce média ne peut pas être lu : ${file.name}`);
+    } finally {
+      setTplBusy(false);
+    }
+  }
+
+  function openTemplate() {
+    if (!tpl) return;
+    const filled = fillTemplate(tpl.project, fills);
+    setTitle(tpl.title);
+    setHist({ past: [], present: filled, future: [] });
+    showMedia(filled);
+    setTpl(null);
   }
 
   async function exportVideo() {
@@ -818,7 +982,13 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
   const text = overlay && overlay.kind !== "sticker" ? overlay : null;
   const box = pick && pick.type !== "track" && pick.type !== "fx" && !playing ? elementBox(project, { type: pick.type, id: pick.id }) : null;
   const boxItem = layer ?? overlay;
-  const boxShown = box && boxItem && time >= boxItem.start && time <= boxItem.end ? box : null;
+  const boxPose = boxItem ? elementPose(boxItem, time) : null;
+  const boxShown = box && boxItem && boxPose && time >= boxItem.start && time <= boxItem.end
+    ? { ...box, x: box.x + boxPose.dx, y: box.y + boxPose.dy, hw: box.hw * boxPose.scale, hh: box.hh * boxPose.scale, rotation: box.rotation + boxPose.rot } : null;
+  const cursor = { time, onSeek: seek };
+  const visibleLayers = project.layers.filter((l) => time >= l.start && time <= l.end);
+  const slots = templateSlots(project);
+  const fixedMedia = [...project.clips, ...project.layers].filter((m) => m.keep).filter((m, i, list) => list.findIndex((x) => x.src === m.src) === i).map((m) => ({ src: m.src, name: m.name }));
   const ratio = size.w / size.h;
   const effects = (Object.keys(EFFECT_CATEGORIES) as Exclude<VisualEffect, "aucun">[]).filter((e) =>
     fxCategory === "toutes" ? true : fxCategory === "favoris" ? favorites.has(`fx:${e}`) : EFFECT_CATEGORIES[e].includes(fxCategory));
@@ -830,6 +1000,16 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
 
   if (!ready) {
     return <div className="welcome-night flex min-h-dvh items-center justify-center bg-background text-sm text-muted-foreground">Ouverture du projet…</div>;
+  }
+
+  if (tpl) {
+    return (
+      <TemplateStart
+        title={tpl.title} slots={tpl.slots} thumbs={thumbs} busy={tplBusy} error={error}
+        chosen={Object.fromEntries([...fills].map(([src, m]) => [src, m.name]))}
+        onPick={(slot, file) => void pickSlot(slot, file)} onOpen={openTemplate} onBack={() => void navigate({ to: "/creer/montage" })}
+      />
+    );
   }
 
   if (!hasClips) {
@@ -861,6 +1041,36 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
           <p className="text-xs text-muted-foreground">
             Vous pouvez choisir plusieurs fichiers à la fois. Le projet reste sur cet appareil et se retrouve dans « Mes projets ».
           </p>
+          <section aria-label="PANU Effect Studio" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <h2 className="text-base font-bold">PANU <span className="text-brand">Effect Studio</span></h2>
+            <p className="text-sm text-muted-foreground">Calques, images clés, fond vert, masques, modes de fusion, écran partagé, transitions et modèles réutilisables : ouvrez un projet déjà monté pour les découvrir, puis modifiez-le.</p>
+            <button type="button" disabled={demoBusy} onClick={() => void openDemo()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-muted text-sm font-semibold disabled:opacity-60">
+              <Sparkles className="size-4" /> {demoBusy ? "Création du projet…" : "Ouvrir le projet de démonstration"}
+            </button>
+          </section>
+          {models.length ? (
+            <section aria-label="Mes modèles" className="space-y-2">
+              <h2 className="text-base font-bold">Mes modèles</h2>
+              <ul className="space-y-2">
+                {models.map((m) => {
+                  const p = unpackMontage(m.text, (i) => `fichier-${i}`);
+                  const n = p ? templateSlots(p).length : 0;
+                  return (
+                    <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-2xl bg-card p-3">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold">{m.title || "Modèle sans titre"}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{n} média{n > 1 ? "s" : ""} à remplacer · {p ? `${Math.round(totalLength(p.clips))} s` : "illisible"}</span>
+                      </span>
+                      <Link to="/creer/montage" search={{ modele: m.id }} className="flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">Utiliser ce modèle</Link>
+                      <button type="button" aria-label={`Supprimer le modèle ${m.title || "sans titre"}`} onClick={() => { if (userId) void deleteDraft(userId, m.id).then(() => setModels((list) => list.filter((x) => x.id !== m.id))); }} className="flex size-11 items-center justify-center rounded-full bg-muted">
+                        <Trash2 className="size-4" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
         </div>
       </div>
     );
@@ -1053,6 +1263,7 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
                   <Chip disabled={index === 0} onClick={() => { apply((p) => ({ ...p, clips: removeClip(moveClip(p.clips, index, -1), -1) })); setSel(index - 1); }}><ChevronLeft className="inline size-4" />Avancer</Chip>
                   <Chip disabled={index >= project.clips.length - 1} onClick={() => { apply((p) => ({ ...p, clips: removeClip(moveClip(p.clips, index, 1), -1) })); setSel(index + 1); }}>Reculer<ChevronRight className="inline size-4" /></Chip>
                   <Chip disabled={project.clips.length < 2} onClick={() => void clipToOverlay()}><Layers className="mr-1 inline size-4" />Mettre en superposition</Chip>
+                  {clip.kind === "video" ? <Chip onClick={() => void freezeFrame()}><Pause className="mr-1 inline size-4" />Arrêt sur image</Chip> : null}
                   <Chip onClick={() => { stopPlayback(); apply((p) => ({ ...p, clips: removeClip(p.clips, index) })); setSel(Math.max(0, index - 1)); }}><Trash2 className="mr-1 inline size-4" />Supprimer</Chip>
                 </div>
                 {clip.kind === "photo" ? (
@@ -1174,14 +1385,14 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
 
             {tool === "texte" ? (
               <TextPanel
-                texts={texts} current={text} total={total} onPick={(id) => setPick({ type: "overlay", id })} onAdd={addText}
+                texts={texts} current={text} total={total} cursor={cursor} onPick={(id) => setPick({ type: "overlay", id })} onAdd={addText}
                 onPatch={(patch, tag) => text && patchOverlay(text.id, patch, tag)} onDelete={deleteSelection}
               />
             ) : null}
 
             {tool === "stickers" ? (
               <StickerPanel
-                current={sticker} total={total} favorites={favorites} onToggleFavorite={(c) => toggleFavorite(`stk:${c}`)} onAdd={addSticker}
+                current={sticker} total={total} cursor={cursor} favorites={favorites} onToggleFavorite={(c) => toggleFavorite(`stk:${c}`)} onAdd={addSticker}
                 onImport={() => { layerWidth.current = 0.25; layerInput.current?.click(); }}
                 onPatch={(patch, tag) => sticker && patchOverlay(sticker.id, patch, tag)} onDelete={deleteSelection}
               />
@@ -1189,7 +1400,8 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
 
             {tool === "superposition" ? (
               <LayerPanel
-                layers={project.layers} current={layer} total={total} canSplit={canSplit} onPick={(id) => setPick({ type: "layer", id })}
+                layers={project.layers} current={layer} total={total} canSplit={canSplit} cursor={cursor} visible={visibleLayers.length}
+                onChroma={setChroma} onSplitScreen={splitScreen} onPick={(id) => setPick({ type: "layer", id })}
                 onImport={() => { layerWidth.current = 0.45; layerInput.current?.click(); }}
                 onPatch={(patch, tag) => layer && patchLayer(layer.id, patch, tag)}
                 onOrder={(dir) => layer && apply((p) => ({ ...p, layers: moveClip(p.layers, p.layers.findIndex((l) => l.id === layer.id), dir) }))}
@@ -1213,6 +1425,13 @@ export function MontageStudio({ projectId }: { projectId?: string }) {
                 onImport={() => coverInput.current?.click()}
                 onTitle={(t) => apply((p) => (p.cover ? { ...p, cover: { ...p.cover, title: t } } : p), "cover-title")}
                 onClear={() => apply((p) => { const { cover: _removed, ...rest } = p; return rest; })}
+              />
+            ) : null}
+
+            {tool === "modele" ? (
+              <TemplatePanel
+                title={title} slots={slots} fixed={fixedMedia} thumbs={thumbs} state={tplState}
+                onTitle={(t) => { setTitle(t); setTplState("idle"); }} onKeep={keepMedia} onSave={() => void saveTemplate()}
               />
             ) : null}
 

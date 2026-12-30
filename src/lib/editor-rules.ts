@@ -1,14 +1,15 @@
 /** Règles pures du montage vidéo et de la retouche photo PANU (aucune dépendance navigateur). */
+import { cleanKeys, keyframePose, shiftKeys, type Blend, type Chroma, type Keyframe, type MaskShape } from "./effect-engine";
 import { cleanFxSpans, type FxSpan } from "./fx-library";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3] as const;
 export const MIN_CLIP = 0.3;
 export const TRANSITION_SECONDS = 0.5;
 
-export type Transition = "aucune" | "fondu" | "glissement" | "glissement-haut" | "zoom" | "rotation" | "flash";
+export type Transition = "aucune" | "fondu" | "glissement" | "glissement-haut" | "zoom" | "rotation" | "flash" | "balayage" | "masque" | "flou" | "glitch";
 export const TRANSITION_LABELS: Record<Transition, string> = {
   aucune: "Aucune", fondu: "Fondu enchaîné", glissement: "Glissement", "glissement-haut": "Glissement vertical",
-  zoom: "Zoom", rotation: "Rotation", flash: "Flash",
+  zoom: "Zoom", rotation: "Rotation", flash: "Flash", balayage: "Balayage", masque: "Masque en cercle", flou: "Flou", glitch: "Glitch",
 };
 export type VisualEffect =
   | "aucun" | "vignette" | "lignes" | "lueur" | "miroir" | "grain" | "secousse"
@@ -96,6 +97,8 @@ export interface Clip {
   filterAmount?: number;
   /** Durée de la transition d'entrée (absente = TRANSITION_SECONDS). */
   transitionSeconds?: number;
+  /** Média fixe d'un modèle : il n'est pas proposé au remplacement. */
+  keep?: boolean;
 }
 
 export function transitionLength(c: Pick<Clip, "transitionSeconds">): number {
@@ -300,7 +303,7 @@ export function aspectSize(aspect: PhotoAspect, srcW: number, srcH: number, maxS
   return ratio >= 1 ? { w: maxSide, h: Math.round(maxSide / ratio) } : { w: Math.round(maxSide * ratio), h: maxSide };
 }
 
-export type VoiceEffect = "aucun" | "grave" | "aigue" | "robot" | "echo" | "radio";
+export type VoiceEffect = "aucun" | "grave" | "aigue" | "robot" | "echo" | "radio" | "reverb";
 
 export type TextFont = "moderne" | "serif" | "machine" | "manuscrit" | "impact";
 export const FONT_LABELS: Record<TextFont, string> = {
@@ -348,6 +351,8 @@ export interface Overlay {
   animOut?: ElementAnim;
   loop?: LoopAnim;
   motion?: Motion;
+  /** Images clés (position, taille, rotation, opacité) ; absentes = élément fixe. */
+  keys?: Keyframe[];
 }
 
 /** Photo ou vidéo posée au-dessus de la vidéo principale. L'ordre du tableau est l'ordre des calques. */
@@ -375,11 +380,25 @@ export interface MediaLayer {
   animOut?: ElementAnim;
   loop?: LoopAnim;
   motion?: Motion;
+  keys?: Keyframe[];
+  /** Fond vert : couleur rendue transparente. */
+  chroma?: Chroma;
+  /** Mode de fusion avec les images du dessous (absent = normal). */
+  blend?: Blend;
+  /** Forme de découpe (absente = aucune). */
+  mask?: MaskShape;
+  /** Le média couvre une boîte de proportions `aspect` (écran partagé) au lieu de garder les siennes. */
+  cover?: boolean;
+  /** Flou 0 – 1 et lueur 0 – 1 du calque. */
+  blur?: number;
+  glow?: number;
+  /** Média fixe d'un modèle : il n'est pas proposé au remplacement. */
+  keep?: boolean;
 }
 
 /** Position animée d'un élément au temps t : opacité, décalage (fraction du cadre), échelle, rotation, part du texte affichée. */
 export function elementPose(
-  e: { start: number; end: number; animIn?: ElementAnim; animOut?: ElementAnim; loop?: LoopAnim; animated?: boolean; motion?: Motion }, t: number,
+  e: { start: number; end: number; animIn?: ElementAnim; animOut?: ElementAnim; loop?: LoopAnim; animated?: boolean; motion?: Motion; keys?: Keyframe[]; x?: number; y?: number }, t: number,
 ): { alpha: number; dx: number; dy: number; scale: number; rot: number; chars: number } {
   const pose = { alpha: 1, dx: 0, dy: 0, scale: 1, rot: 0, chars: 1 };
   if (t < e.start || t > e.end) return { ...pose, alpha: 0 };
@@ -410,6 +429,14 @@ export function elementPose(
     pose.dy += e.motion.dy * p;
     pose.scale *= 1 + (e.motion.scale - 1) * p;
     pose.rot += e.motion.rot * p;
+  }
+  const key = keyframePose(e.keys, k);
+  if (key) {
+    pose.dx += key.x - (e.x ?? key.x);
+    pose.dy += key.y - (e.y ?? key.y);
+    pose.scale *= key.scale;
+    pose.rot += key.rot;
+    pose.alpha *= key.opacity;
   }
   return pose;
 }
@@ -496,7 +523,29 @@ export function resizeSpan(start: number, end: number, edge: "start" | "end", to
 /** Coupe un élément posé sur la timeline au temps t ; null si la coupe est trop près d'un bord. */
 export function splitSpan<T extends { id: string; start: number; end: number }>(item: T, t: number, newId: string): [T, T] | null {
   if (t - item.start < MIN_CLIP || item.end - t < MIN_CLIP) return null;
-  return [{ ...item, end: t }, { ...item, id: newId, start: t }];
+  const keys = (item as { keys?: Keyframe[] }).keys;
+  const tail = { ...item, id: newId, start: t };
+  // Les images clés de la seconde moitié restent calées sur les mêmes instants du montage.
+  return [{ ...item, end: t }, keys?.length ? { ...tail, keys: shiftKeys(keys, t - item.start) } : tail];
+}
+
+/** Arrêt sur image : coupe la séquence au temps t et insère la photo `still` (image de cet instant) entre les deux moitiés. */
+export function freezeAt(clips: readonly Clip[], t: number, newId: string, still: Clip): Clip[] | null {
+  const at = locate(clips, t);
+  if (!at) return null;
+  const c = clips[at.index]!;
+  if (c.kind !== "video") return null;
+  const len = clipLength(c);
+  const out = [...clips];
+  if (at.local < MIN_CLIP) out.splice(at.index, 0, still);
+  else if (len - at.local < MIN_CLIP) out.splice(at.index + 1, 0, still);
+  else {
+    const cut = splitAt(clips, t, newId);
+    if (cut.length === clips.length) return null;
+    cut.splice(at.index + 1, 0, still);
+    return cut;
+  }
+  return out;
 }
 
 export interface AudioTrack {
@@ -685,12 +734,20 @@ export function unpackMontage(text: string, urlOf: (file: number) => string | nu
   const layers: MediaLayer[] = [];
   for (const { file, ...rest } of s.layers ?? []) {
     const src = urlOf(file);
-    if (src) layers.push({ ...rest, src });
+    if (!src) continue;
+    const { keys: _k, ...layer } = rest;
+    const keys = cleanKeys(rest.keys);
+    layers.push({ ...layer, src, ...(keys.length ? { keys } : {}) });
   }
+  const overlays: Overlay[] = (s.overlays ?? []).map((o) => {
+    const { keys: _k, ...rest } = o;
+    const keys = cleanKeys(o.keys);
+    return keys.length ? { ...rest, keys } : rest;
+  });
   const fit: FitMode = s.fit && s.fit in FIT_LABELS ? s.fit : "remplir";
   const coverSrc = s.cover?.file !== undefined ? urlOf(s.cover.file) : null;
   return {
-    format: s.format, fit, clips: removeClip(clips, -1), overlays: s.overlays ?? [], tracks, layers,
+    format: s.format, fit, clips: removeClip(clips, -1), overlays, tracks, layers,
     originalVolume: typeof s.originalVolume === "number" ? s.originalVolume : 1,
     ...(s.quality && QUALITIES.includes(s.quality) ? { quality: s.quality } : {}),
     ...(s.cover ? { cover: { time: s.cover.time, title: s.cover.title ?? "", ...(coverSrc ? { src: coverSrc } : {}) } } : {}),

@@ -5,6 +5,7 @@ import {
   totalLength, trackEnd, trackGain, transitionLength,
   type AudioTrack, type Clip, type Cover, type MediaLayer, type Overlay, type Project, type VoiceEffect,
 } from "./editor-rules";
+import { applyChroma, BLEND_OPS, coverCrop, maskPoints } from "./effect-engine";
 import { activeFx, FX_BY_ID, fxNeeds } from "./fx-library";
 import { drawFx, type FxTrack } from "./fx-render";
 import { fxTracker } from "./fx-tracker";
@@ -13,7 +14,7 @@ import { VIDEO_MAX_BYTES } from "./video-rules";
 export type { AudioTrack, Overlay, Project, VoiceEffect };
 
 export const VOICE_EFFECT_LABELS: Record<VoiceEffect, string> = {
-  aucun: "Naturelle", grave: "Grave", aigue: "Aiguë", robot: "Robot", echo: "Écho", radio: "Radio",
+  aucun: "Naturelle", grave: "Grave", aigue: "Aiguë", robot: "Robot", echo: "Écho", radio: "Radio", reverb: "Réverbération",
 };
 
 interface Source {
@@ -86,17 +87,68 @@ function drawOverlay(ctx: CanvasRenderingContext2D, o: Overlay, t: number, W: nu
   ctx.restore();
 }
 
+/** Tampons du fond vert, un par calque ; une photo n'est retraitée que si ses réglages changent. */
+const keyed = new Map<string, { canvas: HTMLCanvasElement; sign: string }>();
+const CHROMA_SIDE = 480;
+
+function chromaSource(l: MediaLayer, src: Source, crop: { sx: number; sy: number; sw: number; sh: number }): CanvasImageSource | null {
+  const c = l.chroma;
+  if (!c || typeof document === "undefined") return null;
+  const k = Math.min(1, CHROMA_SIDE / Math.max(crop.sw, crop.sh));
+  const w = Math.max(2, Math.round(crop.sw * k));
+  const h = Math.max(2, Math.round(crop.sh * k));
+  let entry = keyed.get(l.id);
+  if (!entry) {
+    entry = { canvas: document.createElement("canvas"), sign: "" };
+    keyed.set(l.id, entry);
+    if (keyed.size > 12) keyed.delete(keyed.keys().next().value!);
+  }
+  const sign = `${l.src}|${c.color}|${c.tolerance}|${c.softness}|${w}x${h}|${l.cover ? l.aspect : 0}`;
+  if (l.kind === "photo" && entry.sign === sign) return entry.canvas;
+  const cv = entry.canvas;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const cx = cv.getContext("2d", { willReadFrequently: true });
+  if (!cx) return null;
+  try {
+    cx.clearRect(0, 0, w, h);
+    cx.drawImage(src.el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
+    const img = cx.getImageData(0, 0, w, h);
+    applyChroma(img.data, c);
+    cx.putImageData(img, 0, 0);
+  } catch {
+    return null;
+  }
+  entry.sign = sign;
+  return cv;
+}
+
 function drawLayer(ctx: CanvasRenderingContext2D, l: MediaLayer, src: Source, t: number, W: number, H: number) {
   const pose = elementPose(l, t);
   if (pose.alpha <= 0 || !src.w || !src.h) return;
   const w = l.width * W;
   const h = w / (l.aspect || src.w / src.h);
+  const crop = l.cover ? coverCrop(src.w, src.h, l.aspect || 1) : { sx: 0, sy: 0, sw: src.w, sh: src.h };
   ctx.save();
   ctx.globalAlpha = pose.alpha * l.opacity;
+  if (l.blend && l.blend !== "normal") ctx.globalCompositeOperation = BLEND_OPS[l.blend];
   ctx.translate((l.x + pose.dx) * W, (l.y + pose.dy) * H);
   ctx.rotate(((l.rotation + pose.rot) * Math.PI) / 180);
   ctx.scale(pose.scale, pose.scale);
-  ctx.drawImage(src.el, -w / 2, -h / 2, w, h);
+  const mask = l.mask && l.mask !== "aucun" ? maskPoints(l.mask) : null;
+  if (!mask && l.glow) {
+    ctx.shadowColor = "rgba(255,225,140,0.95)";
+    ctx.shadowBlur = (l.glow * 60 * W) / 720;
+  }
+  if (mask) {
+    ctx.beginPath();
+    mask.forEach(([mx, my], i) => (i ? ctx.lineTo(-w / 2 + mx * w, -h / 2 + my * h) : ctx.moveTo(-w / 2 + mx * w, -h / 2 + my * h)));
+    ctx.closePath();
+    ctx.clip();
+  }
+  if (l.blur) ctx.filter = `blur(${((l.blur * 24 * W) / 720).toFixed(1)}px)`;
+  const cut = chromaSource(l, src, crop);
+  if (cut) ctx.drawImage(cut, -w / 2, -h / 2, w, h);
+  else ctx.drawImage(src.el, crop.sx, crop.sy, crop.sw, crop.sh, -w / 2, -h / 2, w, h);
   ctx.restore();
 }
 
@@ -227,7 +279,14 @@ export function drawFrame(
     if (inTransition && prev) ctx.drawImage(prev, 0, 0, W, H);
     ctx.save();
     if (inTransition) {
-      if (clip.transition === "fondu" || clip.transition === "zoom" || clip.transition === "rotation") ctx.globalAlpha = tr;
+      if (clip.transition === "fondu" || clip.transition === "zoom" || clip.transition === "rotation" || clip.transition === "flou") ctx.globalAlpha = tr;
+      if (clip.transition === "glitch") ctx.globalAlpha = tr > 0.5 || Math.sin(t * 90) > 0 ? 1 : 0.15;
+      if (clip.transition === "balayage" || clip.transition === "masque") {
+        ctx.beginPath();
+        if (clip.transition === "balayage") ctx.rect(0, 0, W * tr, H);
+        else ctx.arc(W / 2, H / 2, Math.hypot(W, H) * 0.5 * tr, 0, Math.PI * 2);
+        ctx.clip();
+      }
       if (clip.transition === "glissement") ctx.translate((1 - tr) * W, 0);
       if (clip.transition === "glissement-haut") ctx.translate(0, (1 - tr) * H);
       if (clip.transition === "rotation") {
@@ -254,6 +313,7 @@ export function drawFrame(
     const extraCss = [
       fx === "flou" ? `blur(${((8 * k * W) / 720).toFixed(1)}px)` : "",
       fx === "cinema" ? "contrast(1.1) saturate(0.9)" : "",
+      inTransition && clip.transition === "flou" ? `blur(${(((1 - tr) * 22 * W) / 720).toFixed(1)}px)` : "",
     ].filter(Boolean).join(" ");
     const amount = Math.min(1, Math.max(0, clip.filterAmount ?? 1));
     ctx.save();
@@ -282,6 +342,7 @@ export function drawFrame(
     drawEffect(ctx, fx, t, W, H, k);
     ctx.restore();
     if (fx === "glitch") drawGlitch(ctx, t, W, H, k);
+    if (inTransition && clip.transition === "glitch") drawGlitch(ctx, t, W, H, 1 - tr);
     if (inTransition && clip.transition === "flash") {
       ctx.fillStyle = `rgba(255,255,255,${1 - tr})`;
       ctx.fillRect(0, 0, W, H);
@@ -324,6 +385,25 @@ function buildVoiceChain(ac: AudioContext, input: AudioNode, effect: VoiceEffect
     delay.connect(fb);
     fb.connect(delay);
     delay.connect(out);
+    return out;
+  }
+  if (effect === "reverb") {
+    // Réverbération : réponse impulsionnelle calculée ici (bruit décroissant), aucun fichier externe.
+    const len = Math.floor(ac.sampleRate * 2.2);
+    const impulse = ac.createBuffer(2, len, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = impulse.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (rnd(i * 2 + ch) * 2 - 1) * (1 - i / len) ** 2.6;
+    }
+    const conv = ac.createConvolver();
+    conv.buffer = impulse;
+    const wet = ac.createGain();
+    wet.gain.value = 0.55;
+    const out = ac.createGain();
+    input.connect(out);
+    input.connect(conv);
+    conv.connect(wet);
+    wet.connect(out);
     return out;
   }
   if (effect === "radio") {
@@ -540,6 +620,19 @@ export class TimelineEngine {
         setTimeout(resolve, 4000);
       }
     });
+  }
+
+  /** Image de la vidéo principale affichée en ce moment, à sa taille d'origine (arrêt sur image). */
+  grabFrame(): Promise<Blob | null> {
+    const s = this.still?.src;
+    if (!s || !s.w || !s.h) return Promise.resolve(null);
+    const c = document.createElement("canvas");
+    c.width = s.w;
+    c.height = s.h;
+    const cx = c.getContext("2d");
+    if (!cx) return Promise.resolve(null);
+    try { cx.drawImage(s.el, 0, 0, s.w, s.h); } catch { return Promise.resolve(null); }
+    return new Promise((resolve) => c.toBlob((b) => resolve(b), "image/jpeg", 0.92));
   }
 
   /** Affiche l'image fixe au temps t (sans transition : elle se voit à la lecture). */

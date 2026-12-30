@@ -4,8 +4,10 @@ import { MontageStudio } from "@/components/create/MontageStudio";
 
 export const Route = createFileRoute("/_authenticated/creer_/montage")({
   // `?projet=` rouvre un montage enregistré sur l'appareil.
-  validateSearch: (search: Record<string, unknown>): { projet?: string } => ({
+  // `?modele=` ouvre un modèle enregistré : le membre y remplace les médias avant d'entrer dans le Studio.
+  validateSearch: (search: Record<string, unknown>): { projet?: string; modele?: string } => ({
     ...(typeof search["projet"] === "string" ? { projet: search["projet"] } : {}),
+    ...(typeof search["modele"] === "string" ? { modele: search["modele"] } : {}),
   }),
   head: () => ({
     meta: [
@@ -21,10 +23,10 @@ export const Route = createFileRoute("/_authenticated/creer_/montage")({
 });
 
 function MontagePage() {
-  const { projet } = Route.useSearch();
+  const { projet, modele } = Route.useSearch();
   return (
     <ClientOnly fallback={null}>
-      <MontageStudio key={projet ?? "nouveau"} {...(projet ? { projectId: projet } : {})} />
+      <MontageStudio key={projet ?? (modele ? `modele-${modele}` : "nouveau")} {...(projet ? { projectId: projet } : modele ? { templateId: modele } : {})} />
     </ClientOnly>
   );
 }

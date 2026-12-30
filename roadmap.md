@@ -1,3 +1,11 @@
+# PANU Effect Studio — phase 1 (30 déc.)
+- [x] Moteur : images clés multiples avec six courbes (calques, textes, stickers), fond vert, neuf modes de fusion, cinq masques, écran partagé (2, 3, 4 cases), flou et lueur de calque, quatre transitions (balayage, masque en cercle, flou, glitch), arrêt sur image, réverbération. Essayé à l'écran (485 px) et dans la vidéo exportée : fond vert, images clés, masques, balayage, masque en cercle, son.
+- [x] Modèles réutilisables : outil « Modèle » (médias remplaçables ou fixes), « Mes modèles », « Utiliser ce modèle » avec remplacement par une photo et une vidéo ; animations, transitions, calques et son conservés (vérifié dans le projet enregistré).
+- [x] Projet de démonstration : trois photos, deux calques, images clés, fond vert, deux transitions, piste audio ; enregistré, rouvert, modifié, exporté (12 s, image et son).
+- [ ] Non construit : ralenti progressif (speed ramp), lecture inversée, stabilisation, suivi d'objets et des mains, flou de mouvement, distorsion, parallaxe 3D, synchronisation au rythme, plusieurs pistes vidéo principales, masques dessinés à la main.
+- [ ] Partage des modèles entre comptes : demande une nouvelle table et du stockage — attend l'autorisation du fondateur.
+- [ ] Non essayé : vrai téléphone Android (fluidité du fond vert sur vidéo), transition glitch dans un export, fond vert sur une vidéo filmée.
+
 # Bibliothèque d'effets du Studio (29 déc.)
 - [x] Étape 1 : outil « Effets » du Studio de montage — 102 effets, 11 rubriques + Mes favoris, recherche, vignettes réelles, essai dans l'aperçu, intensité, pose sur la timeline (déplacer, durée, remplacer, scinder, dupliquer, supprimer), enregistrement du projet, export. Essayé à l'écran (412 et 485 px) sur une vidéo : 100 effets modifient l'image ; export contrôlé avec « Quatre portraits ».
 - [ ] « Souffle de feu » et « Pluie de bisous » : se déclenchent bouche ouverte ; non essayés sur une vraie bouche ouverte (vignette seulement).
