@@ -75,3 +75,38 @@ export function facePose(leftEye: Pt, rightEye: Pt): { cx: number; cy: number; s
 export function toCanvas(p: Pt, w: number, h: number, mirrored: boolean): Pt {
   return { x: (mirrored ? 1 - p.x : p.x) * w, y: p.y * h };
 }
+
+/** Demande le format natif du capteur (paysage) : le téléphone le tourne lui-même en portrait.
+ * Demander 720×1280 faisait recadrer puis agrandir l'image sur certains Android. */
+export function cameraVideoConstraints(facing: "user" | "environment"): MediaTrackConstraints {
+  // resizeMode "none" : le navigateur choisit un format natif du capteur au lieu de recadrer puis agrandir.
+  return { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, resizeMode: "none" } as MediaTrackConstraints;
+}
+/** Remplit l'écran quand l'image et l'écran ont la même orientation ; sinon montre l'image entière plutôt qu'un faux zoom. */
+export function cameraFit(frameW: number, frameH: number, boxW: number, boxH: number): "cover" | "contain" {
+  if (!(frameW > 0 && frameH > 0 && boxW > 0 && boxH > 0)) return "cover";
+  return frameW >= frameH === boxW >= boxH ? "cover" : "contain";
+}
+export const DIGITAL_ZOOM_MAX = 3;
+/** Zoom dans l'image quand la caméra n'a pas de zoom matériel : zone centrale à recopier. */
+export function zoomCrop(width: number, height: number, zoom: number): { sx: number; sy: number; sw: number; sh: number } {
+  const z = Math.min(DIGITAL_ZOOM_MAX, Math.max(1, Number.isFinite(zoom) ? zoom : 1));
+  const sw = width / z; const sh = height / z;
+  return { sx: (width - sw) / 2, sy: (height - sh) / 2, sw, sh };
+}
+/** Les deux bulles d'effets rapides : les favoris du membre d'abord, complétés par deux effets de la bibliothèque. */
+export const QUICK_FX_DEFAULTS = ["coeurs-flottants", "ailes-papillon"];
+export function quickFxIds(favorites: Iterable<string>, known: (id: string) => boolean): string[] {
+  const out: string[] = [];
+  for (const raw of [...[...favorites].map((f) => (f.startsWith("lib:") ? f.slice(4) : "")), ...QUICK_FX_DEFAULTS]) {
+    if (raw && known(raw) && !out.includes(raw)) out.push(raw);
+    if (out.length === 2) break;
+  }
+  return out;
+}
+/** Effets de la bibliothèque proposés par le bouton « Disposition ». */
+export const LAYOUT_FX = ["grille4", "grille6", "grille9", "miroir-h", "triptyque"];
+/** Vitesse du téléprompteur en pixels par seconde, pour un niveau de 1 à 5. */
+export function prompterSpeed(level: number): number {
+  return 14 + Math.min(5, Math.max(1, Number.isFinite(level) ? level : 3)) * 10;
+}

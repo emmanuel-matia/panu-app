@@ -1,5 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { captureLimitSeconds, chromaAlpha, effectsFor, EFFECT_CATEGORIES, cameraFrameSize, cameraFileExtension, recordingCanStop, facePose, toCanvas } from "./camera-effects-rules";
+import { captureLimitSeconds, chromaAlpha, effectsFor, EFFECT_CATEGORIES, cameraFrameSize, cameraFileExtension, recordingCanStop, facePose, toCanvas, cameraVideoConstraints, cameraFit, zoomCrop, quickFxIds, LAYOUT_FX, prompterSpeed } from "./camera-effects-rules";
+import { FX_BY_ID } from "./fx-library";
+describe("camera screen rules", () => {
+  it("asks for the sensor's native landscape format so Android does not crop and enlarge", () => {
+    expect(cameraVideoConstraints("user")).toEqual({ facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 }, resizeMode: "none" });
+  });
+  it("fills the screen only when image and screen share an orientation", () => {
+    expect(cameraFit(720, 1280, 412, 800)).toBe("cover");
+    expect(cameraFit(1280, 720, 412, 800)).toBe("contain");
+    expect(cameraFit(1280, 720, 1280, 700)).toBe("cover");
+    expect(cameraFit(0, 0, 412, 800)).toBe("cover");
+  });
+  it("crops the centre for the digital zoom and never beyond 3x", () => {
+    expect(zoomCrop(1000, 2000, 1)).toEqual({ sx: 0, sy: 0, sw: 1000, sh: 2000 });
+    expect(zoomCrop(1000, 2000, 2)).toEqual({ sx: 250, sy: 500, sw: 500, sh: 1000 });
+    expect(zoomCrop(900, 900, 9).sw).toBe(300);
+  });
+  it("puts favourites first in the two quick bubbles, then real library effects", () => {
+    const known = (id: string) => FX_BY_ID.has(id);
+    expect(quickFxIds([], known)).toEqual(["coeurs-flottants", "ailes-papillon"]);
+    expect(quickFxIds(["lib:grille4", "cam:x", "lib:inconnu"], known)).toEqual(["grille4", "coeurs-flottants"]);
+    expect(quickFxIds(["lib:grille4", "lib:halo", "lib:grille6"], known).length).toBe(2);
+  });
+  it("only offers layouts that exist in the library", () => {
+    expect(LAYOUT_FX.every((id) => FX_BY_ID.has(id))).toBe(true);
+  });
+  it("scrolls the teleprompter faster at higher levels, within bounds", () => {
+    expect(prompterSpeed(1)).toBe(24); expect(prompterSpeed(5)).toBe(64); expect(prompterSpeed(99)).toBe(64);
+  });
+});
 describe("camera rules", () => {
   it("preserves camera proportions and caps pixel work at 1280", () => {
     expect(cameraFrameSize(1080, 1920)).toEqual({ width: 720, height: 1280 });

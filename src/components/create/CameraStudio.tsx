@@ -1,19 +1,21 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Image as ImageIcon, Mic, MicOff, Music, Pause, Play, RefreshCw, Sparkles, Timer, X, Zap, ZapOff } from "lucide-react";
+import { Camera, ChevronDown, Grid3x3, Image as ImageIcon, LayoutGrid, Mic, MicOff, Music, Pause, Play, ScrollText, Sparkles, Square, SwitchCamera, Timer, Type, Video, Wand2, X, Zap, ZapOff, ZoomIn } from "lucide-react";
 import { saveWithNotice } from "@/lib/download-file";
 import { ActionButton } from "@/components/common/ActionButton";
 import { resolveMime, validateImageFile } from "@/lib/media-rules";
 import { resolveVideoMime, validateVideoFile, VIDEO_MAX_BYTES } from "@/lib/video-rules";
 import { useAuth } from "@/hooks/useAuth";
 import { saveDraft } from "@/lib/create-drafts";
-import { CAMERA_EFFECTS, cameraFrameSize, cameraFileExtension, recordingCanStop, captureLimitSeconds, chromaAlpha, facePose, toCanvas, EFFECT_CATEGORIES, effectsFor, type CameraEffect, type CaptureMode, type EffectCategory } from "@/lib/camera-effects-rules";
+import { CAMERA_EFFECTS, cameraFrameSize, cameraFileExtension, recordingCanStop, captureLimitSeconds, chromaAlpha, facePose, toCanvas, EFFECT_CATEGORIES, effectsFor, cameraVideoConstraints, cameraFit, zoomCrop, quickFxIds, prompterSpeed, LAYOUT_FX, DIGITAL_ZOOM_MAX, type CameraEffect, type CaptureMode, type EffectCategory } from "@/lib/camera-effects-rules";
 
 import { loadFaceTracker } from "@/lib/face-tracker";
 import { FX_BY_ID, fxNeeds, STUDIO_FAV_KEY } from "@/lib/fx-library";
 import { drawFx } from "@/lib/fx-render";
 import { fxTracker } from "@/lib/fx-tracker";
 import { handToStudio } from "@/lib/studio-handoff";
+import { loadFxDemo, paintFxThumb } from "@/lib/fx-demo";
+import { validateSoundDuration, validateSoundFile } from "@/lib/sound-rules";
 import { FxLibrary } from "./studio/FxLibrary";
 import type { FaceLandmarker, NormalizedLandmark } from "@mediapipe/tasks-vision";
 
@@ -46,7 +48,8 @@ function drawFace(ctx: CanvasRenderingContext2D, kind: string, lm: NormalizedLan
 }
 
 type Particle = { x: number; y: number; vy: number; vx: number; size: number; spin: number };
-const MODES: { id: CaptureMode; label: string }[] = [{ id: "10min", label: "10 min" }, { id: "60s", label: "60 s" }, { id: "15s", label: "15 s" }, { id: "photo", label: "PHOTO" }, { id: "texte", label: "TEXTE" }];
+// Le mode TEXTE reste disponible dans les outils supplémentaires de la colonne de droite.
+const MODES: { id: CaptureMode; label: string }[] = [{ id: "photo", label: "PHOTO" }, { id: "15s", label: "15 s" }, { id: "60s", label: "60 s" }, { id: "10min", label: "10 min" }];
 const GLYPH: Record<string, string> = { coeurs: "❤", roses: "🌹", pigeons: "🕊", etoiles: "✦" };
 
 function drawParticles(ctx: CanvasRenderingContext2D, list: Particle[], glyph: string, w: number, h: number) {
@@ -68,6 +71,26 @@ function drawFrame(ctx: CanvasRenderingContext2D, frame: NonNullable<CameraEffec
   ctx.restore();
 }
 
+/** Vignette réelle d'un effet de la bibliothèque (même rendu que dans `FxLibrary`). */
+function FxThumb({ id, className }: { id: string; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let on = true;
+    void loadFxDemo().then((demo) => { if (on && ref.current) paintFxThumb(ref.current, demo, id, 1.37); }).catch(() => undefined);
+    return () => { on = false; };
+  }, [id]);
+  return <canvas ref={ref} width={120} height={120} aria-hidden className={`bg-muted ${className ?? ""}`} />;
+}
+/** Bouton rond de la colonne de droite, avec son nom dessous. */
+function Tool({ label, name, active, disabled, badge, onClick, children }: { label: string; name?: string; active?: boolean; disabled?: boolean; badge?: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" aria-label={name ?? label} aria-pressed={active} disabled={disabled} onClick={onClick} className="flex w-full shrink-0 flex-col items-center gap-0.5 text-[10px] leading-tight font-bold [text-shadow:0_1px_3px_rgb(0_0_0/0.8)] disabled:opacity-50">
+      <span className={`relative flex size-11 items-center justify-center rounded-full backdrop-blur-sm ${active ? "bg-primary text-primary-foreground" : "bg-media-scrim"}`}>{children}{badge ? <span className="absolute -top-1 -right-1 rounded-full bg-foreground px-1 text-[10px] text-background [text-shadow:none]">{badge}</span> : null}</span>
+      <span className="max-w-full truncate">{label}</span>
+    </button>
+  );
+}
+
 export function CameraStudio() {
   const { user } = useAuth(); const navigate = useNavigate();
   const video = useRef<HTMLVideoElement>(null); const canvas = useRef<HTMLCanvasElement>(null);
@@ -78,7 +101,7 @@ export function CameraStudio() {
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<CaptureMode>("15s");
+  const [mode, setMode] = useState<CaptureMode>("photo");
   const [mic, setMic] = useState(true); const [torch, setTorch] = useState(false);
   const [torchOk, setTorchOk] = useState(false); const [zoomRange, setZoomRange] = useState<{ min: number; max: number } | null>(null); const [zoom, setZoom] = useState(1);
   const [timer, setTimer] = useState<0 | 3 | 10>(0); const [countdown, setCountdown] = useState(0);
@@ -127,6 +150,89 @@ export function CameraStudio() {
   function toggleFavorite(id: string) {
     setFavorites((old) => { const next = new Set(old); const key = `lib:${id}`; if (next.has(key)) next.delete(key); else next.add(key); localStorage.setItem(STUDIO_FAV_KEY, JSON.stringify([...next])); return next; });
   }
+  // Écran caméra : feuilles du bas, outils supplémentaires, flash d'écran, zoom, son et téléprompteur.
+  const [sheet, setSheet] = useState<"son" | "disposition" | "prompteur" | null>(null);
+  const [more, setMore] = useState(false); const [zoomOpen, setZoomOpen] = useState(false); const [guide, setGuide] = useState(false);
+  const [screenFlash, setScreenFlash] = useState(false); const [flashing, setFlashing] = useState(false);
+  const [fit, setFit] = useState<"cover" | "contain">("cover"); const fitRef = useRef(fit);
+  const digital = useRef(1);
+  const [sound, setSound] = useState<string | null>(null); const [soundPlaying, setSoundPlaying] = useState(false);
+  const soundEl = useRef<HTMLAudioElement | null>(null); const soundUrl = useRef<string | null>(null);
+  const audioCtx = useRef<AudioContext | null>(null); const soundNode = useRef<MediaElementAudioSourceNode | null>(null);
+  const micNode = useRef<MediaStreamAudioSourceNode | null>(null); const mixDest = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const [promptText, setPromptText] = useState(""); const [promptOn, setPromptOn] = useState(true);
+  const [promptSpeed, setPromptSpeed] = useState(3); const [promptSize, setPromptSize] = useState(22); const [promptTest, setPromptTest] = useState(false);
+  const promptEl = useRef<HTMLDivElement>(null); const promptPos = useRef(0);
+  const promptRun = promptOn && promptText.trim() !== "" && ((recording && !paused) || promptTest);
+  useEffect(() => { promptPos.current = 0; if (promptEl.current) promptEl.current.style.transform = "translateY(0px)"; }, [promptText, recording, promptTest]);
+  useEffect(() => {
+    if (!promptRun) return;
+    let raf = 0; let last = performance.now();
+    const tick = (now: number) => {
+      const el = promptEl.current;
+      if (el) { promptPos.current = Math.min(promptPos.current + ((now - last) / 1000) * prompterSpeed(promptSpeed), el.scrollHeight); el.style.transform = `translateY(${-promptPos.current}px)`; }
+      last = now; raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+  }, [promptRun, promptSpeed]);
+  useEffect(() => () => { soundEl.current?.pause(); if (soundUrl.current) URL.revokeObjectURL(soundUrl.current); void audioCtx.current?.close().catch(() => undefined); }, []);
+  function dropSound() {
+    soundEl.current?.pause(); soundNode.current?.disconnect(); soundNode.current = null;
+    if (soundUrl.current) URL.revokeObjectURL(soundUrl.current);
+    soundUrl.current = null; soundEl.current = null; setSound(null); setSoundPlaying(false);
+  }
+  function pickSound(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+    const problem = validateSoundFile(f); if (problem) { setNotice(problem); return; }
+    const url = URL.createObjectURL(f); const a = new Audio(); a.preload = "auto";
+    a.onloadedmetadata = () => {
+      const bad = validateSoundDuration(a.duration); if (bad) { URL.revokeObjectURL(url); setNotice(bad); return; }
+      dropSound(); a.onerror = null; a.onended = () => setSoundPlaying(false);
+      soundEl.current = a; soundUrl.current = url; setSound(f.name); setMic(false);
+      setNotice("Son ajouté : il démarrera avec l’enregistrement. Micro coupé pour éviter l’écho.");
+    };
+    a.onerror = () => { URL.revokeObjectURL(url); setNotice("Ce son ne peut pas être lu sur cet appareil. Essayez un fichier MP3 ou M4A."); };
+    a.src = url;
+  }
+  function previewSound() {
+    const a = soundEl.current; if (!a) return;
+    if (soundPlaying) { a.pause(); setSoundPlaying(false); return; }
+    a.currentTime = 0; void audioCtx.current?.resume();
+    void a.play().then(() => setSoundPlaying(true)).catch(() => setNotice("Lecture du son impossible sur cet appareil."));
+  }
+  /** Mélange le son choisi (et le micro s'il est allumé) dans la piste audio de la vidéo. Renvoie faux si l'appareil ne le permet pas. */
+  function mixSound(out: MediaStream, cam: MediaStream): boolean {
+    const a = soundEl.current; if (!a) return false;
+    try {
+      audioCtx.current ??= new AudioContext(); const ac = audioCtx.current; void ac.resume();
+      const dest = ac.createMediaStreamDestination(); mixDest.current = dest;
+      if (!soundNode.current) { soundNode.current = ac.createMediaElementSource(a); soundNode.current.connect(ac.destination); }
+      soundNode.current.connect(dest);
+      if (cam.getAudioTracks().length) { micNode.current = ac.createMediaStreamSource(new MediaStream(cam.getAudioTracks())); micNode.current.connect(dest); }
+      dest.stream.getAudioTracks().forEach((t) => out.addTrack(t));
+      a.pause(); a.currentTime = 0; setSoundPlaying(false);
+      void a.play().catch(() => setNotice("Le son n’a pas pu démarrer : la vidéo sera enregistrée sans lui."));
+      return true;
+    } catch { setNotice("Cet appareil ne peut pas ajouter le son à la vidéo."); return false; }
+  }
+  function endMix() {
+    soundEl.current?.pause();
+    if (mixDest.current) { try { soundNode.current?.disconnect(mixDest.current); } catch { /* déjà débranché */ } }
+    micNode.current?.disconnect(); micNode.current = null; mixDest.current = null;
+  }
+  // Un message de la caméra disparaît seul, pour ne pas rester posé sur les commandes.
+  useEffect(() => { if (!notice || result) return; const id = setTimeout(() => setNotice(null), 6000); return () => clearTimeout(id); }, [notice, result]);
+  function toggleFlash() {
+    if (torchOk) { applyConstraint({ torch: !torch }); setTorch(!torch); return; }
+    setScreenFlash(!screenFlash);
+    setNotice(screenFlash ? null : "Éclair d’écran activé : l’écran s’illumine au moment de la photo. Cette caméra n’a pas de flash.");
+  }
+  function changeZoom(z: number) { setZoom(z); if (zoomRange) applyConstraint({ zoom: z }); else digital.current = z; }
+  function chooseFx(id: string, toggle = false) {
+    if (toggle && fx === id) { setFx(null); return; }
+    if (recording && FX_BY_ID.get(id)?.needs !== "aucun" && !fxTracker.ready(fxNeeds([id]))) { setNotice("Arrêtez l’enregistrement pour charger cet effet."); return; }
+    setEffect(null); setFxAmount(1); setFx(id);
+  }
   const chromaRef = useRef({ similarity, smoothness }); chromaRef.current = { similarity, smoothness };
 
   useEffect(() => {
@@ -135,8 +241,8 @@ export function CameraStudio() {
     setError(null); setReady(false); setStream(null);
     const devices = navigator.mediaDevices;
     if (!devices?.getUserMedia) { setError("Ce navigateur ne permet pas d’utiliser la caméra. Ouvrez PANU dans un navigateur compatible avec HTTPS."); return; }
-    void devices.getUserMedia({ video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: true })
-      .catch(() => devices.getUserMedia({ video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false }))
+    void devices.getUserMedia({ video: cameraVideoConstraints(facing), audio: true })
+      .catch(() => devices.getUserMedia({ video: cameraVideoConstraints(facing), audio: false }))
       .then((s) => {
         if (cancelled) { s.getTracks().forEach((t) => t.stop()); return; }
         active = s; setStream(s);
@@ -144,7 +250,8 @@ export function CameraStudio() {
         const track = s.getVideoTracks()[0];
         if (track) track.onended = () => { stopRecording(); setReady(false); setError("La caméra a été interrompue. Réessayez pour la rouvrir."); };
         const caps = (track?.getCapabilities?.() ?? {}) as MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; max: number } };
-        setTorchOk(Boolean(caps.torch)); setZoomRange(caps.zoom ? { min: caps.zoom.min, max: caps.zoom.max } : null); setZoom(caps.zoom?.min ?? 1); setTorch(false);
+        setTorchOk(Boolean(caps.torch)); setZoomRange(caps.zoom ? { min: caps.zoom.min, max: caps.zoom.max } : null); setZoom(caps.zoom?.min ?? 1); setTorch(false); digital.current = 1;
+        if (caps.zoom) void track?.applyConstraints({ advanced: [{ zoom: caps.zoom.min } as MediaTrackConstraintSet] }).catch(() => undefined);
         if (video.current) { video.current.srcObject = s; void video.current.play().catch(() => setError("L’aperçu caméra ne peut pas démarrer. Réessayez.")); }
       })
       .catch(() => { if (!cancelled) setError("Accès à la caméra refusé ou indisponible. Autorisez la caméra dans les réglages du navigateur, puis réessayez."); });
@@ -163,7 +270,7 @@ export function CameraStudio() {
   useEffect(() => {
     const interrupted = () => {
       if (document.hidden && recorder.current?.state === "recording") {
-        recorder.current.pause(); setPaused(true); setNotice("Enregistrement en pause : revenez ici pour reprendre ou arrêter.");
+        recorder.current.pause(); soundEl.current?.pause(); setPaused(true); setNotice("Enregistrement en pause : revenez ici pour reprendre ou arrêter.");
       }
       if (document.hidden && timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; setCountdown(0); }
     };
@@ -188,9 +295,11 @@ export function CameraStudio() {
         const size = cameraFrameSize(v.videoWidth, v.videoHeight);
         if (c.width !== size.width || c.height !== size.height) { c.width = size.width; c.height = size.height; }
         const ctx = c.getContext("2d", { willReadFrequently: true }); const e = effectRef.current;
+        const nextFit = cameraFit(c.width, c.height, c.clientWidth, c.clientHeight); if (nextFit !== fitRef.current) { fitRef.current = nextFit; setFit(nextFit); }
         if (ctx) {
           ctx.save(); if (facing === "user") { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
-          ctx.filter = e?.filter ?? "none"; ctx.drawImage(v, 0, 0, c.width, c.height); ctx.restore(); ctx.filter = "none";
+          const crop = zoomCrop(v.videoWidth, v.videoHeight, digital.current);
+          ctx.filter = e?.filter ?? "none"; ctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, c.width, c.height); ctx.restore(); ctx.filter = "none";
           if (e?.kind === "chroma") {
             const frame = ctx.getImageData(0, 0, c.width, c.height); const d = frame.data; const { similarity: s, smoothness: m } = chromaRef.current;
             for (let i = 0; i < d.length; i += 4) d[i + 3] = chromaAlpha(d[i] ?? 0, d[i + 1] ?? 0, d[i + 2] ?? 0, s, m);
@@ -229,12 +338,14 @@ export function CameraStudio() {
   }, [recording, paused]);
 
   function photo() {
-    canvas.current?.toBlob((b) => { if (b) setResult({ blob: b, url: URL.createObjectURL(b), kind: "image" }); else setNotice("Capture impossible."); }, "image/jpeg", 0.95);
+    const snap = () => canvas.current?.toBlob((b) => { if (b) setResult({ blob: b, url: URL.createObjectURL(b), kind: "image" }); else setNotice("Capture impossible."); }, "image/jpeg", 0.95);
+    // Sans flash matériel : l'écran s'illumine un instant pour éclairer le visage, puis la photo est prise.
+    if (screenFlash && !torchOk) { setFlashing(true); setTimeout(() => { snap(); setFlashing(false); }, 220); } else snap();
   }
   function startRecording() {
     const c = canvas.current; if (!c || !stream || !ready) return;
     if (typeof MediaRecorder === "undefined" || !c.captureStream) { setNotice("Enregistrement indisponible sur ce navigateur."); return; }
-    const out = c.captureStream(24); outputStream.current = out; if (mic) stream.getAudioTracks().forEach((t) => out.addTrack(t));
+    const out = c.captureStream(24); outputStream.current = out; if (!mixSound(out, stream) && mic) stream.getAudioTracks().forEach((t) => out.addTrack(t));
     const mime = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
     try { const r = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 2_000_000 } : undefined); chunks.current = [];
       let bytes = 0;
@@ -242,10 +353,10 @@ export function CameraStudio() {
       r.onerror = () => { setNotice("L’enregistrement a été interrompu. Vérifiez le fichier avant de le conserver."); stopRecording(); };
       r.onstop = () => { out.getVideoTracks().forEach((t) => t.stop()); const blob = new Blob(chunks.current, { type: r.mimeType || "video/webm" }); if (blob.size) setResult({ blob, url: URL.createObjectURL(blob), kind: "video" }); else setNotice("Aucune vidéo enregistrée."); };
       r.start(1000); recorder.current = r; elapsedRef.current = 0; setElapsed(0); setPaused(false); setRecording(true);
-    } catch { out.getVideoTracks().forEach((t) => t.stop()); setNotice("L’enregistrement vidéo n’est pas pris en charge par ce navigateur."); }
+    } catch { endMix(); out.getVideoTracks().forEach((t) => t.stop()); setNotice("L’enregistrement vidéo n’est pas pris en charge par ce navigateur."); }
   }
-  function stopRecording() { const r = recorder.current; if (r && recordingCanStop(r.state)) r.stop(); setRecording(false); setPaused(false); }
-  function togglePause() { const r = recorder.current; if (!r) return; if (r.state === "recording") { r.pause(); setPaused(true); } else if (r.state === "paused") { r.resume(); setPaused(false); } }
+  function stopRecording() { endMix(); const r = recorder.current; if (r && recordingCanStop(r.state)) r.stop(); setRecording(false); setPaused(false); }
+  function togglePause() { const r = recorder.current; if (!r) return; if (r.state === "recording") { r.pause(); soundEl.current?.pause(); setPaused(true); } else if (r.state === "paused") { r.resume(); if (mixDest.current) void soundEl.current?.play().catch(() => undefined); setPaused(false); } }
   function shutter() {
     if (recording) return stopRecording();
     if (!ready || countdown) return;
@@ -307,7 +418,6 @@ export function CameraStudio() {
     } else setNotice("Partage de fichiers non pris en charge : enregistrez puis partagez depuis votre galerie.");
   }
 
-  const btn = "shrink-0 p-0 flex size-10 items-center justify-center rounded-full bg-media-scrim text-on-media backdrop-blur-sm";
   if (result) return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
       <div className="relative min-h-0 flex-1">{result.kind === "image" ? <img src={result.url} alt="Aperçu de la capture" className="size-full object-contain" /> : <video src={result.url} onError={() => setNotice("La vidéo enregistrée ne peut pas être relue sur cet appareil. Vérifiez le format téléchargé.")} controls playsInline className="size-full object-contain" />}</div>
@@ -321,49 +431,81 @@ export function CameraStudio() {
       </div>
     </div>
   );
+  const locked = recording || countdown > 0;
+  const still = mode === "photo" || mode === "texte";
+  const quick = quickFxIds(favorites, (id) => FX_BY_ID.has(id));
+  const zr = zoomRange ?? { min: 1, max: DIGITAL_ZOOM_MAX };
+  const sheetBox = "absolute inset-x-0 bottom-0 z-20 max-h-[72%] overflow-y-auto rounded-t-2xl bg-background/95 p-4 pb-6 text-foreground backdrop-blur-sm";
+  const chip = (on: boolean) => `min-h-11 rounded-xl border px-3 text-sm font-semibold ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-muted text-foreground"}`;
+  const sheetHead = (title: string) => (
+    <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+      <h2 className="truncate text-base font-bold">{title}</h2>
+      <button type="button" aria-label={`Fermer : ${title}`} onClick={() => { setSheet(null); setPromptTest(false); }} className="flex size-10 items-center justify-center rounded-full bg-muted"><X className="size-5" /></button>
+    </div>
+  );
   return (
-    <div className="fixed inset-0 z-50 bg-background">
+    <div className="welcome-night fixed inset-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top)] text-on-media">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-t-3xl">
       <video ref={video} muted playsInline className="hidden" onPlaying={() => setReady(true)} />
-      <canvas ref={canvas} className="absolute inset-0 size-full object-cover" aria-label="Aperçu caméra en direct" />
-      {error ? <div className="absolute inset-x-6 top-1/3 rounded-lg bg-background/80 p-4 text-center text-sm"><p role="alert">{error}</p><ActionButton variant="outline" className="mt-3" onClick={() => setRetry(retry + 1)}>Réessayer</ActionButton></div> : null}
+      <canvas ref={canvas} className={`absolute inset-0 size-full ${fit === "contain" ? "object-contain" : "object-cover"}`} aria-label="Aperçu caméra en direct" />
+      {guide ? <div aria-hidden data-testid="grille-cadrage" className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">{Array.from({ length: 9 }, (_, i) => <span key={i} className="border-[0.5px] border-on-media/40" />)}</div> : null}
+      {flashing ? <div aria-hidden className="absolute inset-0 z-30 bg-on-media" /> : null}
+      {error ? <div className="absolute inset-x-6 top-1/3 z-10 rounded-lg bg-background/80 p-4 text-center text-sm text-foreground"><p role="alert">{error}</p><ActionButton variant="outline" className="mt-3" onClick={() => setRetry(retry + 1)}>Réessayer</ActionButton></div> : null}
       {countdown > 0 ? <p className="absolute inset-0 flex items-center justify-center text-7xl font-bold">{countdown}</p> : null}
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between p-4">
-        <ActionButton variant="ghost" className={btn} aria-label="Fermer la caméra" onClick={() => { if (recording) stopRecording(); else if (!countdown) void navigate({ to: "/creer" }); }}><X className="size-5" /></ActionButton>
-        <ActionButton variant="ghost" className="flex items-center gap-2 rounded-full bg-background/50 px-4 py-2 text-sm font-semibold backdrop-blur-sm" disabled={recording || countdown > 0} onClick={() => void navigate({ to: "/creer/video", search: { audio: true } })}><Music className="size-4" /> Ajouter un son</ActionButton>
-        {recording ? <span className="rounded-full bg-destructive px-3 py-1 text-sm font-semibold text-destructive-foreground">{Math.floor(elapsed)} s</span> : <span className="size-10" />}
+      <div className="absolute inset-x-0 top-0 z-10 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 p-3">
+        <button type="button" className="flex size-11 items-center justify-center drop-shadow-md" aria-label="Fermer la caméra" onClick={() => { if (recording) stopRecording(); else if (!countdown) void navigate({ to: "/creer" }); }}><X className="size-8" /></button>
+        <div className="flex min-w-0 justify-center">
+          {recording ? <span role="timer" className="rounded-full bg-destructive px-4 py-2 text-sm font-bold text-destructive-foreground">{Math.floor(elapsed)} s / {captureLimitSeconds(mode)} s</span> : (
+            <span className="flex max-w-full items-center rounded-full bg-media-scrim text-sm font-semibold backdrop-blur-sm">
+              <button type="button" disabled={locked} onClick={() => { setPanel(false); setSheet("son"); }} className="flex min-h-11 min-w-0 items-center gap-2 pr-3 pl-4"><Music className="size-5 shrink-0" /><span className="truncate">{sound ?? "Ajouter un son"}</span></button>
+              {sound ? <><span aria-hidden className="h-5 w-px bg-on-media/40" /><button type="button" aria-label="Retirer le son" disabled={locked} onClick={dropSound} className="flex size-11 shrink-0 items-center justify-center"><X className="size-4" /></button></> : null}
+            </span>
+          )}
+        </div>
+        <button type="button" className="flex size-11 items-center justify-center drop-shadow-md disabled:opacity-50" aria-label="Retourner la caméra" onClick={() => setFacing(facing === "user" ? "environment" : "user")} disabled={locked}><SwitchCamera className="size-8" /></button>
       </div>
-      <div className="absolute right-3 top-20 flex flex-col gap-3">
-        <ActionButton variant="ghost" className={btn} aria-label="Retourner la caméra" onClick={() => setFacing(facing === "user" ? "environment" : "user")} disabled={recording || countdown > 0}><RefreshCw className="size-5" /></ActionButton>
-        {torchOk ? <ActionButton variant="ghost" className={btn} aria-label={torch ? "Éteindre le flash" : "Allumer le flash"} onClick={() => { applyConstraint({ torch: !torch }); setTorch(!torch); }}>{torch ? <Zap className="size-5" /> : <ZapOff className="size-5" />}</ActionButton> : null}
-        <ActionButton variant="ghost" className={btn} aria-label={`Minuterie ${timer ? `${timer} s` : "désactivée"}`} disabled={recording || countdown > 0} onClick={() => setTimer(timer === 0 ? 3 : timer === 3 ? 10 : 0)}><Timer className="size-5" />{timer ? <span className="absolute -mr-8 text-[10px] font-bold">{timer}</span> : null}</ActionButton>
-        <ActionButton variant="ghost" className={btn} aria-label={mic ? "Couper le micro" : "Activer le micro"} onClick={() => setMic(!mic)}>{mic ? <Mic className="size-5" /> : <MicOff className="size-5" />}</ActionButton>
-        <ActionButton variant="ghost" className={btn} aria-label="Effets et filtres" onClick={() => setPanel(!panel)}><Sparkles className="size-5" /></ActionButton>
+      <div className="absolute top-[4.25rem] right-0 bottom-[14rem] z-10 flex w-20 flex-col items-center gap-2 overflow-y-auto pb-1" aria-label="Outils de la caméra" role="group">
+        <Tool label="Flash" name={torchOk ? (torch ? "Éteindre le flash" : "Allumer le flash") : screenFlash ? "Désactiver l’éclair d’écran" : "Activer l’éclair d’écran"} active={torchOk ? torch : screenFlash} onClick={toggleFlash}>{(torchOk ? torch : screenFlash) ? <Zap className="size-5" /> : <ZapOff className="size-5" />}</Tool>
+        <Tool label="Minuterie" name={`Minuterie ${timer ? `${timer} s` : "désactivée"}`} active={timer > 0} disabled={locked} onClick={() => setTimer(timer === 0 ? 3 : timer === 3 ? 10 : 0)} {...(timer ? { badge: `${timer}` } : {})}><Timer className="size-5" /></Tool>
+        <Tool label="Disposition" active={guide || (fx !== null && LAYOUT_FX.includes(fx))} onClick={() => { setPanel(false); setSheet("disposition"); }}><LayoutGrid className="size-5" /></Tool>
+        <Tool label="Micro" name={mic ? "Couper le micro" : "Activer le micro"} active={!mic} onClick={() => setMic(!mic)}>{mic ? <Mic className="size-5" /> : <MicOff className="size-5" />}</Tool>
+        <Tool label="Retouche" active={effect !== null} onClick={() => { setSheet(null); setCategory("retouche"); setTab("camera"); setPanel(true); }}><Wand2 className="size-5" /></Tool>
+        <Tool label="Téléprompteur" active={promptOn && promptText.trim() !== ""} onClick={() => { setPanel(false); setSheet("prompteur"); }}><ScrollText className="size-5" /></Tool>
+        {more ? <>
+          <Tool label="Texte" name={mode === "texte" ? "Quitter le mode texte" : "Mode texte"} active={mode === "texte"} disabled={locked} onClick={() => setMode(mode === "texte" ? "photo" : "texte")}><Type className="size-5" /></Tool>
+          <Tool label="Zoom" name={zoomOpen ? "Masquer le zoom" : "Afficher le zoom"} active={zoomOpen || zoom > zr.min} onClick={() => setZoomOpen(!zoomOpen)}><ZoomIn className="size-5" /></Tool>
+        </> : null}
+        <button type="button" aria-label={more ? "Masquer les outils supplémentaires" : "Afficher les outils supplémentaires"} aria-expanded={more} onClick={() => setMore(!more)} className="flex size-10 shrink-0 items-center justify-center rounded-full bg-media-scrim backdrop-blur-sm"><ChevronDown className={`size-6 transition-transform ${more ? "rotate-180" : ""}`} /></button>
       </div>
-      {zoomRange ? <input aria-label="Zoom" type="range" min={zoomRange.min} max={zoomRange.max} step={0.1} value={zoom} onChange={(e) => { const z = Number(e.target.value); setZoom(z); applyConstraint({ zoom: z }); }} className="absolute bottom-52 left-1/2 w-48 -translate-x-1/2" /> : null}
-      {mode === "texte" ? <input aria-label="Texte à afficher" maxLength={80} value={text} onChange={(e) => setText(e.target.value)} placeholder="Écrivez votre texte…" className="absolute inset-x-8 top-1/4 rounded-lg bg-background/60 p-3 text-center" /> : null}
-      {effect?.kind === "face" && faceState !== "ready" ? <p role="status" className="px-4 py-1 text-center text-xs text-muted-foreground">{faceState === "error" ? "Détection du visage indisponible sur cet appareil ou sans connexion." : "Chargement de la détection du visage (sur l’appareil)…"}</p> : null}
+      {mode === "texte" ? <input aria-label="Texte à afficher" maxLength={80} value={text} onChange={(e) => setText(e.target.value)} placeholder="Écrivez votre texte…" className="absolute top-1/3 right-24 left-6 z-10 rounded-lg bg-background/60 p-3 text-center text-foreground" /> : null}
+      {promptOn && promptText.trim() ? (
+        <div data-testid="prompteur" className="pointer-events-none absolute top-[4.5rem] right-24 left-4 h-[26%] max-w-md overflow-hidden rounded-xl bg-media-scrim p-3 backdrop-blur-sm">
+          <div ref={promptEl} className="font-semibold leading-snug whitespace-pre-wrap" style={{ fontSize: promptSize }}>{promptText}</div>
+        </div>
+      ) : null}
+      {effect?.kind === "face" && faceState !== "ready" ? <p role="status" className="absolute top-1/2 right-24 left-6 rounded-lg bg-media-scrim px-3 py-2 text-center text-xs backdrop-blur-sm">{faceState === "error" ? "Détection du visage indisponible sur cet appareil ou sans connexion." : "Chargement de la détection du visage (sur l’appareil)…"}</p> : null}
       {effect?.kind === "chroma" ? (
-        <div className="absolute inset-x-4 top-20 mr-14 space-y-2 rounded-lg bg-background/70 p-3 text-xs backdrop-blur-sm">
+        <div className="absolute inset-x-4 top-[4.5rem] z-10 mr-20 text-foreground space-y-2 rounded-lg bg-background/70 p-3 text-xs backdrop-blur-sm">
           <label className="block font-semibold">Fond : {bgName ?? "aucun"} <input type="file" accept="image/*,video/*" onChange={pickBackground} className="mt-1 block w-full text-xs" /></label>
           <label className="block">Intensité <input type="range" min={0.3} max={0.95} step={0.01} value={similarity} onChange={(e) => setSimilarity(Number(e.target.value))} className="w-full" /></label>
           <label className="block">Contours <input type="range" min={0.01} max={0.3} step={0.01} value={smoothness} onChange={(e) => setSmoothness(Number(e.target.value))} className="w-full" /></label>
         </div>
       ) : null}
-      {fxDef && !panel ? (
-        <div className="absolute inset-x-0 top-16 flex justify-center px-16" data-testid="effet-camera">
-          <span className="flex max-w-full items-center gap-1 rounded-full bg-media-scrim py-1 pr-1 pl-3 text-xs font-semibold text-on-media backdrop-blur-sm">
+      {fxDef && !panel && !recording ? (
+        <div className="absolute inset-x-0 top-[4.25rem] flex justify-center px-20" data-testid="effet-camera">
+          <span className="flex max-w-full items-center gap-1 rounded-full bg-media-scrim py-1 pr-1 pl-3 text-xs font-semibold backdrop-blur-sm">
             <Sparkles className="size-3.5 shrink-0" /><span className="truncate">{fxDef.label}</span>
-            <button type="button" aria-label="Retirer l’effet" disabled={recording} onClick={() => setFx(null)} className="flex size-7 shrink-0 items-center justify-center rounded-full"><X className="size-4" /></button>
+            <button type="button" aria-label="Retirer l’effet" onClick={() => setFx(null)} className="flex size-7 shrink-0 items-center justify-center rounded-full"><X className="size-4" /></button>
           </span>
         </div>
       ) : null}
       {fxDef && (fxState !== "pret" || !fxSeen) ? (
-        <p role={fxState === "erreur" ? "alert" : "status"} className="absolute inset-x-8 top-28 rounded-lg bg-media-scrim px-3 py-2 text-center text-xs text-on-media backdrop-blur-sm">
+        <p role={fxState === "erreur" ? "alert" : "status"} className="absolute top-[45%] right-24 left-6 rounded-lg bg-media-scrim px-3 py-2 text-center text-xs backdrop-blur-sm">
           {fxState === "chargement" ? "Chargement du suivi sur l’appareil…" : fxState === "erreur" ? "Suivi indisponible sur cet appareil ou sans connexion : cet effet ne peut pas s’afficher." : fxDef.needs === "visage" ? "Placez votre visage dans le cadre pour voir l’effet." : "Placez-vous dans le cadre pour voir l’effet."}
         </p>
       ) : null}
       {panel ? (
-        <div className="absolute inset-x-0 bottom-0 z-10 flex max-h-[58%] flex-col rounded-t-2xl bg-background/95" role="dialog" aria-label="Effets de la caméra">
+        <div className="absolute inset-x-0 bottom-0 z-20 flex max-h-[62%] flex-col rounded-t-2xl bg-background/95 text-foreground" role="dialog" aria-label="Effets de la caméra">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 pb-2">
             <div className="flex gap-2 overflow-x-auto" role="tablist" aria-label="Type d’effets">
               <button type="button" role="tab" aria-selected={tab === "bibliotheque"} onClick={() => setTab("bibliotheque")} className={`min-h-10 rounded-full px-3 text-sm font-semibold ${tab === "bibliotheque" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>Bibliothèque</button>
@@ -373,7 +515,7 @@ export function CameraStudio() {
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
           {tab === "bibliotheque" ? (
-            <FxLibrary selected={fx} favorites={favorites} onToggleFavorite={toggleFavorite} onTry={(id) => { if (recording && FX_BY_ID.get(id)?.needs !== "aucun" && !fxTracker.ready(fxNeeds([id]))) { setNotice("Arrêtez l’enregistrement pour charger cet effet."); return; } setEffect(null); setFxAmount(1); setFx(id); }}>
+            <FxLibrary selected={fx} favorites={favorites} onToggleFavorite={toggleFavorite} onTry={(id) => chooseFx(id)}>
               {fxDef && !fxDef.fixed ? <label className="block text-xs font-semibold">Intensité <input aria-label="Intensité de l’effet" type="range" min={0.2} max={1} step={0.05} value={fxAmount} onChange={(e) => setFxAmount(Number(e.target.value))} className="w-full" /></label> : null}
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => setPanel(false)} className="min-h-9 rounded-full bg-primary px-3 text-xs font-bold text-primary-foreground">Utiliser</button>
@@ -392,15 +534,65 @@ export function CameraStudio() {
           </div>
         </div>
       ) : null}
-      <div className="absolute inset-x-0 bottom-0 space-y-4 bg-media-scrim pb-6 pt-3 text-on-media">
-        {recording ? <ActionButton variant="outline" className="mx-auto flex gap-2" onClick={togglePause} aria-label={paused ? "Reprendre l’enregistrement" : "Mettre en pause"}>{paused ? <Play className="size-4" /> : <Pause className="size-4" />}{paused ? "Reprendre" : "Pause"}</ActionButton> : null}
-        <div className="flex items-center justify-around px-6">
-          <label className="flex cursor-pointer flex-col items-center gap-1 text-xs"><span className={btn}><ImageIcon className="size-5" /></span>Galerie<input type="file" accept="image/*,video/*" className="hidden" onChange={fromGallery} /></label>
-          <ActionButton variant="ghost" aria-label={recording ? "Arrêter l’enregistrement" : mode === "photo" || mode === "texte" ? "Prendre une photo" : "Démarrer l’enregistrement"} onClick={shutter} disabled={!stream || !ready || countdown > 0} className={`size-20 rounded-full border-4 border-foreground ${recording ? "bg-destructive" : mode === "photo" || mode === "texte" ? "bg-foreground" : "bg-destructive/80"}`} />
-          <ActionButton variant="ghost" className="h-auto flex flex-col items-center gap-1 px-2 text-xs" onClick={() => setPanel(true)}><span className={btn}><Sparkles className="size-5" /></span>Effets</ActionButton>
+      {sheet === "son" ? (
+        <div className={sheetBox} role="dialog" aria-label="Ajouter un son">
+          {sheetHead("Ajouter un son")}
+          {sound ? <p className="mb-3 truncate rounded-lg bg-muted px-3 py-2 text-sm font-semibold" data-testid="son-choisi">{sound}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <label className={`${chip(!sound)} flex cursor-pointer items-center gap-2`}><Music className="size-4" />{sound ? "Changer de son" : "Choisir un son sur ce téléphone"}<input type="file" aria-label="Fichier du son" accept="audio/*,.mp3,.wav,.m4a,.aac" className="hidden" onChange={pickSound} /></label>
+            {sound ? <button type="button" className={chip(false)} onClick={previewSound}>{soundPlaying ? "Arrêter l’écoute" : "Écouter"}</button> : null}
+            {sound ? <button type="button" className={chip(false)} onClick={dropSound}>Retirer le son</button> : null}
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">MP3, WAV, M4A ou AAC, 15 Mo et 5 minutes au maximum. Le son démarre avec l’enregistrement et reste dans la vidéo. Le micro est coupé pour éviter l’écho : rallumez-le pour garder aussi votre voix. N’utilisez qu’un son dont vous avez les droits.</p>
         </div>
-        <div className="flex justify-center gap-4 text-xs font-semibold">{MODES.map((m) => <ActionButton variant="ghost" key={m.id} disabled={recording || countdown > 0} onClick={() => setMode(m.id)} className={`px-2 ${mode === m.id ? "text-foreground" : "text-muted-foreground"}`}>{m.label}</ActionButton>)}</div>
-        {notice ? <p className="text-center text-xs">{notice}</p> : null}
+      ) : null}
+      {sheet === "disposition" ? (
+        <div className={sheetBox} role="dialog" aria-label="Disposition">
+          {sheetHead("Disposition")}
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <button type="button" aria-pressed={!guide && !(fx !== null && LAYOUT_FX.includes(fx))} onClick={() => { setGuide(false); if (fx !== null && LAYOUT_FX.includes(fx)) setFx(null); }} className="flex flex-col items-center gap-1 text-xs font-semibold"><span className={`flex aspect-square w-full items-center justify-center rounded-xl border-2 bg-muted ${!guide && !(fx !== null && LAYOUT_FX.includes(fx)) ? "border-primary" : "border-transparent"}`}><X className="size-6" /></span>Aucune</button>
+            <button type="button" aria-pressed={guide} onClick={() => setGuide(!guide)} className="flex flex-col items-center gap-1 text-xs font-semibold"><span className={`flex aspect-square w-full items-center justify-center rounded-xl border-2 bg-muted ${guide ? "border-primary" : "border-transparent"}`}><Grid3x3 className="size-6" /></span>Grille de cadrage</button>
+            {LAYOUT_FX.map((id) => <button type="button" key={id} aria-pressed={fx === id} onClick={() => chooseFx(id, true)} className="flex flex-col items-center gap-1 text-xs font-semibold"><FxThumb id={id} className={`aspect-square w-full rounded-xl border-2 object-cover ${fx === id ? "border-primary" : "border-transparent"}`} />{FX_BY_ID.get(id)?.label}</button>)}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">La grille de cadrage aide à composer l’image et n’apparaît pas dans la photo ni la vidéo. Les autres dispositions sont enregistrées dans la capture.</p>
+        </div>
+      ) : null}
+      {sheet === "prompteur" ? (
+        <div className={sheetBox} role="dialog" aria-label="Téléprompteur">
+          {sheetHead("Téléprompteur")}
+          <textarea aria-label="Texte du téléprompteur" value={promptText} maxLength={4000} rows={4} onChange={(e) => { setPromptText(e.target.value); setPromptOn(true); }} placeholder="Écrivez ou collez le texte à lire pendant l’enregistrement…" className="w-full rounded-lg border border-border bg-muted p-3 text-sm" />
+          <label className="mt-2 block text-xs font-semibold">Vitesse de défilement <input aria-label="Vitesse du téléprompteur" type="range" min={1} max={5} step={1} value={promptSpeed} onChange={(e) => setPromptSpeed(Number(e.target.value))} className="w-full" /></label>
+          <label className="mt-2 block text-xs font-semibold">Taille du texte <input aria-label="Taille du texte du téléprompteur" type="range" min={14} max={34} step={2} value={promptSize} onChange={(e) => setPromptSize(Number(e.target.value))} className="w-full" /></label>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" aria-pressed={promptOn} className={chip(promptOn)} onClick={() => setPromptOn(!promptOn)}>{promptOn ? "Affiché à l’écran" : "Masqué"}</button>
+            <button type="button" aria-pressed={promptTest} disabled={!promptText.trim() || !promptOn} className={chip(promptTest)} onClick={() => setPromptTest(!promptTest)}>{promptTest ? "Arrêter l’essai" : "Essayer le défilement"}</button>
+            <button type="button" disabled={!promptText} className={chip(false)} onClick={() => { setPromptText(""); setPromptTest(false); }}>Effacer</button>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">Le texte défile pendant l’enregistrement, s’arrête en pause et n’apparaît jamais dans la photo ni la vidéo.</p>
+        </div>
+      ) : null}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 space-y-3 bg-linear-to-t from-media-scrim to-transparent px-3 pt-10 pb-4 *:pointer-events-auto">
+        {notice ? <p role="status" className="mr-20 w-fit rounded-lg bg-media-scrim px-3 py-1.5 text-center text-xs backdrop-blur-sm">{notice}</p> : null}
+        {zoomOpen ? <label className="mx-auto flex w-full max-w-xs items-center gap-2 rounded-full bg-media-scrim px-3 py-1 text-xs font-bold backdrop-blur-sm"><span className="w-9 shrink-0">{zoom.toFixed(1)}×</span><input aria-label="Zoom" type="range" min={zr.min} max={zr.max} step={0.1} value={zoom} onChange={(e) => changeZoom(Number(e.target.value))} className="min-w-0 flex-1" /></label> : null}
+        <div className="mx-auto flex w-full max-w-md items-center rounded-full bg-media-scrim p-1 backdrop-blur-sm" role="group" aria-label="Mode de capture">
+          {MODES.map((m) => <button type="button" key={m.id} aria-pressed={mode === m.id} disabled={locked} onClick={() => setMode(m.id)} className={`flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-1 text-xs font-bold ${mode === m.id ? "bg-foreground text-background" : ""}`}>{m.id === "photo" ? <Camera className="size-4 shrink-0" /> : <Video className="size-4 shrink-0" />}<span className="truncate">{m.label}</span></button>)}
+        </div>
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2">
+          {recording ? <button type="button" onClick={togglePause} aria-label={paused ? "Reprendre l’enregistrement" : "Mettre en pause"} className="flex flex-col items-center gap-1 justify-self-start text-xs font-bold"><span className="flex size-14 items-center justify-center rounded-full bg-media-scrim backdrop-blur-sm">{paused ? <Play className="size-6" /> : <Pause className="size-6" />}</span>{paused ? "Reprendre" : "Pause"}</button>
+            : <label className={`flex cursor-pointer flex-col items-center gap-1 justify-self-start text-xs font-bold ${countdown > 0 ? "pointer-events-none opacity-50" : ""}`}><span className="flex size-14 items-center justify-center rounded-xl border-2 border-on-media bg-media-scrim backdrop-blur-sm"><ImageIcon className="size-6" /></span>Galerie<input type="file" aria-label="Galerie" accept="image/*,video/*" className="hidden" onChange={fromGallery} /></label>}
+          <button type="button" aria-label={recording ? "Arrêter l’enregistrement" : still ? "Prendre une photo" : "Démarrer l’enregistrement"} onClick={shutter} disabled={!stream || !ready || countdown > 0} className="flex size-20 items-center justify-center rounded-full border-4 border-on-media bg-media-scrim backdrop-blur-sm disabled:opacity-50">
+            {recording ? <Square className="size-8 fill-destructive text-destructive" /> : still ? <Camera className="size-9" /> : <span className="size-12 rounded-full bg-destructive" />}
+          </button>
+          <div className="flex flex-col items-center gap-1 justify-self-end">
+            <div className="flex gap-1.5">{quick.map((id) => <button type="button" key={id} aria-label={`Effet rapide : ${FX_BY_ID.get(id)?.label ?? id}`} aria-pressed={fx === id} onClick={() => chooseFx(id, true)} className={`size-12 overflow-hidden rounded-full border-2 ${fx === id ? "border-primary" : "border-on-media/50"}`}><FxThumb id={id} className="size-full object-cover" /></button>)}</div>
+            <button type="button" onClick={() => { setSheet(null); setTab("bibliotheque"); setPanel(true); }} className="min-h-6 px-2 text-xs font-bold">Effets</button>
+          </div>
+        </div>
+      </div>
+      </div>
+      <div className="grid shrink-0 grid-cols-2 gap-10 bg-background px-8 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-base font-extrabold tracking-wide" role="tablist" aria-label="Caméra ou création">
+        <span role="tab" aria-selected className="relative justify-self-end pb-2 text-foreground">CAMÉRA<span aria-hidden className="absolute inset-x-3 bottom-0 h-1 rounded-full bg-primary" /></span>
+        <button type="button" role="tab" aria-selected={false} disabled={locked} onClick={() => void navigate({ to: "/creer" })} className="justify-self-start pb-2 text-muted-foreground disabled:opacity-50">CRÉER</button>
       </div>
     </div>
   );
