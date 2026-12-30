@@ -1,10 +1,11 @@
 /** Suivi du corps et du visage pour les effets (navigateur uniquement, MediaPipe sur l'appareil).
  * Aucune image ne quitte le téléphone et rien n'est enregistré : seuls des repères temporaires sont calculés. */
-import type { FaceLandmarker, ImageSegmenter, NormalizedLandmark } from "@mediapipe/tasks-vision";
+import type { FaceLandmarker, HandLandmarker, ImageSegmenter, NormalizedLandmark } from "@mediapipe/tasks-vision";
 
 import { loadFaceTracker } from "./face-tracker";
 import { faceFromLandmarks, bodyMarks } from "./fx-track-rules";
 import type { FxBody, FxTrack } from "./fx-render";
+import { loadHandTracker } from "./hand-tracker";
 import { loadSegmenter } from "./live-segmenter";
 
 export type FxTrackState = "inactif" | "chargement" | "pret" | "erreur";
@@ -12,6 +13,7 @@ export type FxTrackState = "inactif" | "chargement" | "pret" | "erreur";
 class FxTracker {
   private seg: ImageSegmenter | null = null;
   private face: FaceLandmarker | null = null;
+  private hand: HandLandmarker | null = null;
   private mask: HTMLCanvasElement | null = null;
   private person: HTMLCanvasElement | null = null;
   private stamp = 0;
@@ -29,6 +31,42 @@ class FxTracker {
   }
   ready(needs: { corps: boolean; visage: boolean }): boolean {
     return (!needs.corps || Boolean(this.seg)) && (!needs.visage || Boolean(this.face));
+  }
+
+  /** Charge le suivi des mains (une seule fois) ; false si l'appareil ou la connexion ne le permet pas. */
+  async ensureHands(): Promise<boolean> {
+    try {
+      this.hand ??= await loadHandTracker();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  handsReady(): boolean {
+    return Boolean(this.hand);
+  }
+  /** Repères (21 points, fractions de l'image) de chaque main visible sur `canvas`. */
+  hands(canvas: HTMLCanvasElement): { x: number; y: number }[][] {
+    if (!this.hand) return [];
+    const ts = (this.stamp = Math.max(this.stamp + 1, performance.now()));
+    try {
+      return this.hand.detectForVideo(canvas, ts).landmarks.map((lm) => lm.map((p) => ({ x: p.x, y: p.y })));
+    } catch {
+      return [];
+    }
+  }
+  /** Masque de confiance (0 – 1) de la personne visible sur `source` ; null si le suivi du corps n'est pas chargé. */
+  personMask(source: HTMLCanvasElement): { data: Float32Array; w: number; h: number } | null {
+    if (!this.seg) return null;
+    const ts = (this.stamp = Math.max(this.stamp + 1, performance.now()));
+    let out: { data: Float32Array; w: number; h: number } | null = null;
+    try {
+      this.seg.segmentForVideo(source, ts, (r) => {
+        const m = r.confidenceMasks?.[0];
+        if (m) out = { data: Float32Array.from(m.getAsFloat32Array()), w: m.width, h: m.height };
+      });
+    } catch { /* image illisible par le modèle */ }
+    return out;
   }
 
   /** Analyse l'image actuellement dessinée sur `ctx` ; le résultat reste valable jusqu'à l'appel suivant. */

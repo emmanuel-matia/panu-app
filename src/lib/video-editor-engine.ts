@@ -1,14 +1,18 @@
 /** Moteur de lecture et d'export du montage (navigateur uniquement) : canvas au format du projet + Web Audio. */
 import { drawWatermark, panuLogo } from "./watermark";
 import {
-  clipLength, coverRect, elementPose, filterCss, fitRect, FONT_CSS, frameSize, exportBitrate, locate, motionAt, pickRecorderMime,
-  totalLength, trackEnd, trackGain, transitionLength,
+  clipLength, clipLocal, clipSource, clipSpeedAt, coverRect, elementPose, filterCss, fitRect, FONT_CSS, frameSize, exportBitrate, locate, motionAt,
+  pickRecorderMime, totalLength, trackClipAt, trackEnd, trackGain, transitionLength,
   type AudioTrack, type Clip, type Cover, type MediaLayer, type Overlay, type Project, type VoiceEffect,
 } from "./editor-rules";
 import { applyChroma, BLEND_OPS, coverCrop, maskPoints } from "./effect-engine";
 import { activeFx, FX_BY_ID, fxNeeds } from "./fx-library";
 import { drawFx, type FxTrack } from "./fx-render";
 import { fxTracker } from "./fx-tracker";
+import {
+  beatPulse, blurTaps, buildDepth, DISTORT_LABELS, distortMap, handPoint, maskAt, parallaxCam, parallaxMap, remap, renderTier, stabOffset, trackPoint,
+  type Follow,
+} from "./motion-engine";
 import { VIDEO_MAX_BYTES } from "./video-rules";
 
 export type { AudioTrack, Overlay, Project, VoiceEffect };
@@ -22,6 +26,11 @@ interface Source {
   w: number;
   h: number;
 }
+type Pose = ReturnType<typeof elementPose>;
+type Point = { x: number; y: number };
+/** Cadre où la vidéo principale vient d'être dessinée (pixels du canvas) : sert à convertir un point de l'aperçu en point du fichier. */
+export interface DrawnRect { x: number; y: number; w: number; h: number; mirror: boolean; W: number; H: number }
+export interface FrameReport { anchors: Map<string, Point>; rect: DrawnRect | null }
 export interface FrameExtra {
   layers?: ReadonlyMap<string, Source>;
   size?: { w: number; h: number };
@@ -29,6 +38,18 @@ export interface FrameExtra {
   mark?: CanvasImageSource | null;
   /** Effets de la bibliothèque : effet à l'essai (jamais exporté), horloge de l'aperçu fixe et suivi corps / visage. */
   fx?: { trial?: { fx: string; amount: number } | null; clock?: number; track?: (ctx: CanvasRenderingContext2D, needs: { corps: boolean; visage: boolean }) => FxTrack | null };
+  /** Pistes vidéo supplémentaires : séquence et image de chaque piste visible à cet instant. */
+  tracks?: ReadonlyMap<string, { clip: Clip; local: number; src: Source }>;
+  /** Instant exact (dans le fichier) de l'image de la vidéo principale, quand le navigateur le fournit. */
+  mediaTime?: number;
+  /** Tampon du flou dynamique (images précédentes) : fourni seulement pendant la lecture. */
+  trail?: { canvas: HTMLCanvasElement; primed: boolean };
+  /** Source transformée pixel par pixel (distorsion, parallaxe 3D). */
+  warp?: (clip: Clip, src: Source, t: number, local: number) => Source;
+  /** Mains visibles dans l'image (21 repères par main, fractions du cadre). */
+  hands?: (ctx: CanvasRenderingContext2D) => Point[][] | null;
+  /** Reçoit la position des éléments accrochés et le cadre de la vidéo principale. */
+  report?: FrameReport;
 }
 
 /** Valeur pseudo-aléatoire stable 0…1 (les particules gardent la même trajectoire à l'aperçu et à l'export). */
@@ -37,13 +58,63 @@ const rnd = (i: number) => {
   return v - Math.floor(v);
 };
 
-function drawOverlay(ctx: CanvasRenderingContext2D, o: Overlay, t: number, W: number, H: number) {
-  const pose = elementPose(o, t);
+const TIER = renderTier(
+  typeof navigator === "undefined" ? undefined : navigator.hardwareConcurrency,
+  typeof navigator === "undefined" ? undefined : (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+);
+
+/** Tampons partagés (flou de mouvement des éléments, masques dessinés) : créés à la demande, jamais conservés d'une image à l'autre. */
+const buffers = new Map<string, HTMLCanvasElement>();
+function buffer(name: string, w: number, h: number): CanvasRenderingContext2D | null {
+  if (typeof document === "undefined") return null;
+  let c = buffers.get(name);
+  if (!c) { c = document.createElement("canvas"); buffers.set(name, c); }
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const cx = c.getContext("2d");
+  if (cx) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = "source-over"; cx.filter = "none"; cx.clearRect(0, 0, w, h); }
+  return cx;
+}
+
+/** Poses successives d'un élément pendant le temps de pose du flou de mouvement ; une seule sans flou ou sans déplacement. */
+function blurPoses<T extends Parameters<typeof elementPose>[0]>(e: T & { mblur?: number }, t: number, beats: readonly number[] | undefined): Pose[] {
+  const now = elementPose(e, t, beats);
+  const k = e.mblur ?? 0;
+  if (k <= 0 || now.alpha <= 0) return [now];
+  const shutter = 0.03 + k * 0.15;
+  const before = elementPose(e, Math.max(e.start, t - shutter), beats);
+  if (Math.hypot(now.dx - before.dx, now.dy - before.dy) < 0.004 && Math.abs(now.scale - before.scale) < 0.02 && Math.abs(now.rot - before.rot) < 1.5) return [now];
+  const n = TIER.taps;
+  const out: Pose[] = [];
+  for (let i = 0; i < n; i++) out.push(elementPose(e, Math.max(e.start, t - (shutter * i) / (n - 1)), beats));
+  return out;
+}
+
+/** Dessine un élément : directement, ou en plusieurs copies additionnées dans un tampon quand il file (flou de mouvement exact). */
+function withBlur(ctx: CanvasRenderingContext2D, poses: Pose[], W: number, H: number, blend: GlobalCompositeOperation | null, paint: (c: CanvasRenderingContext2D, pose: Pose, alpha: number) => void) {
+  const first = poses[0];
+  if (!first) return;
+  const buf = poses.length > 1 ? buffer("blur", W, H) : null;
+  if (!buf) {
+    ctx.save();
+    if (blend) ctx.globalCompositeOperation = blend;
+    paint(ctx, first, 1);
+    ctx.restore();
+    return;
+  }
+  buf.globalCompositeOperation = "lighter";
+  for (const pose of poses) paint(buf, pose, 1 / poses.length);
+  ctx.save();
+  if (blend) ctx.globalCompositeOperation = blend;
+  ctx.drawImage(buf.canvas, 0, 0, W, H);
+  ctx.restore();
+}
+
+function paintOverlay(ctx: CanvasRenderingContext2D, o: Overlay, pose: Pose, W: number, H: number, alpha: number, shift: Point) {
   if (pose.alpha <= 0) return;
   ctx.save();
-  ctx.globalAlpha = pose.alpha;
+  ctx.globalAlpha = pose.alpha * alpha;
   const size = o.size * (Math.min(W, H) / 720);
-  ctx.translate((o.x + pose.dx) * W, (o.y + pose.dy) * H);
+  ctx.translate((o.x + pose.dx + shift.x) * W, (o.y + pose.dy + shift.y) * H);
   ctx.rotate((((o.rotation ?? 0) + pose.rot) * Math.PI) / 180);
   ctx.scale(pose.scale, pose.scale);
   ctx.textAlign = "center";
@@ -87,6 +158,11 @@ function drawOverlay(ctx: CanvasRenderingContext2D, o: Overlay, t: number, W: nu
   ctx.restore();
 }
 
+const NO_SHIFT: Point = { x: 0, y: 0 };
+function drawOverlay(ctx: CanvasRenderingContext2D, o: Overlay, t: number, W: number, H: number, shift: Point = NO_SHIFT, beats?: readonly number[]) {
+  withBlur(ctx, blurPoses(o, t, beats), W, H, null, (c, pose, alpha) => paintOverlay(c, o, pose, W, H, alpha, shift));
+}
+
 /** Tampons du fond vert, un par calque ; une photo n'est retraitée que si ses réglages changent. */
 const keyed = new Map<string, { canvas: HTMLCanvasElement; sign: string }>();
 const CHROMA_SIDE = 480;
@@ -122,20 +198,19 @@ function chromaSource(l: MediaLayer, src: Source, crop: { sx: number; sy: number
   return cv;
 }
 
-function drawLayer(ctx: CanvasRenderingContext2D, l: MediaLayer, src: Source, t: number, W: number, H: number) {
-  const pose = elementPose(l, t);
+function paintLayer(ctx: CanvasRenderingContext2D, l: MediaLayer, src: Source, pose: Pose, t: number, W: number, H: number, alpha: number, shift: Point) {
   if (pose.alpha <= 0 || !src.w || !src.h) return;
   const w = l.width * W;
   const h = w / (l.aspect || src.w / src.h);
   const crop = l.cover ? coverCrop(src.w, src.h, l.aspect || 1) : { sx: 0, sy: 0, sw: src.w, sh: src.h };
   ctx.save();
-  ctx.globalAlpha = pose.alpha * l.opacity;
-  if (l.blend && l.blend !== "normal") ctx.globalCompositeOperation = BLEND_OPS[l.blend];
-  ctx.translate((l.x + pose.dx) * W, (l.y + pose.dy) * H);
+  ctx.globalAlpha = pose.alpha * l.opacity * alpha;
+  ctx.translate((l.x + pose.dx + shift.x) * W, (l.y + pose.dy + shift.y) * H);
   ctx.rotate(((l.rotation + pose.rot) * Math.PI) / 180);
   ctx.scale(pose.scale, pose.scale);
-  const mask = l.mask && l.mask !== "aucun" ? maskPoints(l.mask) : null;
-  if (!mask && l.glow) {
+  const drawn = l.maskPath && l.maskPath.pts.length >= 3 ? l.maskPath : null;
+  const mask = !drawn && l.mask && l.mask !== "aucun" ? maskPoints(l.mask) : null;
+  if (!mask && !drawn && l.glow) {
     ctx.shadowColor = "rgba(255,225,140,0.95)";
     ctx.shadowBlur = (l.glow * 60 * W) / 720;
   }
@@ -145,11 +220,38 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: MediaLayer, src: Source, t:
     ctx.closePath();
     ctx.clip();
   }
-  if (l.blur) ctx.filter = `blur(${((l.blur * 24 * W) / 720).toFixed(1)}px)`;
+  const blur = l.blur ? `blur(${((l.blur * 24 * W) / 720).toFixed(1)}px)` : "";
   const cut = chromaSource(l, src, crop);
-  if (cut) ctx.drawImage(cut, -w / 2, -h / 2, w, h);
-  else ctx.drawImage(src.el, crop.sx, crop.sy, crop.sw, crop.sh, -w / 2, -h / 2, w, h);
+  const put = (c: CanvasRenderingContext2D, x: number, y: number, dw: number, dh: number) => {
+    if (cut) c.drawImage(cut, x, y, dw, dh);
+    else c.drawImage(src.el, crop.sx, crop.sy, crop.sw, crop.sh, x, y, dw, dh);
+  };
+  // Masque dessiné : le média est d'abord rendu dans un tampon, puis découpé par le contour (bord progressif et inversion compris).
+  const k = drawn ? Math.min(1, 1080 / Math.max(w, h)) : 1;
+  const bw = Math.max(2, Math.round(w * k)), bh = Math.max(2, Math.round(h * k));
+  const buf = drawn ? buffer("mask", bw, bh) : null;
+  if (drawn && buf) {
+    if (blur) buf.filter = blur;
+    put(buf, 0, 0, bw, bh);
+    buf.filter = drawn.feather ? `blur(${(drawn.feather * 0.08 * Math.min(bw, bh)).toFixed(1)}px)` : "none";
+    buf.globalCompositeOperation = drawn.invert ? "destination-out" : "destination-in";
+    const pts = maskAt(drawn, (t - l.start) / Math.max(0.01, l.end - l.start));
+    buf.beginPath();
+    pts.forEach(([mx, my], i) => (i ? buf.lineTo(mx * bw, my * bh) : buf.moveTo(mx * bw, my * bh)));
+    buf.closePath();
+    buf.fillStyle = "#000";
+    buf.fill();
+    ctx.drawImage(buf.canvas, -w / 2, -h / 2, w, h);
+  } else {
+    if (blur) ctx.filter = blur;
+    put(ctx, -w / 2, -h / 2, w, h);
+  }
   ctx.restore();
+}
+
+function drawLayer(ctx: CanvasRenderingContext2D, l: MediaLayer, src: Source, t: number, W: number, H: number, shift: Point = NO_SHIFT, beats?: readonly number[]) {
+  const blend = l.blend && l.blend !== "normal" ? BLEND_OPS[l.blend] : null;
+  withBlur(ctx, blurPoses(l, t, beats), W, H, blend, (c, pose, alpha) => paintLayer(c, l, src, pose, t, W, H, alpha, shift));
 }
 
 /** Effets dessinés par-dessus la séquence ; `k` est l'intensité 0…1. */
@@ -260,93 +362,190 @@ function drawGlitch(ctx: CanvasRenderingContext2D, t: number, W: number, H: numb
 }
 
 /** Dessine une image de la timeline. `prev` est la dernière image de la séquence précédente (transitions). */
-export function drawFrame(
-  ctx: CanvasRenderingContext2D, project: Project, t: number, src: Source | undefined, index: number, local: number,
-  prev?: CanvasImageSource, extra: FrameExtra = {},
-) {
-  const { w: W, h: H } = extra.size ?? frameSize(project.format, project.quality);
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, W, H);
-  const clip = project.clips[index];
-  if (clip && src && src.w && src.h) {
-    const len = clipLength(clip) || 1;
-    const m = motionAt(clip, local / len);
-    const trLen = transitionLength(clip);
-    const inTransition = Boolean(prev) && index > 0 && clip.transition !== "aucune" && local < trLen;
-    const tr = inTransition ? local / trLen : 1;
-    const k = Math.min(1, Math.max(0.2, clip.effectAmount ?? 1));
-    const fx = !clip.effectSeconds || local < clip.effectSeconds ? clip.effect : "aucun";
-    if (inTransition && prev) ctx.drawImage(prev, 0, 0, W, H);
-    ctx.save();
-    if (inTransition) {
-      if (clip.transition === "fondu" || clip.transition === "zoom" || clip.transition === "rotation" || clip.transition === "flou") ctx.globalAlpha = tr;
-      if (clip.transition === "glitch") ctx.globalAlpha = tr > 0.5 || Math.sin(t * 90) > 0 ? 1 : 0.15;
-      if (clip.transition === "balayage" || clip.transition === "masque") {
-        ctx.beginPath();
-        if (clip.transition === "balayage") ctx.rect(0, 0, W * tr, H);
-        else ctx.arc(W / 2, H / 2, Math.hypot(W, H) * 0.5 * tr, 0, Math.PI * 2);
-        ctx.clip();
-      }
-      if (clip.transition === "glissement") ctx.translate((1 - tr) * W, 0);
-      if (clip.transition === "glissement-haut") ctx.translate(0, (1 - tr) * H);
-      if (clip.transition === "rotation") {
-        ctx.translate(W / 2, H / 2);
-        ctx.rotate((1 - tr) * -0.6);
-        ctx.scale(0.5 + 0.5 * tr, 0.5 + 0.5 * tr);
-        ctx.translate(-W / 2, -H / 2);
-      }
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, W, H);
+/** Dessine l'image d'une séquence (piste principale ou supplémentaire) : cadrage, filtre, vitesse, stabilisation, flou de mouvement,
+ * distorsion, parallaxe, effet et transition. Renvoie le cadre dessiné et l'instant du fichier affiché. */
+function drawClip(
+  ctx: CanvasRenderingContext2D, project: Project, clip: Clip, src: Source, t: number, local: number, W: number, H: number,
+  o: { prev?: CanvasImageSource | undefined; main: boolean; extra: FrameExtra },
+): { rect: DrawnRect; s: number } {
+  const len = clipLength(clip) || 1;
+  const m = motionAt(clip, local / len);
+  const trLen = transitionLength(clip);
+  const inTransition = Boolean(o.prev) && clip.transition !== "aucune" && local < trLen;
+  const tr = inTransition ? local / trLen : 1;
+  const k = Math.min(1, Math.max(0.2, clip.effectAmount ?? 1));
+  const fx = !clip.effectSeconds || local < clip.effectSeconds ? clip.effect : "aucun";
+  const s = clip.kind === "video" ? o.extra.mediaTime ?? clipSource(clip, local) : 0;
+  const stab = clip.kind === "video" && clip.stab ? stabOffset(clip.stab, s) : null;
+  const beat = o.main && project.beat ? { type: project.beat.type, p: beatPulse(project.markers, t) * Math.min(1, Math.max(0, project.beat.amount)) } : null;
+  if (inTransition && o.prev) ctx.drawImage(o.prev, 0, 0, W, H);
+  ctx.save();
+  if (inTransition) {
+    if (clip.transition === "fondu" || clip.transition === "zoom" || clip.transition === "rotation" || clip.transition === "flou") ctx.globalAlpha = tr;
+    if (clip.transition === "glitch") ctx.globalAlpha = tr > 0.5 || Math.sin(t * 90) > 0 ? 1 : 0.15;
+    if (clip.transition === "balayage" || clip.transition === "masque") {
+      ctx.beginPath();
+      if (clip.transition === "balayage") ctx.rect(0, 0, W * tr, H);
+      else ctx.arc(W / 2, H / 2, Math.hypot(W, H) * 0.5 * tr, 0, Math.PI * 2);
+      ctx.clip();
     }
-    if (fx === "secousse") ctx.translate(Math.sin(t * 47) * W * 0.012 * k, Math.cos(t * 39) * H * 0.008 * k);
-    const zoom = m.zoom * (inTransition && clip.transition === "zoom" ? 1 + 0.35 * (1 - tr) : 1)
-      * (fx === "secousse" ? 1 + 0.04 * k : 1)
-      * (fx === "pulsation" ? 1 + 0.1 * k * Math.abs(Math.sin(t * Math.PI * 2)) : 1);
-    if (project.fit === "arriere-plan") {
-      const b = coverRect(src.w, src.h, W, H, 1.2, 0);
-      ctx.save();
-      ctx.filter = "blur(26px) brightness(0.6)";
-      ctx.drawImage(src.el, b.x, b.y, b.w, b.h);
-      ctx.restore();
+    if (clip.transition === "glissement") ctx.translate((1 - tr) * W, 0);
+    if (clip.transition === "glissement-haut") ctx.translate(0, (1 - tr) * H);
+    if (clip.transition === "rotation") {
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate((1 - tr) * -0.6);
+      ctx.scale(0.5 + 0.5 * tr, 0.5 + 0.5 * tr);
+      ctx.translate(-W / 2, -H / 2);
     }
-    const r = fitRect(project.fit, src.w, src.h, W, H, zoom, m.pan);
-    const extraCss = [
-      fx === "flou" ? `blur(${((8 * k * W) / 720).toFixed(1)}px)` : "",
-      fx === "cinema" ? "contrast(1.1) saturate(0.9)" : "",
-      inTransition && clip.transition === "flou" ? `blur(${(((1 - tr) * 22 * W) / 720).toFixed(1)}px)` : "",
-    ].filter(Boolean).join(" ");
-    const amount = Math.min(1, Math.max(0, clip.filterAmount ?? 1));
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, W, H);
+  }
+  if (fx === "secousse") ctx.translate(Math.sin(t * 47) * W * 0.012 * k, Math.cos(t * 39) * H * 0.008 * k);
+  if (beat?.type === "secousse" && beat.p > 0) ctx.translate(Math.sin(t * 61) * W * 0.02 * beat.p, Math.cos(t * 53) * H * 0.014 * beat.p);
+  const mb = clip.mblur && clip.mblur.amount > 0 ? clip.mblur : null;
+  const zoom = m.zoom * (inTransition && clip.transition === "zoom" ? 1 + 0.35 * (1 - tr) : 1)
+    * (fx === "secousse" ? 1 + 0.04 * k : 1)
+    * (fx === "pulsation" ? 1 + 0.1 * k * Math.abs(Math.sin(t * Math.PI * 2)) : 1)
+    * (beat?.type === "zoom" ? 1 + 0.12 * beat.p : beat?.type === "secousse" ? 1 + 0.05 * beat.p : 1)
+    * (mb?.mode === "directionnel" ? 1 + 0.08 * Math.min(1, mb.amount) : 1);
+  const img = o.extra.warp?.(clip, src, t, local) ?? src;
+  if (project.fit === "arriere-plan") {
+    const b = coverRect(img.w, img.h, W, H, 1.2, 0);
     ctx.save();
-    if (fx === "miroir") {
+    ctx.filter = "blur(26px) brightness(0.6)";
+    ctx.drawImage(img.el, b.x, b.y, b.w, b.h);
+    ctx.restore();
+  }
+  const base = fitRect(project.fit, img.w, img.h, W, H, zoom, m.pan);
+  // Stabilisation : l'image est décalée à l'opposé du tremblement et agrandie juste assez pour cacher les bords découverts.
+  const r = stab ? fitRect(project.fit, img.w, img.h, W, H, zoom * stab.zoom, m.pan) : base;
+  if (stab) {
+    r.x += stab.dx * r.w;
+    r.y += stab.dy * r.h;
+    if (project.fit !== "remplir") { ctx.beginPath(); ctx.rect(base.x, base.y, base.w, base.h); ctx.clip(); }
+  }
+  const extraCss = [
+    fx === "flou" ? `blur(${((8 * k * W) / 720).toFixed(1)}px)` : "",
+    fx === "cinema" ? "contrast(1.1) saturate(0.9)" : "",
+    inTransition && clip.transition === "flou" ? `blur(${(((1 - tr) * 22 * W) / 720).toFixed(1)}px)` : "",
+  ].filter(Boolean).join(" ");
+  const amount = Math.min(1, Math.max(0, clip.filterAmount ?? 1));
+  const mirror = fx === "miroir";
+  const blit = (x: number, y: number, w: number, h: number, alpha: number) => {
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    if (mirror) {
       ctx.translate(W, 0);
       ctx.scale(-1, 1);
     }
     if (clip.filter !== "aucun" && amount < 1) {
       ctx.filter = filterCss("aucun", clip.adjust, extraCss);
-      ctx.drawImage(src.el, r.x, r.y, r.w, r.h);
+      ctx.drawImage(img.el, x, y, w, h);
       ctx.globalAlpha *= amount;
     }
     if (clip.filter === "aucun" || amount > 0) {
       ctx.filter = filterCss(clip.filter, clip.adjust, extraCss);
-      ctx.drawImage(src.el, r.x, r.y, r.w, r.h);
+      ctx.drawImage(img.el, x, y, w, h);
     }
     ctx.restore();
-    const temp = clip.adjust.temperature ?? 0;
-    if (temp !== 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = "soft-light";
-      ctx.fillStyle = temp > 0 ? `rgba(255,140,0,${Math.min(1, temp) * 0.55})` : `rgba(0,110,255,${Math.min(1, -temp) * 0.55})`;
-      ctx.fillRect(Math.max(0, r.x), Math.max(0, r.y), Math.min(W, r.w), Math.min(H, r.h));
-      ctx.restore();
+  };
+  if (mb?.mode === "directionnel") {
+    // Copies décalées le long de la direction, moyennées : un vrai filé, pas un flou uniforme.
+    blurTaps(mb.amount, mb.angle, TIER.taps).forEach(([dx, dy], i) => blit(r.x + dx * W, r.y + dy * W, r.w, r.h, 1 / (i + 1)));
+  } else if (mb?.mode === "zoom") {
+    for (let i = 0; i < TIER.taps; i++) {
+      const f = 1 + (Math.min(1, mb.amount) * 0.14 * i) / (TIER.taps - 1);
+      blit(W / 2 - (W / 2 - r.x) * f, H / 2 - (H / 2 - r.y) * f, r.w * f, r.h * f, 1 / (i + 1));
     }
-    drawEffect(ctx, fx, t, W, H, k);
+  } else blit(r.x, r.y, r.w, r.h, 1);
+  const temp = clip.adjust.temperature ?? 0;
+  if (temp !== 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = "soft-light";
+    ctx.fillStyle = temp > 0 ? `rgba(255,140,0,${Math.min(1, temp) * 0.55})` : `rgba(0,110,255,${Math.min(1, -temp) * 0.55})`;
+    ctx.fillRect(Math.max(0, r.x), Math.max(0, r.y), Math.min(W, r.w), Math.min(H, r.h));
     ctx.restore();
-    if (fx === "glitch") drawGlitch(ctx, t, W, H, k);
-    if (inTransition && clip.transition === "glitch") drawGlitch(ctx, t, W, H, 1 - tr);
-    if (inTransition && clip.transition === "flash") {
-      ctx.fillStyle = `rgba(255,255,255,${1 - tr})`;
-      ctx.fillRect(0, 0, W, H);
+  }
+  drawEffect(ctx, fx, t, W, H, k);
+  ctx.restore();
+  if (fx === "glitch") drawGlitch(ctx, t, W, H, k);
+  if (inTransition && clip.transition === "glitch") drawGlitch(ctx, t, W, H, 1 - tr);
+  if (inTransition && clip.transition === "flash") {
+    ctx.fillStyle = `rgba(255,255,255,${1 - tr})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  const trail = o.main && mb?.mode === "dynamique" ? o.extra.trail : undefined;
+  if (trail) {
+    // Flou dynamique : l'image garde une part des précédentes, donc seul ce qui bouge file.
+    const tc = trail.canvas.getContext("2d");
+    if (tc && trail.canvas.width === ctx.canvas.width && trail.canvas.height === ctx.canvas.height) {
+      if (trail.primed) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 0.4 + 0.5 * Math.min(1, mb!.amount);
+        ctx.drawImage(trail.canvas, 0, 0);
+        ctx.restore();
+      }
+      tc.drawImage(ctx.canvas, 0, 0);
+      trail.primed = true;
     }
+  }
+  if (beat?.type === "flash" && beat.p > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${0.6 * beat.p})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  return { rect: { x: r.x, y: r.y, w: r.w, h: r.h, mirror, W, H }, s };
+}
+
+/** Clé d'une cible suivie dans la table des positions d'une image. */
+function followKey(f: Follow): string {
+  return f.type === "objet" ? `objet:${f.clip}:${f.track}` : f.type === "main" ? `main:${f.point ?? "index"}` : "visage";
+}
+
+/** Dessine une image de la timeline. `prev` est la dernière image de la séquence précédente (transitions). */
+export function drawFrame(
+  ctx: CanvasRenderingContext2D, project: Project, t: number, src: Source | undefined, index: number, local: number,
+  prev?: CanvasImageSource, extra: FrameExtra = {},
+) {
+  const { w: W, h: H } = extra.size ?? frameSize(project.format, project.quality);
+  const targets = new Map<string, Point>();
+  const mark = (clip: Clip, rect: DrawnRect, s: number, place: (p: Point) => Point) => {
+    for (const tr of clip.tracks ?? []) {
+      const p = trackPoint(tr, s);
+      if (!p) continue;
+      const x = (rect.x + p.u * rect.w) / W;
+      targets.set(`objet:${clip.id}:${tr.id}`, place({ x: rect.mirror ? 1 - x : x, y: (rect.y + p.v * rect.h) / H }));
+    }
+  };
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+  const clip = project.clips[index];
+  const shown = Boolean(clip && src && src.w && src.h);
+  if (extra.report) extra.report.rect = null;
+  if (clip && src && shown) {
+    const done = drawClip(ctx, project, clip, src, t, local, W, H, { prev: index > 0 ? prev : undefined, main: true, extra });
+    mark(clip, done.rect, done.s, (p) => p);
+    if (extra.report) extra.report.rect = done.rect;
+  }
+  for (const tr of project.videoTracks ?? []) {
+    const e = tr.hidden ? undefined : extra.tracks?.get(tr.id);
+    if (!e || !e.src.w || !e.src.h) continue;
+    const { mediaTime: _m, ...rest } = extra;
+    const box = tr.box ? { w: tr.box.width * W, h: tr.box.width * H, x: tr.box.x * W - (tr.box.width * W) / 2, y: tr.box.y * H - (tr.box.width * H) / 2 } : null;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, Math.max(0, tr.opacity ?? 1));
+    if (box) {
+      ctx.beginPath();
+      ctx.rect(box.x, box.y, box.w, box.h);
+      ctx.clip();
+      ctx.translate(box.x, box.y);
+      ctx.scale(box.w / W, box.h / H);
+    }
+    const done = drawClip(ctx, project, e.clip, e.src, t, e.local, W, H, { main: false, extra: rest });
+    ctx.restore();
+    mark(e.clip, done.rect, done.s, (p) => (box ? { x: (box.x + p.x * box.w) / W, y: (box.y + p.y * box.h) / H } : p));
+  }
+  if (shown) {
     const fxList: { fx: string; amount: number }[] = activeFx(project.effects, t);
     if (extra.fx?.trial && FX_BY_ID.has(extra.fx.trial.fx)) fxList.push(extra.fx.trial);
     if (fxList.length) {
@@ -355,11 +554,39 @@ export function drawFrame(
       for (const s of fxList) drawFx(ctx, s.fx, t + (extra.fx?.clock ?? 0), W, H, s.amount, track, FX_BY_ID.get(s.fx)!.needs);
     }
   }
+  // Cibles vivantes (main, visage) : cherchées seulement si un élément visible s'y accroche.
+  const live = [...project.layers, ...project.overlays].filter((e) => e.follow && t >= e.start && t <= e.end);
+  if (live.some((e) => e.follow?.type === "main")) {
+    const hand = extra.hands?.(ctx)?.[0];
+    if (hand) {
+      for (const point of ["index", "paume"] as const) {
+        const p = handPoint(hand, point);
+        if (p) targets.set(`main:${point}`, p);
+      }
+    }
+  }
+  if (live.some((e) => e.follow?.type === "visage")) {
+    const face = extra.fx?.track?.(ctx, { corps: false, visage: true })?.face;
+    if (face) targets.set("visage", { x: face.cx / W, y: face.cy / H });
+  }
+  extra.report?.anchors.clear();
+  // Décalage d'un élément accroché : sa position devient un écart par rapport à la cible ; sans cible visible, il n'est pas dessiné.
+  const shiftOf = (e: { id: string; follow?: Follow }): Point | null => {
+    if (!e.follow) return NO_SHIFT;
+    const a = targets.get(followKey(e.follow));
+    if (!a) return null;
+    extra.report?.anchors.set(e.id, a);
+    return { x: a.x - 0.5, y: a.y - 0.5 };
+  };
   for (const l of project.layers) {
     const ls = extra.layers?.get(l.id);
-    if (ls) drawLayer(ctx, l, ls, t, W, H);
+    const shift = ls ? shiftOf(l) : null;
+    if (ls && shift) drawLayer(ctx, l, ls, t, W, H, shift, project.markers);
   }
-  for (const o of project.overlays) drawOverlay(ctx, o, t, W, H);
+  for (const o of project.overlays) {
+    const shift = shiftOf(o);
+    if (shift) drawOverlay(ctx, o, t, W, H, shift, project.markers);
+  }
   if (extra.mark !== undefined) drawWatermark(ctx, W, H, extra.mark);
 }
 

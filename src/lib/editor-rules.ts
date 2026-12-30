@@ -1,6 +1,10 @@
 /** Règles pures du montage vidéo et de la retouche photo PANU (aucune dépendance navigateur). */
 import { cleanKeys, keyframePose, shiftKeys, type Blend, type Chroma, type Keyframe, type MaskShape } from "./effect-engine";
 import { cleanFxSpans, type FxSpan } from "./fx-library";
+import {
+  beatPulse, cleanFollow, cleanMarkers, cleanMask, cleanRamp, cleanStab, cleanTracks, nearestMarker, rampLength, rampSource, speedAt,
+  type BeatFx, type Distort, type DrawnMask, type Follow, type MotionBlur, type ObjectTrack, type Parallax, type SpeedPoint, type Stab,
+} from "./motion-engine";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3] as const;
 export const MIN_CLIP = 0.3;
@@ -99,6 +103,19 @@ export interface Clip {
   transitionSeconds?: number;
   /** Média fixe d'un modèle : il n'est pas proposé au remplacement. */
   keep?: boolean;
+  /** Courbe de vitesse (speed ramp) : remplace `speed` quand elle a au moins un point. */
+  ramp?: SpeedPoint[];
+  /** Vrai quand le fichier de cette séquence est une lecture inversée fabriquée par le Studio. */
+  reversed?: boolean;
+  /** Stabilisation mesurée sur cette vidéo. */
+  stab?: Stab;
+  /** Objets suivis dans cette vidéo ; textes, stickers et calques peuvent s'y accrocher. */
+  tracks?: ObjectTrack[];
+  /** Flou de mouvement. */
+  mblur?: MotionBlur;
+  distort?: Distort;
+  /** Parallaxe 3D (photos). */
+  parallax?: Parallax;
 }
 
 export function transitionLength(c: Pick<Clip, "transitionSeconds">): number {
@@ -114,9 +131,30 @@ export function newClip(id: string, src: string, name: string, duration: number,
   };
 }
 
-/** Durée d'un clip sur la timeline (vitesse incluse). */
-export function clipLength(c: Pick<Clip, "start" | "end" | "speed">): number {
+type Timed = Pick<Clip, "start" | "end" | "speed"> & { ramp?: SpeedPoint[] };
+
+/** Durée d'un clip sur la timeline (vitesse ou courbe de vitesse incluse). */
+export function clipLength(c: Timed): number {
+  if (c.ramp?.length) return Math.max(0, rampLength(c.ramp, c.start, c.end));
   return Math.max(0, (c.end - c.start) / c.speed);
+}
+
+/** Instant du fichier affiché après `local` secondes de timeline dans le clip. */
+export function clipSource(c: Timed, local: number): number {
+  if (c.ramp?.length) return rampSource(c.ramp, c.start, c.end, local);
+  return Math.min(c.end, c.start + Math.max(0, local) * c.speed);
+}
+
+/** Temps de timeline écoulé dans le clip quand le fichier est à l'instant `s`. */
+export function clipLocal(c: Timed, s: number): number {
+  const at = Math.min(c.end, Math.max(c.start, s));
+  if (c.ramp?.length) return rampLength(c.ramp, c.start, at);
+  return (at - c.start) / c.speed;
+}
+
+/** Vitesse de lecture du clip à l'instant `s` du fichier. */
+export function clipSpeedAt(c: Timed, s: number): number {
+  return c.ramp?.length ? speedAt(c.ramp, s) : c.speed;
 }
 
 export function totalLength(clips: readonly Clip[]): number {
@@ -141,7 +179,7 @@ export function splitAt(clips: readonly Clip[], t: number, newId: string): Clip[
   const at = locate(clips, t);
   if (!at) return [...clips];
   const c = clips[at.index]!;
-  const cut = c.start + at.local * c.speed;
+  const cut = clipSource(c, at.local);
   if (cut - c.start < MIN_CLIP || c.end - cut < MIN_CLIP) return [...clips];
   const first: Clip = { ...c, end: cut };
   const second: Clip = { ...c, id: newId, start: cut, transition: "aucune" };
@@ -317,8 +355,8 @@ export type ElementAnim = "aucune" | "fondu" | "glisse" | "zoom" | "rebond" | "m
 export const ANIM_LABELS: Record<ElementAnim, string> = {
   aucune: "Aucune", fondu: "Fondu", glisse: "Glissement", zoom: "Zoom", rebond: "Rebond", machine: "Machine à écrire",
 };
-export type LoopAnim = "aucune" | "pulse" | "balance" | "flotte";
-export const LOOP_LABELS: Record<LoopAnim, string> = { aucune: "Aucune", pulse: "Battement", balance: "Balancement", flotte: "Flottement" };
+export type LoopAnim = "aucune" | "pulse" | "balance" | "flotte" | "rythme";
+export const LOOP_LABELS: Record<LoopAnim, string> = { aucune: "Aucune", pulse: "Battement", balance: "Balancement", flotte: "Flottement", rythme: "Sur le rythme" };
 export const ANIM_SECONDS = 0.5;
 
 /** Image clé de fin : écart atteint progressivement entre le début et la fin de l'élément. */
@@ -353,6 +391,10 @@ export interface Overlay {
   motion?: Motion;
   /** Images clés (position, taille, rotation, opacité) ; absentes = élément fixe. */
   keys?: Keyframe[];
+  /** Cible suivie (objet, main, visage) : la position de l'élément devient un écart par rapport à elle. */
+  follow?: Follow;
+  /** Flou de mouvement 0 – 1 : l'élément file quand il se déplace. */
+  mblur?: number;
 }
 
 /** Photo ou vidéo posée au-dessus de la vidéo principale. L'ordre du tableau est l'ordre des calques. */
@@ -394,11 +436,16 @@ export interface MediaLayer {
   glow?: number;
   /** Média fixe d'un modèle : il n'est pas proposé au remplacement. */
   keep?: boolean;
+  /** Masque dessiné à la main (remplace la forme `mask`). */
+  maskPath?: DrawnMask;
+  follow?: Follow;
+  mblur?: number;
 }
 
 /** Position animée d'un élément au temps t : opacité, décalage (fraction du cadre), échelle, rotation, part du texte affichée. */
 export function elementPose(
   e: { start: number; end: number; animIn?: ElementAnim; animOut?: ElementAnim; loop?: LoopAnim; animated?: boolean; motion?: Motion; keys?: Keyframe[]; x?: number; y?: number }, t: number,
+  beats?: readonly number[],
 ): { alpha: number; dx: number; dy: number; scale: number; rot: number; chars: number } {
   const pose = { alpha: 1, dx: 0, dy: 0, scale: 1, rot: 0, chars: 1 };
   if (t < e.start || t > e.end) return { ...pose, alpha: 0 };
@@ -423,6 +470,7 @@ export function elementPose(
   if (loop === "pulse") pose.scale *= 1 + 0.08 * Math.sin(k * Math.PI * 2);
   if (loop === "balance") pose.rot += 8 * Math.sin(k * Math.PI);
   if (loop === "flotte") pose.dy += 0.015 * Math.sin(k * Math.PI);
+  if (loop === "rythme") pose.scale *= 1 + 0.28 * beatPulse(beats, t);
   if (e.motion) {
     const p = Math.min(1, Math.max(0, k / Math.max(0.01, e.end - e.start)));
     pose.dx += e.motion.dx * p;
@@ -459,7 +507,9 @@ export function elementBox(p: Project, pick: { type: "overlay" | "layer"; id: st
 }
 
 /** Élément visible touché au point (x, y) du cadre (0…1) au temps t : le plus haut dans l'ordre des calques, textes d'abord. */
-export function hitTest(p: Project, x: number, y: number, t: number): { type: "overlay" | "layer"; id: string } | null {
+export function hitTest(
+  p: Project, x: number, y: number, t: number, anchor?: (id: string) => { x: number; y: number } | null,
+): { type: "overlay" | "layer"; id: string } | null {
   const lists = [["overlay", p.overlays], ["layer", p.layers]] as const;
   for (const [type, list] of lists) {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -467,6 +517,13 @@ export function hitTest(p: Project, x: number, y: number, t: number): { type: "o
       if (t < e.start || t > e.end) continue;
       const box = elementBox(p, { type, id: e.id });
       const pose = elementPose(e, t);
+      if (e.follow) {
+        // Un élément accroché à une cible se trouve là où le moteur vient de le dessiner.
+        const a = anchor?.(e.id);
+        if (!a) continue;
+        pose.dx += a.x - 0.5;
+        pose.dy += a.y - 0.5;
+      }
       if (box && Math.abs(x - box.x - pose.dx) <= box.hw * pose.scale && Math.abs(y - box.y - pose.dy) <= box.hh * pose.scale) return { type, id: e.id };
     }
   }
@@ -630,6 +687,113 @@ export interface Project {
   cover?: Cover;
   /** Effets de la bibliothèque posés sur la timeline (absent dans les anciens projets). */
   effects?: FxSpan[];
+  /** Repères rythmiques (secondes de timeline), détectés sur un son ou posés à la main. */
+  markers?: number[];
+  /** Effet visuel déclenché à chaque repère. */
+  beat?: BeatFx;
+  /** Pistes vidéo supplémentaires, dessinées au-dessus de la piste principale dans l'ordre du tableau. */
+  videoTracks?: VideoTrack[];
+}
+
+/** Piste vidéo supplémentaire : ses séquences se suivent à partir de `at`. La piste principale fixe toujours la durée du montage. */
+export interface VideoTrack {
+  id: string;
+  name: string;
+  at: number;
+  clips: Clip[];
+  hidden?: boolean;
+  /** Opacité 0 – 1 (absente = 1). */
+  opacity?: number;
+  muted?: boolean;
+  /** Cadre réduit (centre et largeur en fractions du cadre) ; absent = plein cadre. */
+  box?: { x: number; y: number; width: number };
+}
+export const MAX_VIDEO_TRACKS = 3;
+
+/** Séquences d'une piste : 0 = piste principale, 1… = pistes supplémentaires. */
+export function laneClips(p: Project, lane: number): Clip[] {
+  return lane === 0 ? p.clips : p.videoTracks?.[lane - 1]?.clips ?? [];
+}
+export function laneStart(p: Project, lane: number): number {
+  return lane === 0 ? 0 : p.videoTracks?.[lane - 1]?.at ?? 0;
+}
+
+const noTransition = (c: Clip): Clip => (c.transition === "aucune" ? c : { ...c, transition: "aucune" });
+
+/** Applique `fn` aux séquences d'une piste ; une piste supplémentaire vidée disparaît, la piste principale garde ses règles. */
+export function withLane(p: Project, lane: number, fn: (clips: Clip[]) => Clip[]): Project {
+  if (lane === 0) return { ...p, clips: fn(p.clips) };
+  const tracks = p.videoTracks ?? [];
+  const tr = tracks[lane - 1];
+  if (!tr) return p;
+  const clips = fn(tr.clips).map(noTransition);
+  const next = clips.length ? tracks.map((x, i) => (i === lane - 1 ? { ...x, clips } : x)) : tracks.filter((_, i) => i !== lane - 1);
+  return setTracks(p, next);
+}
+
+function setTracks(p: Project, tracks: VideoTrack[]): Project {
+  const { videoTracks: _old, ...rest } = p;
+  return tracks.length ? { ...rest, videoTracks: tracks } : rest;
+}
+
+/** Modifie une piste supplémentaire (visibilité, opacité, décalage, cadre…). */
+export function patchVideoTrack(p: Project, id: string, fn: (t: VideoTrack) => VideoTrack): Project {
+  return setTracks(p, (p.videoTracks ?? []).map((t) => (t.id === id ? fn(t) : t)));
+}
+
+/** Change l'ordre d'empilement d'une piste supplémentaire (1 = vers le dessus). */
+export function orderVideoTrack(p: Project, id: string, dir: -1 | 1): Project {
+  const tracks = p.videoTracks ?? [];
+  return setTracks(p, moveClip(tracks, tracks.findIndex((t) => t.id === id), dir));
+}
+
+/** Séquence d'une piste supplémentaire visible au temps t de la timeline ; null si la piste est vide à cet instant. */
+export function trackClipAt(tr: VideoTrack, t: number): { index: number; local: number; clip: Clip } | null {
+  const tl = t - tr.at;
+  if (tl < 0 || tl >= totalLength(tr.clips)) return null;
+  const at = locate(tr.clips, tl);
+  const clip = at ? tr.clips[at.index] : undefined;
+  return at && clip ? { index: at.index, local: at.local, clip } : null;
+}
+
+/** Déplace la séquence `index` de la piste `from` vers la piste `to` ; `to` = nombre de pistes + 1 crée une nouvelle piste
+ * (identifiant `newId`) où la séquence garde sa place dans le temps. Null si le déplacement est impossible. */
+export function moveToLane(p: Project, from: number, index: number, to: number, newId: string): Project | null {
+  const source = laneClips(p, from);
+  const clip = source[index];
+  const count = p.videoTracks?.length ?? 0;
+  if (!clip || from === to || to < 0 || to > count + 1 || (to === count + 1 && count >= MAX_VIDEO_TRACKS)) return null;
+  // La piste principale ne peut pas être vidée : elle fixe la durée du montage.
+  if (from === 0 && p.clips.length < 2) return null;
+  let at = laneStart(p, from);
+  for (let i = 0; i < index; i++) at += clipLength(source[i]!);
+  const moved = noTransition(clip);
+  const targetId = to > 0 && to <= count ? p.videoTracks![to - 1]!.id : null;
+  let next = withLane(p, from, (clips) => removeClip(clips, index));
+  if (to === 0) return { ...next, clips: [...next.clips, moved] };
+  if (targetId) return patchVideoTrack(next, targetId, (t) => ({ ...t, clips: [...t.clips, moved] }));
+  const total = totalLength(next.clips);
+  next = setTracks(next, [...(next.videoTracks ?? []), { id: newId, name: `Piste vidéo ${count + 2}`, at: Math.min(at, Math.max(0, total - MIN_CLIP)), clips: [moved] }]);
+  return next;
+}
+
+/** Cale les coupes de la piste principale sur les repères rythmiques : chaque séquence est raccourcie ou prolongée
+ * jusqu'au repère le plus proche de sa fin, dans la limite de son fichier. La dernière séquence n'est pas touchée. */
+export function snapCuts(clips: readonly Clip[], markers: readonly number[]): Clip[] {
+  let at = 0;
+  return clips.map((c, i) => {
+    const len = clipLength(c);
+    if (i === clips.length - 1 || c.ramp?.length) { at += len; return c; }
+    const target = nearestMarker(markers.filter((m) => m >= at + Math.max(MIN_CLIP, 0.4)), at + len);
+    if (target === null) { at += len; return c; }
+    const want = target - at;
+    const end = c.kind === "photo"
+      ? Math.min(PHOTO_MAX_SECONDS, Math.max(MIN_CLIP, want))
+      : Math.min(c.duration, Math.max(c.start + MIN_CLIP, c.start + want * c.speed));
+    const next = { ...c, end };
+    at += clipLength(next);
+    return next;
+  });
 }
 
 export function emptyProject(format: FormatId = "9:16", fit: FitMode = "remplir"): Project {
@@ -689,6 +853,9 @@ export interface StoredMontage {
   quality?: Quality;
   cover?: { time: number; title: string; file?: number };
   effects?: FxSpan[];
+  markers?: number[];
+  beat?: BeatFx;
+  videoTracks?: (Omit<VideoTrack, "clips"> & { clips: (Omit<Clip, "src"> & { file: number })[] })[];
 }
 
 /** Prépare l'enregistrement ; renvoie aussi la liste ordonnée des sources à stocker. */
@@ -701,11 +868,13 @@ export function packMontage(p: Project): { stored: StoredMontage; sources: strin
   const clips = p.clips.map(({ src, ...rest }) => ({ ...rest, file: rank(src) }));
   const tracks = p.tracks.map(({ src, ...rest }) => ({ ...rest, file: rank(src) }));
   const layers = p.layers.map(({ src, ...rest }) => ({ ...rest, file: rank(src) }));
+  const videoTracks = (p.videoTracks ?? []).map((t) => ({ ...t, clips: t.clips.map(({ src, ...rest }) => ({ ...rest, file: rank(src) })) }));
   const cover = p.cover ? { time: p.cover.time, title: p.cover.title, ...(p.cover.src ? { file: rank(p.cover.src) } : {}) } : undefined;
   return {
     stored: {
       v: 1, format: p.format, fit: p.fit, originalVolume: p.originalVolume, clips, overlays: p.overlays, tracks, layers,
       ...(p.quality ? { quality: p.quality } : {}), ...(cover ? { cover } : {}), ...(p.effects?.length ? { effects: p.effects } : {}),
+      ...(p.markers?.length ? { markers: p.markers } : {}), ...(p.beat ? { beat: p.beat } : {}), ...(videoTracks.length ? { videoTracks } : {}),
     },
     sources,
   };
@@ -721,10 +890,24 @@ export function unpackMontage(text: string, urlOf: (file: number) => string | nu
   }
   const s = raw as Partial<StoredMontage> | null;
   if (!s || s.v !== 1 || !Array.isArray(s.clips) || !s.format || !(s.format in FORMATS)) return null;
-  const clips: Clip[] = [];
-  for (const { file, ...rest } of s.clips) {
+  const readClip = (stored: Omit<Clip, "src"> & { file: number }): Clip | null => {
+    const { file, ramp: _r, stab: _s, tracks: _t, ...rest } = stored;
     const src = urlOf(file);
-    if (src) clips.push({ ...rest, src });
+    if (!src) return null;
+    const ramp = cleanRamp(stored.ramp);
+    const stab = cleanStab(stored.stab);
+    const tracked = cleanTracks(stored.tracks);
+    return { ...rest, src, ...(ramp.length ? { ramp } : {}), ...(stab ? { stab } : {}), ...(tracked.length ? { tracks: tracked } : {}) };
+  };
+  const clips: Clip[] = [];
+  for (const stored of s.clips) {
+    const clip = readClip(stored);
+    if (clip) clips.push(clip);
+  }
+  const videoTracks: VideoTrack[] = [];
+  for (const t of Array.isArray(s.videoTracks) ? s.videoTracks.slice(0, MAX_VIDEO_TRACKS) : []) {
+    const list = (Array.isArray(t.clips) ? t.clips : []).map(readClip).filter((c): c is Clip => c !== null).map(noTransition);
+    if (list.length && typeof t.id === "string") videoTracks.push({ ...t, at: typeof t.at === "number" ? Math.max(0, t.at) : 0, clips: list });
   }
   const tracks: AudioTrack[] = [];
   for (const { file, ...rest } of s.tracks ?? []) {
@@ -735,14 +918,17 @@ export function unpackMontage(text: string, urlOf: (file: number) => string | nu
   for (const { file, ...rest } of s.layers ?? []) {
     const src = urlOf(file);
     if (!src) continue;
-    const { keys: _k, ...layer } = rest;
+    const { keys: _k, maskPath: _m, follow: _f, ...layer } = rest;
     const keys = cleanKeys(rest.keys);
-    layers.push({ ...layer, src, ...(keys.length ? { keys } : {}) });
+    const maskPath = cleanMask(rest.maskPath);
+    const follow = cleanFollow(rest.follow);
+    layers.push({ ...layer, src, ...(keys.length ? { keys } : {}), ...(maskPath ? { maskPath } : {}), ...(follow ? { follow } : {}) });
   }
   const overlays: Overlay[] = (s.overlays ?? []).map((o) => {
-    const { keys: _k, ...rest } = o;
+    const { keys: _k, follow: _f, ...rest } = o;
     const keys = cleanKeys(o.keys);
-    return keys.length ? { ...rest, keys } : rest;
+    const follow = cleanFollow(o.follow);
+    return { ...rest, ...(keys.length ? { keys } : {}), ...(follow ? { follow } : {}) };
   });
   const fit: FitMode = s.fit && s.fit in FIT_LABELS ? s.fit : "remplir";
   const coverSrc = s.cover?.file !== undefined ? urlOf(s.cover.file) : null;
@@ -752,5 +938,8 @@ export function unpackMontage(text: string, urlOf: (file: number) => string | nu
     ...(s.quality && QUALITIES.includes(s.quality) ? { quality: s.quality } : {}),
     ...(s.cover ? { cover: { time: s.cover.time, title: s.cover.title ?? "", ...(coverSrc ? { src: coverSrc } : {}) } } : {}),
     ...(cleanFxSpans(s.effects).length ? { effects: cleanFxSpans(s.effects) } : {}),
+    ...(cleanMarkers(s.markers).length ? { markers: cleanMarkers(s.markers) } : {}),
+    ...(s.beat && typeof s.beat.amount === "number" && ["zoom", "flash", "secousse"].includes(s.beat.type) ? { beat: s.beat } : {}),
+    ...(videoTracks.length ? { videoTracks } : {}),
   };
 }
