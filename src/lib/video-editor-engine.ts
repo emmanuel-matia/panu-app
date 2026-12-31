@@ -1215,7 +1215,7 @@ export class TimelineEngine {
   }
 
   /** Lit la timeline depuis `from` ; avec `record`, renvoie le fichier exporté (null si la lecture est interrompue). */
-  async play(from: number, opts: { record?: boolean; onTime?: (t: number) => void } = {}): Promise<File | null> {
+  async play(from: number, opts: { record?: boolean; onTime?: (t: number) => void; fps?: number; bitrate?: number } = {}): Promise<File | null> {
     this.stop();
     const mine = this.token;
     const alive = () => this.token === mine;
@@ -1234,9 +1234,9 @@ export class TimelineEngine {
     if (opts.record) {
       mime = pickRecorderMime((m) => MediaRecorder.isTypeSupported(m)) ?? "";
       if (!mime) throw new Error("Votre navigateur ne permet pas d'exporter une vidéo.");
-      const stream = this.canvas.captureStream(30);
+      const stream = this.canvas.captureStream(opts.fps ?? 30);
       this.dest!.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
-      recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: exportBitrate(p.quality ?? 720, total, VIDEO_MAX_BYTES) });
+      recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: opts.bitrate ?? exportBitrate(p.quality ?? 720, total, VIDEO_MAX_BYTES) });
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       recorder.start(500);
     }

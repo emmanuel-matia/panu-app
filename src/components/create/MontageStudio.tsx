@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  Activity, ArrowLeft, ArrowLeftRight, ChevronLeft, Crosshair, Film, Wind, ChevronRight, Copy, Crop, Gauge, Image as ImageIcon, ImageDown, Layers, LayoutTemplate, Maximize, Music, Pause, Play, Plus,
-  Redo2, Rows3, Scissors, SlidersHorizontal, Smile, Sparkles, Star, Trash2, Type, Undo2, Upload, Volume2, Wand2, X, ZoomIn, ZoomOut, type LucideIcon,
+  Activity, ArrowLeftRight, ChevronLeft, Crosshair, Film, Wind, ChevronRight, Copy, Crop, Gauge, Image as ImageIcon, ImageDown, Layers, LayoutTemplate, Maximize, Music, Pause, Play, Plus,
+  Redo2, Rewind, FastForward, Rows3, Scissors, Search, Send, Download, VolumeX, SlidersHorizontal, Smile, Sparkles, Star, Trash2, Type, Undo2, Volume2, Wand2, X, ZoomIn, ZoomOut, type LucideIcon,
 } from "lucide-react";
 
 import { useAuth } from "@/hooks/useAuth";
@@ -38,9 +38,15 @@ import { resolveVideoMime, VIDEO_MAX_BYTES } from "@/lib/video-rules";
 
 import { FX_BY_ID, fxNeeds, newFxSpan, STUDIO_FAV_KEY, type FxSpan } from "@/lib/fx-library";
 import { takeStudioHandoff } from "@/lib/studio-handoff";
+import { saveWithNotice } from "@/lib/download-file";
+import {
+  estimateMegabytes, EXPORT_FPS, EXPORT_LEVELS, exportRate, groupOfTool, parseExportFps, parseExportLevel, QUALITY_NAMES, searchTools, TOOL_GROUPS,
+  type ExportFps, type ExportLevel, type ToolGroupId,
+} from "@/lib/studio-flow-rules";
 
 import { TemplatePanel, TemplateStart } from "./studio/EffectPanels";
 import { FxLibrary } from "./studio/FxLibrary";
+import { MediaPicker } from "./studio/MediaPicker";
 import { DrawnMaskGroup, FollowGroup, MaskStage, MotionPanel, RhythmPanel, SpeedPanel, TrackingPanel, VideoTracksPanel, type Busy, type MaskMode } from "./studio/MotionPanels";
 import { SoundLibrary } from "./sound/SoundLibrary";
 import { AudioPanel, CoverPanel, LayerPanel, StickerPanel, TextPanel } from "./studio/panels";
@@ -70,6 +76,21 @@ const TOOLS: { id: ToolId; label: string; icon: LucideIcon; simple?: true }[] = 
   { id: "modele", label: "Modèle", icon: LayoutTemplate },
 ];
 const CLIP_TOOLS: ToolId[] = ["couper", "vitesse", "volume", "zoom", "transitions", "effets", "filtres", "mouvement", "suivi", "pistes"];
+const GROUP_ICONS: Record<ToolGroupId, LucideIcon> = { editer: Scissors, audio: Music, texte: Type, effets: Sparkles, superposition: Layers, autres: SlidersHorizontal };
+/** Nom d'un outil dans sa rubrique, quand il diffère de son nom court. */
+const TOOL_NAMES: Partial<Record<ToolId, string>> = {
+  couper: "Découper et diviser", format: "Rogner et recadrer", zoom: "Zoom et animation", audio: "Musique, sons et voix", bibliotheque: "Effets visuels", filtres: "Filtres et couleurs",
+  mouvement: "Effets de mouvement", superposition: "Vidéo ou photo", stickers: "Éléments graphiques", pistes: "Pistes et calques", couverture: "Image de couverture", texte: "Texte et sous-titres",
+};
+/** Mots courants menant à un outil depuis la recherche. */
+const TOOL_WORDS: Record<string, string> = {
+  couper: "découper diviser scinder séparer dupliquer supprimer durée", format: "rogner recadrer format ratio adaptation", vitesse: "ralenti accéléré inverser lecture inversée courbe",
+  volume: "son muet fondu", zoom: "animation mouvement de caméra", audio: "musique importer bibliothèque effets sonores voix off enregistrer", rythme: "synchroniser tempo repères autocut",
+  texte: "titre sous-titres légendes police couleur animation", bibliotheque: "effets visuels lumière créatifs détourage arrière-plan", filtres: "couleurs luminosité contraste saturation réglages",
+  transitions: "fondu passage entre séquences", effets: "vignette grain vhs", mouvement: "stabilisation flou distorsion parallaxe", superposition: "calque fond vert masque transparence position taille incrustation écran partagé",
+  stickers: "emoji autocollants graphiques", pistes: "calques pistes vidéo", suivi: "objet main visage accrocher", couverture: "miniature image de couverture", modele: "modèle réutilisable",
+};
+const EXPORT_KEY = "panu-export-reglages";
 const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
 
 const MODE_KEY = "panu-montage-mode";
@@ -198,12 +219,34 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
   const [playing, setPlaying] = useState(false);
   const [recording, setRecording] = useState(false);
   const [muteRec, setMuteRec] = useState(true);
-  const [exp, setExp] = useState<{ step: "running" } | { step: "error"; message: string } | null>(null);
+  const [exp, setExp] = useState<{ step: "running" } | { step: "error"; message: string } | { step: "done"; id: string; file: File } | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [fps, setFps] = useState<ExportFps>(30);
+  const [level, setLevel] = useState<ExportLevel>("standard");
+  const [group, setGroup] = useState<ToolGroupId | null>(null);
+  const [search, setSearch] = useState<string | null>(null);
+  const [monitor, setMonitor] = useState(1);
+  const monitorRef = useRef(1);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(EXPORT_KEY) ?? "{}") as Record<string, unknown>;
+      setFps(parseExportFps(saved["fps"]));
+      setLevel(parseExportLevel(saved["level"]));
+    } catch { /* réglages par défaut */ }
+  }, []);
+  const setExport = (next: { fps?: ExportFps; level?: ExportLevel }) => {
+    const all = { fps, level, ...next };
+    setFps(all.fps);
+    setLevel(all.level);
+    localStorage.setItem(EXPORT_KEY, JSON.stringify(all));
+  };
   const exporting = exp?.step === "running";
   const [tool, setTool] = useState<ToolId | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [zoom, setZoom] = useState(2);
-  const [allRows, setAllRows] = useState(false);
+  const [allRows, setAllRows] = useState(true);
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
   /** Effet de la bibliothèque à l'essai : visible dans l'aperçu, pas encore posé sur la vidéo. */
   const [trial, setTrial] = useState<string | null>(null);
@@ -514,6 +557,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     if (playing) return stopPlayback();
     setPlaying(true);
     const from = time >= total - 0.05 ? 0 : time;
+    engine.setMonitor(monitorRef.current);
     try {
       await engine.play(from, { onTime: setTime });
     } finally {
@@ -775,7 +819,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     try {
       await engine.play(at, { onTime: setTime });
     } finally {
-      engine.setMonitor(1);
+      engine.setMonitor(monitorRef.current);
       setPlaying(false);
       const v = voice.current;
       voice.current = null;
@@ -1273,6 +1317,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     stopPlayback();
     setError(null);
     setPick(null);
+    setSheet(false);
     setExp({ step: "running" });
     let hidden = false;
     const onHide = () => {
@@ -1285,7 +1330,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     try {
       await persist().catch(() => undefined);
       const coverBlob = project.cover ? await engine.coverBlob(project.cover) : null;
-      const file = await engine.play(0, { record: true, onTime: setTime });
+      const file = await engine.play(0, { record: true, onTime: setTime, fps, bitrate: exportRate(project.quality ?? 720, total, VIDEO_MAX_BYTES, level) });
       if (!file) {
         setExp(hidden ? { step: "error", message: "L'export s'est arrêté parce que PANU n'était plus à l'écran. Le montage est enregistré : relancez l'export en gardant PANU ouvert." } : null);
         return;
@@ -1298,8 +1343,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
       const id = crypto.randomUUID();
       const coverFile = coverBlob ? new File([coverBlob], "couverture.jpg", { type: "image/jpeg" }) : null;
       await saveDraft({ id, userId, kind: "video", title: title.trim() || (project.cover?.title.trim() ?? ""), text: "", files: coverFile ? [file, coverFile] : [file], updatedAt: Date.now() });
-      await navigate({ to: "/creer/video", search: { draft: id } });
-      setExp(null);
+      setExp({ step: "done", id, file });
     } catch (e) {
       setExp({ step: "error", message: e instanceof Error ? e.message : "L'export a échoué." });
     } finally {
@@ -1332,7 +1376,9 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     }
   }
 
-  const shownTools = useMemo(() => TOOLS.filter((t) => advanced || t.simple), [advanced]);
+  const openGroup = TOOL_GROUPS.find((g) => g.id === (tool ? groupOfTool(tool, group) : null)) ?? null;
+  const openTool = (id: ToolId) => { if (CLIP_TOOLS.includes(id)) setPick(null); setTool(id); };
+  const found = search === null ? [] : searchTools(TOOLS, search, TOOL_WORDS);
   const thumbLane = useRef<{ track: string; clip: Clip } | undefined>(undefined);
   thumbLane.current = laneTrack && clip ? { track: laneTrack.id, clip } : undefined;
   const paint = useCallback((c: HTMLCanvasElement, patch: Partial<Clip>) => { engineRef.current?.paintThumb(c, patch, thumbLane.current); }, []);
@@ -1383,33 +1429,17 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
 
   if (!hasClips) {
     return (
-      <div className="welcome-night min-h-dvh bg-background text-foreground">
-        <div className="mx-auto w-full max-w-xl space-y-6 px-4 py-4">
-          <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-            <Link to="/creer" aria-label="Retour au Centre de création" className="flex size-11 items-center justify-center rounded-full bg-muted">
-              <ArrowLeft className="size-5" />
-            </Link>
-            <div className="min-w-0">
-              {entryInfo ? <h1 className="truncate text-xl font-extrabold">{entryInfo.title}</h1> : <h1 className="truncate text-xl font-extrabold">Nouveau <span className="text-brand">montage</span></h1>}
-              <p className="text-sm text-muted-foreground">{entryInfo?.hint ?? "Vidéos et photos assemblées sur votre téléphone."}</p>
-            </div>
-          </header>
+      <MediaPicker
+        userId={userId} title={entryInfo?.title ?? "Nouvelle vidéo"} hint={entryInfo?.hint ?? "Choisissez vos vidéos et vos photos, puis touchez « Suivant »."}
+        accept={entryInfo?.accept ?? "video/*,image/*"} maxBytes={MEDIA_MAX_BYTES} busy={importing} error={error}
+        {...(entry === "collage" ? { min: 2, max: COLLAGE_MAX } : {})}
+        onNext={(list) => void addFiles(list)}
+        extra={<>
           <FormatPicker
             format={project.format} fit={project.fit}
             onFormat={(f) => apply((p) => ({ ...p, format: f }))}
             onFit={(f) => apply((p) => ({ ...p, fit: f }))}
           />
-          {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-          {pickFiles}
-          <button
-            type="button" disabled={importing} onClick={() => mediaInput.current?.click()}
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-semibold text-primary-foreground disabled:opacity-60"
-          >
-            <Upload className="size-5" /> {importing ? "Lecture des médias…" : entryInfo?.pick ?? "Importer des vidéos et des photos"}
-          </button>
-          <p className="text-xs text-muted-foreground">
-            Vous pouvez choisir plusieurs fichiers à la fois. Le projet reste sur cet appareil et se retrouve dans « Mes projets ».
-          </p>
           <section aria-label="PANU Effect Studio" className="space-y-3 rounded-2xl border border-border bg-card p-4">
             <h2 className="text-base font-bold">PANU <span className="text-brand">Effect Studio</span></h2>
             <p className="text-sm text-muted-foreground">Calques, images clés, fond vert, masques, modes de fusion, écran partagé, transitions et modèles réutilisables : ouvrez un projet déjà monté pour les découvrir, puis modifiez-le.</p>
@@ -1440,8 +1470,8 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
               </ul>
             </section>
           ) : null}
-        </div>
-      </div>
+        </>}
+      />
     );
   }
 
@@ -1464,36 +1494,26 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
           apply((p) => ({ ...p, cover: { time: p.cover?.time ?? 0, title: p.cover?.title ?? "", src } }));
         }} />
 
-      <header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2">
-        <Link to="/creer" aria-label="Retour au Centre de création" className="flex size-10 items-center justify-center rounded-full bg-muted">
-          <ArrowLeft className="size-5" />
-        </Link>
-        <input
-          value={title} onChange={(e) => setTitle(e.target.value.slice(0, 100))} placeholder="Projet sans titre" aria-label="Nom du projet"
-          className="min-w-0 rounded-lg bg-transparent px-2 py-1.5 text-sm font-semibold placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
-        />
-        <div className="flex items-center gap-1.5">
-          <select
-            aria-label="Qualité de la vidéo exportée" value={project.quality ?? 720}
-            onChange={(e) => { stopPlayback(); const q = Number(e.target.value) as Quality; apply((p) => ({ ...p, quality: q })); }}
-            className="min-h-10 rounded-full border border-border bg-card px-2 text-xs font-semibold"
-          >
-            {QUALITIES.map((q) => <option key={q} value={q}>{q}p</option>)}
-          </select>
-          {mayClean ? (
-            <button type="button" aria-pressed={!clean} disabled={exporting} onClick={() => setClean((v) => !v)} title="Filigrane PANU sur la vidéo exportée (retrait réservé à Premium / Pro)" className="min-h-10 rounded-full border border-border bg-card px-2.5 text-xs font-semibold">
-              {clean ? "Sans logo" : "Logo PANU"}
-            </button>
-          ) : null}
+      <header className="grid shrink-0 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-1.5 px-2 py-2">
+        <Link to="/creer" aria-label="Retour au Centre de création" className="flex size-11 items-center justify-center rounded-full"><X className="size-6" /></Link>
+        <button type="button" aria-label="Rechercher un outil" onClick={() => setSearch("")} className="flex size-11 items-center justify-center rounded-full"><Search className="size-5" /></button>
+        <div className="flex min-w-0 items-center justify-end gap-1.5">
           {photoOnly ? (
             <button type="button" aria-label="Enregistrer en photo" title="Enregistrer l'image affichée comme photo à publier" onClick={() => void savePhoto()} disabled={photoBusy || exporting || recording} className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-card disabled:opacity-60">
               <ImageDown className="size-5" />
             </button>
           ) : null}
-          <button type="button" onClick={() => void exportVideo()} disabled={exporting || recording} className="min-h-10 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-            Exporter
-          </button>
+          <select
+            aria-label="Qualité de la vidéo exportée" value={project.quality ?? 720}
+            onChange={(e) => { stopPlayback(); const q = Number(e.target.value) as Quality; apply((p) => ({ ...p, quality: q })); }}
+            className="min-h-10 min-w-0 rounded-xl border border-border bg-card px-2 text-sm font-semibold"
+          >
+            {QUALITIES.map((q) => <option key={q} value={q}>{QUALITY_NAMES[q]}</option>)}
+          </select>
         </div>
+        <button type="button" onClick={() => { stopPlayback(); setSheet(true); }} disabled={exporting || recording} className="min-h-10 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-60">
+          Exporter
+        </button>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -1532,19 +1552,33 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
               {picking ? <span role="status" className="pointer-events-none absolute inset-x-4 top-12 rounded-full bg-background/85 px-3 py-1.5 text-center text-xs font-semibold">Touchez l'objet à suivre dans l'image</span> : null}
             </div>
             <span className="absolute top-3 left-3 rounded-full bg-background/70 px-2 py-0.5 text-[0.6875rem] font-semibold">{project.format} · {size.w} × {size.h}</span>
-            {canFullscreen ? (
-              <button type="button" aria-label="Aperçu en plein écran" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void stageRef.current?.requestFullscreen().catch(() => undefined); }}
-                className="absolute top-2 right-2 flex size-9 items-center justify-center rounded-full bg-background/70">
-                <Maximize className="size-4" />
-              </button>
-            ) : null}
           </div>
 
           <div className="shrink-0 space-y-2 px-3 pt-2 pb-2">
-            <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3">
-              <button type="button" aria-label={playing ? "Pause" : "Lire"} disabled={recording} onClick={() => void togglePlay()} className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-60">
-                {playing ? <Pause className="size-5" fill="currentColor" /> : <Play className="size-5" fill="currentColor" />}
-              </button>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2" role="toolbar" aria-label="Lecture de l'aperçu">
+              <div className="flex items-center gap-1.5">
+                {canFullscreen ? (
+                  <button type="button" aria-label="Aperçu en plein écran" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void stageRef.current?.requestFullscreen().catch(() => undefined); }} className={iconButton}><Maximize className="size-4" /></button>
+                ) : null}
+                <button type="button" aria-label="Volume de l'aperçu" aria-expanded={volumeOpen} onClick={() => setVolumeOpen((v) => !v)} className={cn(iconButton, volumeOpen ? "bg-primary/25" : "")}>{monitor > 0 ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}</button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button type="button" aria-label="Reculer de 5 secondes" disabled={recording || time <= 0} onClick={() => seek(Math.max(0, time - 5))} className={iconButton}><Rewind className="size-4" /></button>
+                <button type="button" aria-label={playing ? "Pause" : "Lire"} disabled={recording} onClick={() => void togglePlay()} className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-60">
+                  {playing ? <Pause className="size-5" fill="currentColor" /> : <Play className="size-5" fill="currentColor" />}
+                </button>
+                <button type="button" aria-label="Avancer de 5 secondes" disabled={recording || time >= total - 0.05} onClick={() => seek(Math.min(Math.max(0, total - 0.02), time + 5))} className={iconButton}><FastForward className="size-4" /></button>
+              </div>
+              <div className="flex items-center justify-end gap-1.5">
+                <button type="button" aria-label="Annuler" disabled={!hist.past.length} onClick={() => { stopPlayback(); setHist(undo); }} className={iconButton}><Undo2 className="size-4" /></button>
+                <button type="button" aria-label="Rétablir" disabled={!hist.future.length} onClick={() => { stopPlayback(); setHist(redo); }} className={iconButton}><Redo2 className="size-4" /></button>
+              </div>
+            </div>
+            {volumeOpen ? (
+              <Range label="Volume de l'aperçu (l'export garde toujours le son)" min={0} max={1} step={0.05} value={monitor} show={`${Math.round(monitor * 100)} %`}
+                onChange={(v) => { setMonitor(v); monitorRef.current = v; engineRef.current?.setMonitor(v); }} />
+            ) : null}
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
               <span className="text-xs tabular-nums text-muted-foreground" data-testid="temps">{clock(time)} / {clock(total)}</span>
               <input
                 type="range" aria-label="Position dans le montage" min={0} max={Math.max(0.1, total)} step={0.05}
@@ -1553,9 +1587,6 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
             </div>
 
             <div className="flex items-center gap-1.5 overflow-x-auto" role="toolbar" aria-label="Actions sur la timeline">
-              <button type="button" aria-label="Annuler" disabled={!hist.past.length} onClick={() => { stopPlayback(); setHist(undo); }} className={iconButton}><Undo2 className="size-4" /></button>
-              <button type="button" aria-label="Rétablir" disabled={!hist.future.length} onClick={() => { stopPlayback(); setHist(redo); }} className={iconButton}><Redo2 className="size-4" /></button>
-              <span className="mx-0.5 h-6 w-px shrink-0 bg-border" />
               <button type="button" aria-label={`Scinder ${selectionLabel} au curseur`} disabled={!canSplit} onClick={splitSelection} className={iconButton}><Scissors className="size-4" /></button>
               <button type="button" aria-label={`Dupliquer ${selectionLabel}`} onClick={duplicateSelection} className={iconButton}><Copy className="size-4" /></button>
               <button type="button" aria-label={`Supprimer ${selectionLabel}`} onClick={deleteSelection} className={iconButton}><Trash2 className="size-4" /></button>
@@ -1919,29 +1950,111 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
       </div>
 
       <nav aria-label="Outils de montage" className="shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
-        <div className="flex items-stretch gap-1 overflow-x-auto px-2 py-1.5">
-          {shownTools.map((t) => (
+        {openGroup ? (
+          <div role="toolbar" aria-label={`Outils : ${openGroup.label}`} className="flex items-center gap-1.5 overflow-x-auto border-b border-border px-2 py-1.5">
+            {openGroup.tools.map((id) => {
+              const t = TOOLS.find((x) => x.id === id);
+              if (!t) return null;
+              return (
+                <button key={id} type="button" aria-pressed={tool === id} onClick={() => openTool(id)}
+                  className={cn("flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold", tool === id ? "bg-primary text-primary-foreground" : "bg-muted")}>
+                  <t.icon className="size-4" /> {TOOL_NAMES[id] ?? t.label}
+                </button>
+              );
+            })}
             <button
-              key={t.id} type="button" aria-pressed={tool === t.id}
-              onClick={() => { if (CLIP_TOOLS.includes(t.id)) setPick(null); setTool(tool === t.id ? null : t.id); }}
-              className={cn("flex min-h-14 min-w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 text-[0.6875rem] font-semibold", tool === t.id ? "bg-primary/20 text-foreground" : "text-muted-foreground")}
+              type="button" aria-pressed={advanced}
+              onClick={() => { const next = !advanced; setAdvanced(next); localStorage.setItem(MODE_KEY, next ? "avance" : "simple"); }}
+              className={cn("ml-auto flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold", advanced ? "text-accent" : "text-muted-foreground")}
             >
-              <t.icon className="size-5" /> {t.label}
+              <SlidersHorizontal className="size-4" /> Réglages avancés
             </button>
-          ))}
-          <button
-            type="button" aria-pressed={advanced}
-            onClick={() => { const next = !advanced; setAdvanced(next); localStorage.setItem(MODE_KEY, next ? "avance" : "simple"); if (!next && tool && !TOOLS.find((t) => t.id === tool)?.simple) setTool(null); }}
-            className="ml-auto flex min-h-14 min-w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-border px-2 text-[0.6875rem] font-semibold text-accent"
-          >
-            <SlidersHorizontal className="size-5" /> {advanced ? "Mode simple" : "Mode avancé"}
-          </button>
+          </div>
+        ) : null}
+        <div className="flex items-stretch overflow-x-auto px-1 py-1.5">
+          {TOOL_GROUPS.map((g) => {
+            const Icon = GROUP_ICONS[g.id];
+            const on = openGroup?.id === g.id;
+            return (
+              <button
+                key={g.id} type="button" aria-pressed={on}
+                onClick={() => {
+                  if (on) { setTool(null); setGroup(null); return; }
+                  setGroup(g.id);
+                  openTool(tool && (g.tools as readonly string[]).includes(tool) ? tool : g.tools[0]);
+                }}
+                className={cn("flex min-h-14 min-w-[4.75rem] flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 text-[0.6875rem] font-semibold whitespace-nowrap", on ? "bg-primary/20 text-foreground" : "text-muted-foreground")}
+              >
+                <Icon className="size-5" /> {g.label}
+              </button>
+            );
+          })}
         </div>
         <p className="px-3 pb-1.5 text-[0.625rem] text-muted-foreground" data-testid="etat-sauvegarde">
           {saved === "saved" ? "Projet enregistré sur cet appareil." : saved === "error" ? "Enregistrement impossible : espace insuffisant sur l'appareil." : "Enregistrement automatique sur cet appareil."}
           {total > MAX_MONTAGE_SECONDS ? ` Montage trop long pour l'export (${MAX_MONTAGE_SECONDS} s maximum).` : ""}
         </p>
       </nav>
+
+      {search !== null ? (
+        <div role="dialog" aria-modal="true" aria-label="Rechercher un outil" className="absolute inset-0 z-50 flex flex-col bg-background">
+          <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-3 py-2">
+            <button type="button" aria-label="Fermer la recherche" onClick={() => setSearch(null)} className="flex size-11 items-center justify-center rounded-full"><X className="size-6" /></button>
+            <input
+              autoFocus type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rogner, musique, sous-titres…" aria-label="Nom de l'outil"
+              className="min-h-11 min-w-0 rounded-full border border-border bg-card px-4 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+            />
+          </div>
+          <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+            {found.map((t) => (
+              <li key={t.id}>
+                <button type="button" onClick={() => { setGroup(groupOfTool(t.id, null)); openTool(t.id); setSearch(null); }} className="grid min-h-12 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl bg-card px-3 text-left">
+                  <t.icon className="size-5 text-primary" />
+                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{TOOL_NAMES[t.id] ?? t.label}</span><span className="block truncate text-xs text-muted-foreground">{TOOL_GROUPS.find((g) => g.id === groupOfTool(t.id, null))?.label}</span></span>
+                </button>
+              </li>
+            ))}
+            {!found.length ? <li className="px-3 py-8 text-center text-sm text-muted-foreground">Aucun outil ne porte ce nom.</li> : null}
+          </ul>
+        </div>
+      ) : null}
+
+      {sheet ? (
+        <div role="dialog" aria-modal="true" aria-label="Réglages de l'export" className="absolute inset-0 z-50 flex items-end justify-center bg-background/85 sm:items-center">
+          <div className="max-h-full w-full max-w-md space-y-4 overflow-y-auto rounded-t-3xl border border-border bg-card p-5 sm:rounded-3xl">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <h2 className="text-lg font-bold">Exporter la vidéo</h2>
+              <button type="button" aria-label="Fermer les réglages de l'export" onClick={() => setSheet(false)} className="flex size-10 items-center justify-center rounded-full bg-muted"><X className="size-4" /></button>
+            </div>
+            <label className="block space-y-1.5 text-sm font-semibold">
+              Nom du projet
+              <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 100))} placeholder="Projet sans titre" aria-label="Nom du projet"
+                className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden" />
+            </label>
+            <div role="group" aria-label="Résolution" className="space-y-1.5">
+              <h3 className="text-sm font-semibold">Résolution</h3>
+              <div className="flex flex-wrap gap-2">{QUALITIES.map((q) => <Chip key={q} active={(project.quality ?? 720) === q} onClick={() => apply((p) => ({ ...p, quality: q }))}>{QUALITY_NAMES[q]}</Chip>)}</div>
+              <p className="text-xs text-muted-foreground">{size.w} × {size.h} pixels. La vidéo est fabriquée sur ce téléphone : Full HD est la plus haute résolution disponible.</p>
+            </div>
+            <div role="group" aria-label="Fréquence d'images" className="space-y-1.5">
+              <h3 className="text-sm font-semibold">Fréquence d'images</h3>
+              <div className="flex flex-wrap gap-2">{EXPORT_FPS.map((f) => <Chip key={f} active={fps === f} onClick={() => setExport({ fps: f })}>{f} images/s</Chip>)}</div>
+              <p className="text-xs text-muted-foreground">Fréquence maximale demandée : un téléphone modeste peut en produire moins sur un montage chargé.</p>
+            </div>
+            <div role="group" aria-label="Qualité" className="space-y-1.5">
+              <h3 className="text-sm font-semibold">Qualité</h3>
+              <div className="flex flex-wrap gap-2">{EXPORT_LEVELS.map((l) => <Chip key={l.id} active={level === l.id} onClick={() => setExport({ level: l.id })}>{l.label}</Chip>)}</div>
+              <p className="text-xs text-muted-foreground">{EXPORT_LEVELS.find((l) => l.id === level)?.detail} Poids estimé : environ {estimateMegabytes(project.quality ?? 720, total, VIDEO_MAX_BYTES, level)} Mo pour {clock(total)}.</p>
+            </div>
+            {mayClean ? (
+              <button type="button" aria-pressed={!clean} onClick={() => setClean((v) => !v)} title="Filigrane PANU sur la vidéo exportée (retrait réservé à Premium / Pro)" className="min-h-10 rounded-full border border-border bg-background px-3 text-xs font-semibold">
+                {clean ? "Sans logo" : "Logo PANU"}
+              </button>
+            ) : null}
+            <button type="button" onClick={() => void exportVideo()} className="min-h-12 w-full rounded-full bg-primary text-base font-bold text-primary-foreground">Exporter la vidéo</button>
+          </div>
+        </div>
+      ) : null}
 
       {exp ? (
         <div role="dialog" aria-modal="true" aria-label="Export de la vidéo" className="absolute inset-0 z-50 flex items-center justify-center bg-background/85 p-6">
@@ -1955,6 +2068,14 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
                 </div>
                 <p className="text-xs tabular-nums text-muted-foreground">{clock(time)} / {clock(total)}</p>
                 <button type="button" onClick={() => engineRef.current?.stop()} className="min-h-11 w-full rounded-full bg-muted text-sm font-semibold">Annuler l'export</button>
+              </>
+            ) : exp.step === "done" ? (
+              <>
+                <h2 className="text-lg font-bold">Vidéo exportée</h2>
+                <p className="text-sm text-muted-foreground">{(exp.file.size / 1048576).toFixed(1)} Mo · {size.w} × {size.h}. Elle est gardée dans vos brouillons sur ce téléphone.</p>
+                <button type="button" onClick={() => void navigate({ to: "/creer/video", search: { draft: exp.id } })} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground"><Send className="size-4" /> Publier sur PANU</button>
+                <button type="button" disabled={saving} onClick={() => { setSaving(true); void saveWithNotice(exp.file, `panu-${Date.now()}.${exp.file.name.split(".").pop() || "mp4"}`).finally(() => setSaving(false)); }} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-muted text-sm font-semibold disabled:opacity-60"><Download className="size-4" /> {saving ? "Enregistrement…" : "Enregistrer sur le téléphone"}</button>
+                <button type="button" onClick={() => setExp(null)} className="min-h-11 w-full rounded-full text-sm font-semibold text-muted-foreground">Revenir au montage</button>
               </>
             ) : (
               <>
