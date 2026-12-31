@@ -15,14 +15,17 @@ import { DEFAULT_CHROMA, keyframePose, slotPlacement, splitSlots, upsertKey, typ
 import { fillTemplate, templateSlots, type SlotMedia, type TemplateSlot } from "@/lib/montage-template";
 import {
   clampClipTrim, clipLength, clipSource, clipToLayer, commit, laneClips, MAX_VIDEO_TRACKS, moveToLane, orderVideoTrack, patchVideoTrack, snapCuts, withLane, duplicateClip, EFFECT_CATEGORIES, EFFECT_CATEGORY_LABELS, EFFECT_LABELS, elementBox, elementPose, freezeAt,
-  CURRENT_FILTERS, CURRENT_TRANSITIONS, emptyProject, exportBlocker, FILTER_LABELS, FIT_LABELS, FORMAT_IDS, FORMATS, frameSize, hitTest, layerToClip, locate, MAX_MONTAGE_SECONDS,
+  emptyProject, exportBlocker, FILTER_LABELS, FIT_LABELS, FORMAT_IDS, FORMATS, frameSize, hitTest, layerToClip, locate, MAX_MONTAGE_SECONDS,
   MIN_CLIP, MOTION_PRESETS, moveClip, NEUTRAL_ADJUST, newClip, packMontage, PHOTO_MAX_SECONDS, QUALITIES, redo, removeClip, reorderClip, SPEEDS,
   splitAt, splitLayer, splitSpan, splitTrack, totalLength, trackEnd, TRANSITION_LABELS, TRANSITION_MAX, TRANSITION_MIN, transitionLength, undo,
   unpackMontage,
   type AudioTrack, type Clip, type EffectCategory, type FilterId, type FitMode, type FormatId, type History, type MediaLayer, type Overlay,
   type Project, type Quality, type StoredMontage, type Transition, type VideoTrack, type VisualEffect,
 } from "@/lib/editor-rules";
+import { GRADE_RANGES, type Grade } from "@/lib/color-grade";
 import { fxTracker } from "@/lib/fx-tracker";
+import { SFX_BY_ID, sfxFile } from "@/lib/sfx-library";
+import { DIR_LABELS, TRANSITION_BY_ID, TRANSITION_FAMILIES, transitionAmount, transitionDir, transitionsOf } from "@/lib/transition-library";
 import { analyseBeats, measureShake, reverseVideo, trackObject } from "@/lib/motion-analysis";
 import {
   cleanMarkers, sortRamp, toggleMarker, trackPoint,
@@ -697,7 +700,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     }
   }
 
-  async function addSound(file: File, kind: AudioTrack["kind"], at: number) {
+  async function addSound(file: File, kind: AudioTrack["kind"], at: number, sfx?: { id: string; label: string }) {
     if (!file.type.startsWith("audio/") && !file.type.startsWith("video/webm")) {
       setError("Choisissez un fichier audio (MP3, M4A, WAV…).");
       return;
@@ -707,11 +710,18 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     const info = await readAudioInfo(file);
     if (info.peaks) setPeaks((p) => ({ ...p, [url]: info.peaks! }));
     const tr: AudioTrack = {
-      id: crypto.randomUUID(), kind, src: url, name: kind === "voix" ? "Voix off" : file.name, at, volume: kind === "voix" ? 1 : 0.8, effect: "aucun",
+      id: crypto.randomUUID(), kind, src: url, name: kind === "voix" ? "Voix off" : sfx?.label ?? file.name, at, volume: kind === "voix" ? 1 : 0.8, effect: "aucun", ...(sfx ? { sfx: sfx.id } : {}),
       ...(info.duration ? { duration: info.duration, length: Math.max(MIN_CLIP, Math.min(info.duration, Math.max(MIN_CLIP, total - at))) } : {}),
     };
     apply((p) => ({ ...p, tracks: [...p.tracks, tr] }));
     select({ type: "track", id: tr.id });
+  }
+
+  /** Son de la bibliothèque PANU : fabriqué sur l'appareil, puis posé comme un son normal du projet. */
+  function addSfx(id: string) {
+    const def = SFX_BY_ID.get(id);
+    const file = def ? sfxFile(id) : null;
+    if (def && file) void addSound(file, "musique", Math.min(time, Math.max(0, total - 0.1)), { id, label: def.label });
   }
 
   function addAudio(event: ChangeEvent<HTMLInputElement>) {
@@ -947,6 +957,8 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
   const patchAll = (patch: Partial<Clip>) => apply((p) => ({ ...p, clips: p.clips.map((c) => ({ ...c, ...patch })) }));
   const patchOverlay = (id: string, patch: Partial<Overlay>, tag?: string) =>
     apply((p) => ({ ...p, overlays: p.overlays.map((o) => (o.id === id ? { ...o, ...patch } : o)) }), tag ? `${tag}-${id}` : undefined);
+  const clearOverlay = (id: string, keys: (keyof Overlay)[]) =>
+    apply((p) => ({ ...p, overlays: p.overlays.map((o) => (o.id === id ? (Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k as keyof Overlay))) as unknown as Overlay) : o)) }));
   const patchLayer = (id: string, patch: Partial<MediaLayer>, tag?: string) =>
     apply((p) => ({ ...p, layers: p.layers.map((l) => (l.id === id ? { ...l, ...patch } : l)) }), tag ? `${tag}-${id}` : undefined);
   const patchTrack = (id: string, patch: Partial<AudioTrack>, tag?: string) =>
@@ -1727,11 +1739,23 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
             {tool === "transitions" && clip ? (
               laneNo !== 0 ? <p className="text-sm text-muted-foreground">Les transitions se règlent entre les séquences de la piste principale. Une piste supplémentaire se fond avec son opacité, dans « Pistes vidéo ».</p> : index === 0 ? <p className="text-sm text-muted-foreground">Une transition se place entre deux séquences : choisissez la deuxième séquence ou une suivante.</p> : (
                 <>
-                  <div className="flex flex-wrap gap-2">
-                    {CURRENT_TRANSITIONS.map((t) => <Chip key={t} active={clip.transition === t} onClick={() => patchClip({ transition: t })}>{TRANSITION_LABELS[t]}</Chip>)}
-                  </div>
+                  <Chip active={clip.transition === "aucune"} onClick={() => patchClip({ transition: "aucune" })}>{TRANSITION_LABELS.aucune}</Chip>
+                  {TRANSITION_FAMILIES.map((f) => (
+                    <div key={f.id} className="space-y-1.5" role="group" aria-label={`Transitions : ${f.label}`}>
+                      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{f.label}</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {transitionsOf(f.id).map((t) => <Chip key={t.id} active={clip.transition === t.id} onClick={() => patchClip({ transition: t.id })}>{t.label}</Chip>)}
+                      </div>
+                    </div>
+                  ))}
                   {clip.transition !== "aucune" ? (
                     <>
+                      {TRANSITION_BY_ID.get(clip.transition)?.amount ? <Range label="Intensité" min={0.2} max={1} step={0.05} value={transitionAmount(clip.transitionAmount)} show={`${Math.round(transitionAmount(clip.transitionAmount) * 100)} %`} onChange={(v) => patchClip({ transitionAmount: v }, "tramt")} /> : null}
+                      {(TRANSITION_BY_ID.get(clip.transition)?.dirs.length ?? 0) > 1 ? (
+                        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Sens de la transition">
+                          {TRANSITION_BY_ID.get(clip.transition)!.dirs.map((d) => <Chip key={d} active={transitionDir(clip.transition, clip.transitionDir) === d} onClick={() => patchClip({ transitionDir: d })}>{DIR_LABELS[d]}</Chip>)}
+                        </div>
+                      ) : null}
                       <Range label="Durée" min={TRANSITION_MIN} max={TRANSITION_MAX} step={0.1} value={transitionLength(clip)} show={`${transitionLength(clip).toFixed(1)} s`} onChange={(v) => patchClip({ transitionSeconds: v }, "trans")} />
                       <Chip onClick={() => {
                         const engine = engineRef.current;
@@ -1742,7 +1766,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
                       }}><Play className="mr-1 inline size-4" />Voir la transition</Chip>
                     </>
                   ) : null}
-                  <Chip onClick={() => apply((p) => ({ ...p, clips: p.clips.map((c, i) => (i === 0 ? c : { ...c, transition: clip.transition, ...(clip.transitionSeconds !== undefined ? { transitionSeconds: clip.transitionSeconds } : {}) })) }))}>Appliquer entre toutes les séquences</Chip>
+                  <Chip onClick={() => apply((p) => ({ ...p, clips: p.clips.map((c, i) => (i === 0 ? c : { ...c, transition: clip.transition, ...(clip.transitionSeconds !== undefined ? { transitionSeconds: clip.transitionSeconds } : {}), ...(clip.transitionAmount !== undefined ? { transitionAmount: clip.transitionAmount } : {}), ...(clip.transitionDir !== undefined ? { transitionDir: clip.transitionDir } : {}) })) }))}>Appliquer entre toutes les séquences</Chip>
                   <p className="text-xs text-muted-foreground">Entre la séquence {index} et la séquence {index + 1}. Visible pendant la lecture et dans la vidéo exportée.</p>
                 </>
               )
@@ -1777,7 +1801,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
             {tool === "filtres" && clip ? (
               <>
                 <div className="grid grid-cols-4 gap-1.5">
-                  {CURRENT_FILTERS.map((f) => <FxTile key={f} label={FILTER_LABELS[f]} active={clip.filter === f} patch={{ filter: f, filterAmount: 1, effect: "aucun" }} stamp={stamp} ratio={ratio} paint={paint} onClick={() => patchClip({ filter: f })} />)}
+                  {(Object.keys(FILTER_LABELS) as FilterId[]).map((f) => <FxTile key={f} label={FILTER_LABELS[f]} active={clip.filter === f} patch={{ filter: f, filterAmount: 1, effect: "aucun" }} stamp={stamp} ratio={ratio} paint={paint} onClick={() => patchClip({ filter: f })} />)}
                 </div>
                 {clip.filter !== "aucun" ? <Range label="Intensité" min={0} max={1} step={0.05} value={clip.filterAmount ?? 1} show={`${Math.round((clip.filterAmount ?? 1) * 100)} %`} onChange={(v) => patchClip({ filterAmount: v }, "famt")} /> : null}
                 <Range label="Luminosité" min={0.5} max={1.5} step={0.02} value={clip.adjust.brightness} show={`${Math.round(clip.adjust.brightness * 100)} %`} onChange={(v) => patchClip({ adjust: { ...clip.adjust, brightness: v } }, "adj")} />
@@ -1785,6 +1809,10 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
                 <Range label="Saturation" min={0} max={2} step={0.02} value={clip.adjust.saturation} show={`${Math.round(clip.adjust.saturation * 100)} %`} onChange={(v) => patchClip({ adjust: { ...clip.adjust, saturation: v } }, "adj")} />
                 <Range label="Exposition" min={0.5} max={1.5} step={0.02} value={clip.adjust.exposure ?? 1} show={`${Math.round((clip.adjust.exposure ?? 1) * 100)} %`} onChange={(v) => patchClip({ adjust: { ...clip.adjust, exposure: v } }, "adj")} />
                 <Range label="Température" min={-1} max={1} step={0.05} value={clip.adjust.temperature ?? 0} show={(clip.adjust.temperature ?? 0) === 0 ? "Neutre" : (clip.adjust.temperature ?? 0) > 0 ? "Chaud" : "Froid"} onChange={(v) => patchClip({ adjust: { ...clip.adjust, temperature: v } }, "adj")} />
+                {(Object.keys(GRADE_RANGES) as (keyof Grade)[]).map((g) => {
+                  const r = GRADE_RANGES[g], v = clip.adjust[g] ?? 0;
+                  return <Range key={g} label={r.label} min={r.min} max={r.max} step={0.05} value={v} show={`${Math.round(v * 100)} %`} onChange={(n) => patchClip({ adjust: { ...clip.adjust, [g]: n } }, "adj")} />;
+                })}
                 <div className="flex flex-wrap gap-2">
                   <Chip active={compare} onClick={() => setCompare(!compare)}>Voir l'original</Chip>
                   <Chip onClick={() => patchClip({ filter: "aucun", filterAmount: 1, adjust: { ...NEUTRAL_ADJUST } })}>Réinitialiser</Chip>
@@ -1796,7 +1824,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
             {tool === "texte" ? (
               <TextPanel
                 texts={texts} current={text} total={total} cursor={cursor} onPick={(id) => setPick({ type: "overlay", id })} onAdd={addText}
-                onPatch={(patch, tag) => text && patchOverlay(text.id, patch, tag)} onDelete={deleteSelection}
+                onPatch={(patch, tag) => text && patchOverlay(text.id, patch, tag)} onClear={(keys) => text && clearOverlay(text.id, keys)} onDelete={deleteSelection}
                 extra={text && advanced ? <FollowGroup follow={text.follow} mblur={text.mblur} targets={followTargets} onFollow={(f) => setFollow("overlay", text.id, f)} onBlur={(v) => patchOverlay(text.id, { mblur: v }, "mblur")} /> : null}
               />
             ) : null}
@@ -1832,7 +1860,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
 
             {tool === "audio" ? (
               <AudioPanel
-                tracks={project.tracks} current={track} total={total} advanced={advanced} recording={recording} muteWhileRecording={muteRec} canSplit={canSplit}
+                tracks={project.tracks} current={track} total={total} advanced={advanced} recording={recording} muteWhileRecording={muteRec} canSplit={canSplit} time={time} onAddSfx={addSfx}
                 onPick={(id) => setPick({ type: "track", id })} onImport={() => audioInput.current?.click()}
                 onPatch={(patch, tag) => track && patchTrack(track.id, patch, tag)} onSplit={splitSelection} onDelete={deleteSelection}
                 onRecord={() => void startVoice()} onStopRecord={() => engineRef.current?.stop()} onMuteWhileRecording={setMuteRec}

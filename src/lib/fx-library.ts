@@ -155,7 +155,7 @@ export const NEEDS_LABELS: Record<FxNeeds, string> = { aucun: "Photo et vidéo",
 /** Effets d'une rubrique, filtrés par la recherche ; « favoris » lit les clés `lib:<id>`. */
 export function searchFx(category: FxCategory | "favoris" | null, query: string, favorites: ReadonlySet<string>): FxDef[] {
   const q = query.trim();
-  return FX_LIBRARY.filter((f) => {
+  return [...FX_LIBRARY, ...PRO_FX].filter((f) => {
     if (q && !matchesQuery(`${f.label} ${f.words} ${FX_CATEGORY_LABELS[f.cats[0]!]}`, q)) return false;
     if (q || category === null) return true;
     if (category === "favoris") return favorites.has(`lib:${f.id}`);

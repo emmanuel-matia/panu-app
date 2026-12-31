@@ -103,6 +103,8 @@ export function CompositionGroup({
             </div>
             <Range label="Tolérance" min={0.05} max={0.6} step={0.01} value={chroma.tolerance} show={`${Math.round(chroma.tolerance * 100)} %`} onChange={(v) => onPatch({ chroma: { ...chroma, tolerance: v } }, "ckt")} />
             <Range label="Bords doux" min={0} max={0.4} step={0.01} value={chroma.softness} show={`${Math.round(chroma.softness * 100)} %`} onChange={(v) => onPatch({ chroma: { ...chroma, softness: v } }, "cks")} />
+            <Range label="Reflets de couleur" min={0} max={1} step={0.05} value={chroma.spill ?? 0} show={`${Math.round((chroma.spill ?? 0) * 100)} %`} onChange={(v) => onPatch({ chroma: { ...chroma, spill: v } }, "cksp")} />
+            <Range label="Rogner le contour" min={0} max={1} step={0.05} value={chroma.edge ?? 0} show={`${Math.round((chroma.edge ?? 0) * 100)} %`} onChange={(v) => onPatch({ chroma: { ...chroma, edge: v } }, "cke")} />
           </>
         ) : <p className="text-xs text-muted-foreground">Pour une photo ou une vidéo filmée devant un fond uni (vert, bleu…) : le fond disparaît et laisse voir la vidéo principale.</p>}
       </Group>

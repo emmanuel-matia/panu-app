@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image as ImageIcon, PersonStanding, ScanFace, Search, Star, type LucideIcon } from "lucide-react";
 
 import { loadFxDemo, paintFxThumb } from "@/lib/fx-demo";
-import { FX_BY_ID, FX_CATEGORIES, FX_CATEGORY_LABELS, FX_LIBRARY, NEEDS_LABELS, searchFx, type FxCategory, type FxDef, type FxNeeds } from "@/lib/fx-library";
+import { FX_BY_ID, FX_CATEGORIES, FX_CATEGORY_LABELS, NEEDS_LABELS, searchFx, type FxCategory, type FxDef, type FxNeeds } from "@/lib/fx-library";
 import { cn } from "@/lib/utils";
 
 type Demo = Awaited<ReturnType<typeof loadFxDemo>>;
@@ -82,7 +82,7 @@ export function FxLibrary({
       </div>
 
       <p className="text-xs text-muted-foreground" data-testid="nombre-effets">
-        {query ? `${list.length} résultat${list.length > 1 ? "s" : ""}` : `${list.length} effet${list.length > 1 ? "s" : ""} · ${FX_LIBRARY.length} dans la bibliothèque`}
+        {query ? `${list.length} résultat${list.length > 1 ? "s" : ""}` : `${list.length} effet${list.length > 1 ? "s" : ""} · ${FX_BY_ID.size} dans la bibliothèque`}
       </p>
       {failed ? <p role="alert" className="text-xs text-destructive">Les vignettes n'ont pas pu être chargées (connexion). Les effets restent utilisables.</p> : null}
 

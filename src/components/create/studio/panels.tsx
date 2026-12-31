@@ -1,15 +1,16 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ImagePlus, Mic, Plus, Scissors, Search, Square, Star, Trash2, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ImagePlus, Mic, Play, Plus, Scissors, Search, Square, Star, Trash2, Upload } from "lucide-react";
 
 import {
-  ANIM_LABELS, CURRENT_ANIMS, CURRENT_FONTS, CURRENT_LOOPS, FONT_LABELS, LOOP_LABELS, NO_MOTION, TEXT_ONLY_ANIMS, trackEnd,
+  ANIM_LABELS, FONT_LABELS, LOOP_LABELS, NO_MOTION, TEXT_ONLY_ANIMS, trackEnd,
   type AudioTrack, type Cover, type ElementAnim, type LoopAnim, type MediaLayer, type Motion, type Overlay, type TextFont, type VoiceEffect,
 } from "@/lib/editor-rules";
 import { searchStickers, STICKER_GROUPS, TEXT_PRESETS, type TextPreset } from "@/lib/studio-library";
 import { VOICE_EFFECT_LABELS } from "@/lib/video-editor-engine";
 import { cn } from "@/lib/utils";
 
-import type { Keyframe, SplitLayout } from "@/lib/effect-engine";
+import { upsertValueKey, type Keyframe, type SplitLayout } from "@/lib/effect-engine";
+import { searchSfx, SFX_CATEGORIES, SFX_LIBRARY, SfxPreview, type SfxCategory } from "@/lib/sfx-library";
 
 import { CompositionGroup, KeyframeEditor, SplitScreenGroup } from "./EffectPanels";
 import { Chip, Range } from "./ui";
@@ -33,7 +34,7 @@ type Animated = { start: number; end: number; x: number; y: number; animIn?: Ele
 
 /** Durée à l'écran, animations d'entrée / sortie / boucle et image clé de fin d'un élément. */
 function Timing({ item, total, text, cursor, onPatch }: { item: Animated; total: number; text?: boolean; cursor?: Cursor | undefined; onPatch: (patch: Partial<Animated>, tag?: string) => void }) {
-  const anims = CURRENT_ANIMS.filter((a) => text || !TEXT_ONLY_ANIMS.includes(a));
+  const anims = (Object.keys(ANIM_LABELS) as ElementAnim[]).filter((a) => text || !TEXT_ONLY_ANIMS.includes(a));
   const animIn = item.animIn ?? (item.animated ? "fondu" : "aucune");
   const animOut = item.animOut ?? (item.animated ? "fondu" : "aucune");
   const motion = item.motion ?? NO_MOTION;
@@ -51,7 +52,7 @@ function Timing({ item, total, text, cursor, onPatch }: { item: Animated; total:
         <div className="flex gap-2 overflow-x-auto pb-1">{anims.filter((a) => !TEXT_ONLY_ANIMS.includes(a)).map((a) => <Chip key={a} active={animOut === a} label={`Sortie : ${ANIM_LABELS[a]}`} onClick={() => onPatch({ animOut: a })}>{ANIM_LABELS[a]}</Chip>)}</div>
       </Group>
       <Group title="Animation en boucle">
-        <div className="flex gap-2 overflow-x-auto pb-1">{CURRENT_LOOPS.map((a) => <Chip key={a} active={(item.loop ?? "aucune") === a} label={`Boucle : ${LOOP_LABELS[a]}`} onClick={() => onPatch({ loop: a })}>{LOOP_LABELS[a]}</Chip>)}</div>
+        <div className="flex gap-2 overflow-x-auto pb-1">{(Object.keys(LOOP_LABELS) as LoopAnim[]).map((a) => <Chip key={a} active={(item.loop ?? "aucune") === a} label={`Boucle : ${LOOP_LABELS[a]}`} onClick={() => onPatch({ loop: a })}>{LOOP_LABELS[a]}</Chip>)}</div>
       </Group>
       <Group title="Image clé de fin (mouvement)">
         <Range label="Vers la droite" min={-0.8} max={0.8} step={0.02} value={motion.dx} show={`${Math.round(motion.dx * 100)} %`} onChange={(v) => move({ dx: v })} />
@@ -66,9 +67,11 @@ function Timing({ item, total, text, cursor, onPatch }: { item: Animated; total:
 }
 
 export function TextPanel({
-  texts, current, total, cursor, extra, onPick, onAdd, onPatch, onDelete,
+  texts, current, total, cursor, extra, onPick, onAdd, onPatch, onClear, onDelete,
 }: {
   extra?: ReactNode;
+  /** Retire des réglages d'habillage : le texte retrouve son apparence d'origine pour ces réglages. */
+  onClear?: (keys: (keyof Overlay)[]) => void;
   texts: Overlay[]; current: Overlay | null; total: number; cursor?: Cursor; onPick: (id: string) => void; onAdd: (preset: TextPreset) => void;
   onPatch: (patch: Partial<Overlay>, tag?: string) => void; onDelete: () => void;
 }) {
@@ -103,7 +106,7 @@ export function TextPanel({
           </div>
           <Group title="Police">
             <div className="flex gap-2 overflow-x-auto pb-1">
-              {CURRENT_FONTS.map((f) => <Chip key={f} active={(current.font ?? "moderne") === f} onClick={() => onPatch({ font: f })}>{FONT_LABELS[f]}</Chip>)}
+              {(Object.keys(FONT_LABELS) as TextFont[]).map((f) => <Chip key={f} active={(current.font ?? "moderne") === f} onClick={() => onPatch({ font: f })}>{FONT_LABELS[f]}</Chip>)}
             </div>
           </Group>
           <Group title="Style">
@@ -120,6 +123,43 @@ export function TextPanel({
             </div>
             <Range label="Taille" min={20} max={200} step={2} value={current.size} show={`${Math.round(current.size)}`} onChange={(v) => onPatch({ size: v }, "size")} />
             <Range label="Rotation" min={-180} max={180} step={1} value={current.rotation ?? 0} show={`${current.rotation ?? 0}°`} onChange={(v) => onPatch({ rotation: v }, "rot")} />
+          </Group>
+          <Group title="Habillage">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Dégradé du texte">
+              <Chip active={!current.gradient?.to} label="Sans dégradé" onClick={() => onClear?.(["gradient"])}>Sans dégradé</Chip>
+              {TEXT_COLORS.map((c) => (
+                <button key={c} type="button" aria-label={`Dégradé vers ${c}`} aria-pressed={current.gradient?.to === c} onClick={() => onPatch({ gradient: { to: c, angle: current.gradient?.angle ?? 90 } })}
+                  className={cn("size-9 shrink-0 rounded-full border-2", current.gradient?.to === c ? "border-primary" : "border-border")} style={{ backgroundColor: c }} />
+              ))}
+            </div>
+            {current.gradient?.to ? <Range label="Sens du dégradé" min={0} max={360} step={15} value={current.gradient.angle ?? 90} show={`${current.gradient.angle ?? 90}°`} onChange={(v) => onPatch({ gradient: { to: current.gradient!.to, angle: v } }, "grad")} /> : null}
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <Range label="Contour" min={0} max={1} step={0.05} value={current.strokeWidth ?? 0} show={current.strokeWidth === undefined ? "Auto" : `${Math.round(current.strokeWidth * 100)} %`} onChange={(v) => onPatch({ strokeWidth: v }, "stw")} />
+              <input type="color" aria-label="Couleur du contour" value={current.strokeColor ?? "#000000"} onChange={(e) => onPatch({ strokeColor: e.target.value }, "stc")} className="size-8 rounded border-0 bg-transparent p-0" />
+            </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <Range label="Flou d'ombre" min={0} max={1} step={0.05} value={current.shadowBlur ?? 0} show={current.shadowBlur === undefined ? "Auto" : `${Math.round(current.shadowBlur * 100)} %`} onChange={(v) => onPatch({ shadowBlur: v }, "shb")} />
+              <input type="color" aria-label="Couleur de l'ombre" value={current.shadowColor ?? "#000000"} onChange={(e) => onPatch({ shadowColor: e.target.value }, "shc")} className="size-8 rounded border-0 bg-transparent p-0" />
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Lueur néon">
+              <Chip active={!current.glow} label="Sans lueur" onClick={() => onClear?.(["glow"])}>Sans lueur</Chip>
+              {TEXT_COLORS.slice(0, 5).map((c) => (
+                <button key={c} type="button" aria-label={`Lueur néon ${c}`} aria-pressed={current.glow === c} onClick={() => onPatch({ glow: c })}
+                  className={cn("size-9 shrink-0 rounded-full border-2", current.glow === c ? "border-primary" : "border-border")} style={{ backgroundColor: c }} />
+              ))}
+            </div>
+            <Range label="Relief" min={0} max={1} step={0.05} value={current.depth ?? 0} show={`${Math.round((current.depth ?? 0) * 100)} %`} onChange={(v) => onPatch({ depth: v }, "depth")} />
+            <Range label="Espacement" min={-0.05} max={0.5} step={0.01} value={current.spacing ?? 0} show={`${Math.round((current.spacing ?? 0) * 100)} %`} onChange={(v) => onPatch({ spacing: v }, "spc")} />
+            {(current.background ?? current.kind !== "texte") ? (
+              <label className="flex min-h-10 items-center gap-2 text-sm text-muted-foreground">
+                Couleur de l'arrière-plan
+                <input type="color" aria-label="Couleur de l'arrière-plan du texte" value={current.bgColor ?? "#000000"} onChange={(e) => onPatch({ bgColor: e.target.value }, "bgc")} className="size-8 rounded border-0 bg-transparent p-0" />
+              </label>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              <Chip onClick={() => onClear?.(["gradient", "strokeColor", "strokeWidth", "shadowColor", "shadowBlur", "shadowX", "shadowY", "glow", "depth", "depthColor", "spacing", "bgColor"])}>Retirer l'habillage</Chip>
+            </div>
+            <p className="text-xs text-muted-foreground">Le relief est une épaisseur dessinée derrière les lettres, pas une vraie 3D.</p>
           </Group>
           <Timing item={current} total={total} text cursor={cursor} onPatch={onPatch} />
           {extra}
@@ -221,10 +261,59 @@ export function LayerPanel({
   );
 }
 
+/** Sons de la bibliothèque PANU : fabriqués sur l'appareil, écoutés avant d'être posés comme un son normal du projet. */
+function SfxGroup({ disabled, onAdd }: { disabled: boolean; onAdd: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [cat, setCat] = useState<SfxCategory>("whoosh");
+  const [query, setQuery] = useState("");
+  const [playing, setPlaying] = useState<string | null>(null);
+  const preview = useRef<SfxPreview | null>(null);
+  useEffect(() => () => { void preview.current?.dispose(); }, []);
+  const list = useMemo(() => searchSfx(query.trim() ? null : cat, query), [cat, query]);
+  const listen = (id: string) => {
+    preview.current ??= new SfxPreview();
+    if (playing === id) { preview.current.stop(); setPlaying(null); return; }
+    setPlaying(id);
+    void preview.current.play(id, { onEnd: () => setPlaying((p) => (p === id ? null : p)) }).catch(() => setPlaying(null));
+  };
+  return (
+    <Group title="Effets sonores PANU">
+      <Chip active={open} onClick={() => { if (open) { preview.current?.stop(); setPlaying(null); } setOpen(!open); }}>{open ? "Fermer les effets sonores" : `Parcourir les ${SFX_LIBRARY.length} effets sonores`}</Chip>
+      {open ? (
+        <>
+          <label className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-border bg-background px-3">
+            <Search className="size-4 text-muted-foreground" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher un son" aria-label="Rechercher un effet sonore" className="min-h-10 min-w-0 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground" />
+          </label>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {SFX_CATEGORIES.map((c) => <Chip key={c.id} active={!query.trim() && cat === c.id} label={`Sons : ${c.label}`} onClick={() => { setQuery(""); setCat(c.id); }}>{c.label}</Chip>)}
+          </div>
+          {list.length ? (
+            <ul className="space-y-1.5">
+              {list.map((s) => (
+                <li key={s.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-background p-1.5">
+                  <button type="button" aria-label={playing === s.id ? `Arrêter ${s.label}` : `Écouter ${s.label}`} aria-pressed={playing === s.id} onClick={() => listen(s.id)} className="flex size-10 items-center justify-center rounded-full bg-muted">
+                    {playing === s.id ? <Square className="size-4" fill="currentColor" /> : <Play className="size-4" />}
+                  </button>
+                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{s.label}</span><span className="block text-xs text-muted-foreground">{s.seconds.toFixed(1)} s</span></span>
+                  <button type="button" disabled={disabled} aria-label={`Ajouter ${s.label} au montage`} onClick={() => { preview.current?.stop(); setPlaying(null); onAdd(s.id); }} className="min-h-10 rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-40">Ajouter</button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted-foreground">Aucun son ne correspond à cette recherche.</p>}
+          <p className="text-xs text-muted-foreground">Sons de synthèse fabriqués sur votre téléphone (pas des enregistrements réels). Le son est posé à la position du curseur.</p>
+        </>
+      ) : null}
+    </Group>
+  );
+}
+
 export function AudioPanel({
-  tracks, current, total, advanced, recording, muteWhileRecording, canSplit,
+  tracks, current, total, advanced, recording, muteWhileRecording, canSplit, time, onAddSfx,
   onPick, onImport, onPatch, onSplit, onDelete, onRecord, onStopRecord, onMuteWhileRecording,
 }: {
+  /** Position du curseur (points de volume) et ajout d'un son de la bibliothèque PANU. */
+  time?: number; onAddSfx?: (id: string) => void;
   tracks: AudioTrack[]; current: AudioTrack | null; total: number; advanced: boolean; recording: boolean; muteWhileRecording: boolean; canSplit: boolean;
   onPick: (id: string) => void; onImport: () => void; onPatch: (patch: Partial<AudioTrack>, tag?: string) => void; onSplit: () => void; onDelete: () => void;
   onRecord: () => void; onStopRecord: () => void; onMuteWhileRecording: (v: boolean) => void;
@@ -242,6 +331,7 @@ export function AudioPanel({
       <p className="text-xs text-muted-foreground">
         {recording ? "Enregistrement en cours : parlez pendant que le montage défile." : "La voix off démarre à la position du curseur de lecture et s'arrête à la fin du montage ou quand vous l'arrêtez."}
       </p>
+      {onAddSfx ? <SfxGroup disabled={recording} onAdd={onAddSfx} /> : null}
       {tracks.length ? (
         <div className="flex gap-2 overflow-x-auto pb-1">
           {tracks.map((t) => <Chip key={t.id} active={t.id === current?.id} onClick={() => onPick(t.id)}>{t.kind === "voix" ? <Mic className="mr-1 inline size-4" /> : null}<span className="inline-block max-w-28 truncate align-bottom">{t.name}</span></Chip>)}
@@ -259,6 +349,13 @@ export function AudioPanel({
             <Chip onClick={() => onPatch({ kind: current.kind === "voix" ? "musique" : "voix" })}>{current.kind === "voix" ? "Passer sur la piste Audio" : "Passer sur la piste Voix off"}</Chip>
             <Chip onClick={onDelete}><Trash2 className="mr-1 inline size-4" />Retirer</Chip>
           </div>
+          {time !== undefined ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Chip disabled={time < current.at || time > current.at + length} onClick={() => onPatch({ volumeKeys: upsertValueKey(current.volumeKeys, time - current.at, current.volume) })}>Point de volume ici</Chip>
+              {current.volumeKeys?.length ? <Chip onClick={() => onPatch({ volumeKeys: [] })}>Retirer les {current.volumeKeys.length} points</Chip> : null}
+              <span className="text-xs text-muted-foreground">{current.volumeKeys?.length ? "Le volume évolue d'un point à l'autre." : "Réglez le volume, placez le curseur, posez un point : le volume évoluera d'un point à l'autre."}</span>
+            </div>
+          ) : null}
           {advanced ? (
             <div className="flex gap-2 overflow-x-auto pb-1">
               {(Object.keys(VOICE_EFFECT_LABELS) as VoiceEffect[]).map((e) => <Chip key={e} active={current.effect === e} onClick={() => onPatch({ effect: e })}>{VOICE_EFFECT_LABELS[e]}</Chip>)}
