@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Diamond, Lock, LockOpen, Play, Trash2, Upload } from "lucide-react";
 
 import {
-  BLEND_LABELS, CHROMA_COLORS, DEFAULT_CHROMA, EASE_LABELS, keyframePose, keyIndexAt, MASK_LABELS, MAX_KEYS, removeKey, SPLIT_LABELS, upsertKey,
+  BLEND_LABELS, CHROMA_COLORS, DEFAULT_CHROMA, detectKeyColor, EASE_LABELS, keyframePose, pickKeyColor, keyIndexAt, MASK_LABELS, MAX_KEYS, removeKey, SPLIT_LABELS, upsertKey,
   type Blend, type Ease, type Keyframe, type MaskShape, type SplitLayout,
 } from "@/lib/effect-engine";
 import type { MediaLayer } from "@/lib/editor-rules";
@@ -72,10 +72,70 @@ export function KeyframeEditor({
   );
 }
 
+/** Pipette et détection du fond vert : l'image de la superposition à la position de lecture, lue sur l'appareil. */
+function ChromaPicker({ layer, time, onColor }: { layer: MediaLayer; time: number; onColor: (color: string) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const at = layer.kind === "video" ? Math.round(Math.max(0, Math.min(layer.duration - 0.05, layer.inPoint + Math.max(0, time - layer.start))) * 2) / 2 : 0;
+  useEffect(() => {
+    let on = true;
+    setReady(false);
+    const draw = (el: CanvasImageSource, w: number, h: number) => {
+      const c = ref.current;
+      if (!on || !c || !w || !h) return;
+      const k = Math.min(1, 240 / Math.max(w, h));
+      c.width = Math.max(2, Math.round(w * k));
+      c.height = Math.max(2, Math.round(h * k));
+      c.getContext("2d", { willReadFrequently: true })?.drawImage(el, 0, 0, c.width, c.height);
+      setReady(true);
+    };
+    if (layer.kind === "photo") {
+      const img = new Image();
+      img.onload = () => draw(img, img.naturalWidth, img.naturalHeight);
+      img.src = layer.src;
+      return () => { on = false; };
+    }
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.onloadeddata = () => { v.onseeked = () => draw(v, v.videoWidth, v.videoHeight); v.currentTime = Math.max(0.01, at); };
+    v.src = layer.src;
+    return () => { on = false; v.removeAttribute("src"); v.load(); };
+  }, [layer.src, layer.kind, at]);
+  const pixels = () => {
+    const c = ref.current;
+    const cx = ready && c ? c.getContext("2d", { willReadFrequently: true }) : null;
+    return c && cx ? { data: cx.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height } : null;
+  };
+  return (
+    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-3">
+      <canvas ref={ref} role="button" tabIndex={0} aria-label="Pipette : touchez la couleur à retirer" className="w-full cursor-crosshair rounded-lg border border-border bg-muted"
+        onClick={(e) => {
+          const p = pixels();
+          if (!p) return;
+          const box = e.currentTarget.getBoundingClientRect();
+          setNote(null);
+          onColor(pickKeyColor(p.data, p.w, p.h, (e.clientX - box.left) / Math.max(1, box.width), (e.clientY - box.top) / Math.max(1, box.height)));
+        }} />
+      <div className="min-w-0 space-y-2">
+        <Chip disabled={!ready} onClick={() => {
+          const p = pixels();
+          const found = p ? detectKeyColor(p.data, p.w, p.h) : null;
+          setNote(found ? null : "Aucun fond uni vert ou bleu reconnu sur le pourtour : touchez la couleur dans l'image.");
+          if (found) onColor(found);
+        }}>Détecter la couleur du fond</Chip>
+        <p className="text-xs text-muted-foreground" role={note ? "status" : undefined}>{note ?? "Pipette : touchez dans l'image la couleur à retirer."}</p>
+      </div>
+    </div>
+  );
+}
+
 /** Composition d'un calque : fusion, masque, fond vert, flou et lueur. */
 export function CompositionGroup({
-  layer, onPatch, onChroma,
-}: { layer: MediaLayer; onPatch: (patch: Partial<MediaLayer>, tag?: string) => void; onChroma: (on: boolean) => void }) {
+  layer, time, onPatch, onChroma,
+}: { layer: MediaLayer; time?: number; onPatch: (patch: Partial<MediaLayer>, tag?: string) => void; onChroma: (on: boolean) => void }) {
   const chroma = layer.chroma;
   return (
     <>
@@ -101,6 +161,7 @@ export function CompositionGroup({
                 <input type="color" aria-label="Autre couleur à retirer" value={chroma.color} onChange={(e) => onPatch({ chroma: { ...chroma, color: e.target.value } }, "ckc")} className="size-7 rounded border-0 bg-transparent p-0" />
               </label>
             </div>
+            {time !== undefined ? <ChromaPicker layer={layer} time={time} onColor={(color) => onPatch({ chroma: { ...chroma, color } })} /> : null}
             <Range label="Tolérance" min={0.05} max={0.6} step={0.01} value={chroma.tolerance} show={`${Math.round(chroma.tolerance * 100)} %`} onChange={(v) => onPatch({ chroma: { ...chroma, tolerance: v } }, "ckt")} />
             <Range label="Bords doux" min={0} max={0.4} step={0.01} value={chroma.softness} show={`${Math.round(chroma.softness * 100)} %`} onChange={(v) => onPatch({ chroma: { ...chroma, softness: v } }, "cks")} />
             <Range label="Reflets de couleur" min={0} max={1} step={0.05} value={chroma.spill ?? 0} show={`${Math.round((chroma.spill ?? 0) * 100)} %`} onChange={(v) => onPatch({ chroma: { ...chroma, spill: v } }, "cksp")} />

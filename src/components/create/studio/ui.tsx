@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { upsertValueKey, type ValueKey } from "@/lib/effect-engine";
 import { cn } from "@/lib/utils";
 
 export function clock(seconds: number) {
@@ -18,6 +19,19 @@ export function Chip({ active, onClick, children, disabled, label }: { active?: 
     >
       {children}
     </button>
+  );
+}
+
+/** Points de réglage dans le temps (volume, intensité) : la valeur du curseur de réglage est posée à la position de lecture,
+ * et le moteur passe d'un point au suivant. `at` = secondes depuis le début de l'élément, `span` = sa durée. */
+export function ValuePoints({ noun, keys, at, span, value, onKeys }: { noun: string; keys: readonly ValueKey[] | undefined; at: number; span: number; value: number; onKeys: (keys: ValueKey[]) => void }) {
+  const n = keys?.length ?? 0;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Chip disabled={at < 0 || at > span} label={`Poser un point ${noun} ici`} onClick={() => onKeys(upsertValueKey(keys, Math.max(0, at), value))}>Point {noun} ici</Chip>
+      {n ? <Chip label={`Retirer les points ${noun}`} onClick={() => onKeys([])}>Retirer {n > 1 ? `les ${n} points` : "le point"}</Chip> : null}
+      <span className="text-xs text-muted-foreground">{n ? `${n} point${n > 1 ? "s" : ""} : la valeur évolue de l'un à l'autre.` : "Réglez la valeur, placez le curseur de lecture, posez un point ; recommencez plus loin."}</span>
+    </div>
   );
 }
 

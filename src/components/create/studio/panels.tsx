@@ -9,11 +9,11 @@ import { searchStickers, STICKER_GROUPS, TEXT_PRESETS, type TextPreset } from "@
 import { VOICE_EFFECT_LABELS } from "@/lib/video-editor-engine";
 import { cn } from "@/lib/utils";
 
-import { upsertValueKey, type Keyframe, type SplitLayout } from "@/lib/effect-engine";
-import { searchSfx, SFX_CATEGORIES, SFX_LIBRARY, SfxPreview, type SfxCategory } from "@/lib/sfx-library";
+import type { Keyframe, SplitLayout } from "@/lib/effect-engine";
+import { searchSfx, SFX_BY_ID, SFX_CATEGORIES, SFX_LIBRARY, SfxPreview, sfxSeconds, type SfxCategory } from "@/lib/sfx-library";
 
 import { CompositionGroup, KeyframeEditor, SplitScreenGroup } from "./EffectPanels";
-import { Chip, Range } from "./ui";
+import { Chip, Range, ValuePoints } from "./ui";
 
 /** Curseur de lecture transmis aux panneaux qui posent des images clés. */
 export type Cursor = { time: number; onSeek: (t: number) => void };
@@ -141,6 +141,8 @@ export function TextPanel({
               <Range label="Flou d'ombre" min={0} max={1} step={0.05} value={current.shadowBlur ?? 0} show={current.shadowBlur === undefined ? "Auto" : `${Math.round(current.shadowBlur * 100)} %`} onChange={(v) => onPatch({ shadowBlur: v }, "shb")} />
               <input type="color" aria-label="Couleur de l'ombre" value={current.shadowColor ?? "#000000"} onChange={(e) => onPatch({ shadowColor: e.target.value }, "shc")} className="size-8 rounded border-0 bg-transparent p-0" />
             </div>
+            <Range label="Ombre à droite" min={-1} max={1} step={0.05} value={current.shadowX ?? 0} show={`${Math.round((current.shadowX ?? 0) * 100)} %`} onChange={(v) => onPatch({ shadowX: v }, "shx")} />
+            <Range label="Ombre en bas" min={-1} max={1} step={0.05} value={current.shadowY ?? 0} show={current.shadowY === undefined ? "Auto" : `${Math.round(current.shadowY * 100)} %`} onChange={(v) => onPatch({ shadowY: v }, "shy")} />
             <div className="flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Lueur néon">
               <Chip active={!current.glow} label="Sans lueur" onClick={() => onClear?.(["glow"])}>Sans lueur</Chip>
               {TEXT_COLORS.slice(0, 5).map((c) => (
@@ -148,7 +150,10 @@ export function TextPanel({
                   className={cn("size-9 shrink-0 rounded-full border-2", current.glow === c ? "border-primary" : "border-border")} style={{ backgroundColor: c }} />
               ))}
             </div>
-            <Range label="Relief" min={0} max={1} step={0.05} value={current.depth ?? 0} show={`${Math.round((current.depth ?? 0) * 100)} %`} onChange={(v) => onPatch({ depth: v }, "depth")} />
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <Range label="Relief" min={0} max={1} step={0.05} value={current.depth ?? 0} show={`${Math.round((current.depth ?? 0) * 100)} %`} onChange={(v) => onPatch({ depth: v }, "depth")} />
+              <input type="color" aria-label="Couleur du relief" value={current.depthColor ?? "#000000"} onChange={(e) => onPatch({ depthColor: e.target.value }, "depc")} className="size-8 rounded border-0 bg-transparent p-0" />
+            </div>
             <Range label="Espacement" min={-0.05} max={0.5} step={0.01} value={current.spacing ?? 0} show={`${Math.round((current.spacing ?? 0) * 100)} %`} onChange={(v) => onPatch({ spacing: v }, "spc")} />
             {(current.background ?? current.kind !== "texte") ? (
               <label className="flex min-h-10 items-center gap-2 text-sm text-muted-foreground">
@@ -241,6 +246,7 @@ export function LayerPanel({
             <Range label="Opacité" min={0.1} max={1} step={0.05} value={current.opacity} show={`${Math.round(current.opacity * 100)} %`} onChange={(v) => onPatch({ opacity: v }, "op")} />
             <Range label="Rotation" min={-180} max={180} step={1} value={current.rotation} show={`${current.rotation}°`} onChange={(v) => onPatch({ rotation: v }, "rot")} />
             {current.kind === "video" ? <Range label="Son" min={0} max={1} step={0.05} value={current.volume} show={`${Math.round(current.volume * 100)} %`} onChange={(v) => onPatch({ volume: v }, "vol")} /> : null}
+            {current.kind === "video" ? <ValuePoints noun="de volume" keys={current.volumeKeys} at={cursor.time - current.start} span={current.end - current.start} value={current.volume} onKeys={(volumeKeys) => onPatch({ volumeKeys })} /> : null}
           </Group>
           <Group title="Ordre et piste">
             <div className="flex flex-wrap gap-2">
@@ -250,7 +256,7 @@ export function LayerPanel({
               <Chip onClick={onToMain}>Mettre sur la piste principale</Chip>
             </div>
           </Group>
-          <CompositionGroup layer={current} onPatch={onPatch} onChroma={onChroma} />
+          <CompositionGroup layer={current} time={cursor.time} onPatch={onPatch} onChroma={onChroma} />
           {extra}
           <Timing item={current} total={total} cursor={cursor} onPatch={onPatch} />
           <Chip onClick={onDelete}><Trash2 className="mr-1 inline size-4" />Supprimer cette superposition</Chip>
@@ -309,16 +315,19 @@ function SfxGroup({ disabled, onAdd }: { disabled: boolean; onAdd: (id: string) 
 }
 
 export function AudioPanel({
-  tracks, current, total, advanced, recording, muteWhileRecording, canSplit, time, onAddSfx,
+  tracks, current, total, advanced, recording, muteWhileRecording, canSplit, time, onAddSfx, onSfxSeconds,
   onPick, onImport, onPatch, onSplit, onDelete, onRecord, onStopRecord, onMuteWhileRecording,
 }: {
   /** Position du curseur (points de volume) et ajout d'un son de la bibliothèque PANU. */
   time?: number; onAddSfx?: (id: string) => void;
+  /** Refabrique l'effet sonore choisi à la durée voulue. */
+  onSfxSeconds?: (seconds: number) => void;
   tracks: AudioTrack[]; current: AudioTrack | null; total: number; advanced: boolean; recording: boolean; muteWhileRecording: boolean; canSplit: boolean;
   onPick: (id: string) => void; onImport: () => void; onPatch: (patch: Partial<AudioTrack>, tag?: string) => void; onSplit: () => void; onDelete: () => void;
   onRecord: () => void; onStopRecord: () => void; onMuteWhileRecording: (v: boolean) => void;
 }) {
   const length = current ? trackEnd(current, total) - current.at : 0;
+  const sfx = current?.sfx ? SFX_BY_ID.get(current.sfx) : undefined;
   return (
     <>
       <div className="flex flex-wrap gap-2">
@@ -349,12 +358,10 @@ export function AudioPanel({
             <Chip onClick={() => onPatch({ kind: current.kind === "voix" ? "musique" : "voix" })}>{current.kind === "voix" ? "Passer sur la piste Audio" : "Passer sur la piste Voix off"}</Chip>
             <Chip onClick={onDelete}><Trash2 className="mr-1 inline size-4" />Retirer</Chip>
           </div>
-          {time !== undefined ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Chip disabled={time < current.at || time > current.at + length} onClick={() => onPatch({ volumeKeys: upsertValueKey(current.volumeKeys, time - current.at, current.volume) })}>Point de volume ici</Chip>
-              {current.volumeKeys?.length ? <Chip onClick={() => onPatch({ volumeKeys: [] })}>Retirer les {current.volumeKeys.length} points</Chip> : null}
-              <span className="text-xs text-muted-foreground">{current.volumeKeys?.length ? "Le volume évolue d'un point à l'autre." : "Réglez le volume, placez le curseur, posez un point : le volume évoluera d'un point à l'autre."}</span>
-            </div>
+          {time !== undefined ? <ValuePoints noun="de volume" keys={current.volumeKeys} at={time - current.at} span={length} value={current.volume} onKeys={(volumeKeys) => onPatch({ volumeKeys })} /> : null}
+          {sfx && onSfxSeconds ? (
+            <Range label="Durée du son" min={sfxSeconds(sfx, 0)} max={sfxSeconds(sfx, 999)} step={sfx.loop ? 0.5 : 0.05} value={current.duration ?? sfx.seconds}
+              show={`${(current.duration ?? sfx.seconds).toFixed(sfx.loop ? 1 : 2)} s`} onChange={onSfxSeconds} />
           ) : null}
           {advanced ? (
             <div className="flex gap-2 overflow-x-auto pb-1">

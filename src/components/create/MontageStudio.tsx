@@ -14,7 +14,7 @@ import { buildDemoProject } from "@/lib/effect-demo";
 import { DEFAULT_CHROMA, keyframePose, slotPlacement, splitSlots, upsertKey, type SplitLayout } from "@/lib/effect-engine";
 import { fillTemplate, templateSlots, type SlotMedia, type TemplateSlot } from "@/lib/montage-template";
 import {
-  clampClipTrim, clipLength, clipSource, clipToLayer, commit, laneClips, MAX_VIDEO_TRACKS, moveToLane, orderVideoTrack, patchVideoTrack, snapCuts, withLane, duplicateClip, EFFECT_CATEGORIES, EFFECT_CATEGORY_LABELS, EFFECT_LABELS, elementBox, elementPose, freezeAt,
+  clampClipTrim, clipLength, clipSource, clipToLayer, commit, laneClips, laneStart, MAX_VIDEO_TRACKS, moveToLane, orderVideoTrack, patchVideoTrack, snapCuts, withLane, duplicateClip, EFFECT_CATEGORIES, EFFECT_CATEGORY_LABELS, EFFECT_LABELS, elementBox, elementPose, freezeAt,
   emptyProject, exportBlocker, FILTER_LABELS, FIT_LABELS, FORMAT_IDS, FORMATS, frameSize, hitTest, layerToClip, locate, MAX_MONTAGE_SECONDS,
   MIN_CLIP, MOTION_PRESETS, moveClip, NEUTRAL_ADJUST, newClip, packMontage, PHOTO_MAX_SECONDS, QUALITIES, redo, removeClip, reorderClip, SPEEDS,
   splitAt, splitLayer, splitSpan, splitTrack, totalLength, trackEnd, TRANSITION_LABELS, TRANSITION_MAX, TRANSITION_MIN, transitionLength, undo,
@@ -24,7 +24,7 @@ import {
 } from "@/lib/editor-rules";
 import { GRADE_RANGES, type Grade } from "@/lib/color-grade";
 import { fxTracker } from "@/lib/fx-tracker";
-import { SFX_BY_ID, sfxFile } from "@/lib/sfx-library";
+import { SFX_BY_ID, sfxFile, sfxSeconds } from "@/lib/sfx-library";
 import { DIR_LABELS, TRANSITION_BY_ID, TRANSITION_FAMILIES, transitionAmount, transitionDir, transitionsOf } from "@/lib/transition-library";
 import { analyseBeats, measureShake, reverseVideo, trackObject } from "@/lib/motion-analysis";
 import {
@@ -36,7 +36,7 @@ import { readAudioInfo, readMediaSize, readVideoDuration, TimelineEngine, videoT
 import { cn } from "@/lib/utils";
 import { resolveVideoMime, VIDEO_MAX_BYTES } from "@/lib/video-rules";
 
-import { FX_BY_ID, fxNeeds, newFxSpan, STUDIO_FAV_KEY } from "@/lib/fx-library";
+import { FX_BY_ID, fxNeeds, newFxSpan, STUDIO_FAV_KEY, type FxSpan } from "@/lib/fx-library";
 import { takeStudioHandoff } from "@/lib/studio-handoff";
 
 import { TemplatePanel, TemplateStart } from "./studio/EffectPanels";
@@ -44,7 +44,7 @@ import { FxLibrary } from "./studio/FxLibrary";
 import { DrawnMaskGroup, FollowGroup, MaskStage, MotionPanel, RhythmPanel, SpeedPanel, TrackingPanel, VideoTracksPanel, type Busy, type MaskMode } from "./studio/MotionPanels";
 import { AudioPanel, CoverPanel, LayerPanel, StickerPanel, TextPanel } from "./studio/panels";
 import { Timeline, type Pick, type RowId } from "./studio/Timeline";
-import { Chip, clock, Range } from "./studio/ui";
+import { Chip, clock, Range, ValuePoints } from "./studio/ui";
 
 type ToolId = "bibliotheque" | "couper" | "vitesse" | "volume" | "zoom" | "transitions" | "effets" | "filtres" | "texte" | "stickers" | "superposition" | "audio" | "couverture" | "format" | "modele" | "mouvement" | "suivi" | "rythme" | "pistes";
 const TOOLS: { id: ToolId; label: string; icon: LucideIcon; simple?: true }[] = [
@@ -233,6 +233,8 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
   const laneList = laneClips(project, laneNo);
   const index = Math.min(sel, Math.max(0, laneList.length - 1));
   const clip = laneList[index];
+  /** Secondes écoulées depuis le début de la séquence choisie (points de volume et d'intensité). */
+  const clipTime = time - laneStart(project, laneNo) - laneList.slice(0, index).reduce((sum, c) => sum + clipLength(c), 0);
   /** Temps écoulé dans la piste de la séquence sélectionnée, et instant de son fichier sous le curseur (null si le curseur est ailleurs). */
   const laneTime = time - (laneTrack?.at ?? 0);
   let clipBegin = 0;
@@ -724,6 +726,19 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     if (def && file) void addSound(file, "musique", Math.min(time, Math.max(0, total - 0.1)), { id, label: def.label });
   }
 
+  /** Durée d'un effet sonore : le son est refabriqué à cette durée et remplace le fichier de la piste. */
+  function setSfxSeconds(seconds: number) {
+    const def = track?.sfx ? SFX_BY_ID.get(track.sfx) : undefined;
+    if (!track || !def) return;
+    const wanted = sfxSeconds(def, seconds);
+    const file = sfxFile(def.id, { seconds: wanted });
+    if (!file) return;
+    const url = register(file);
+    void readAudioInfo(file).then((info) => { if (info.peaks) setPeaks((p) => ({ ...p, [url]: info.peaks! })); });
+    const { start: _s, ...rest } = track;
+    apply((p) => ({ ...p, tracks: p.tracks.map((t) => (t.id === track.id ? { ...rest, src: url, duration: wanted, length: Math.max(MIN_CLIP, Math.min(wanted, Math.max(MIN_CLIP, total - track.at))) } : t)) }), `sfxd-${track.id}`);
+  }
+
   function addAudio(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -993,7 +1008,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     setPick({ type: "fx", id: span.id });
     setAllRows(true);
   }
-  const patchFx = (patch: { amount?: number; start?: number; end?: number }, tag?: string) => {
+  const patchFx = (patch: { amount?: number; start?: number; end?: number; amountKeys?: NonNullable<FxSpan["amountKeys"]> }, tag?: string) => {
     if (fxSpan) apply((p) => ({ ...p, effects: (p.effects ?? []).map((f) => (f.id === fxSpan.id ? { ...f, ...patch } : f)) }), tag);
   };
 
@@ -1608,6 +1623,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
                   <>
                     <p className="text-xs font-semibold text-accent">Posé sur la vidéo de {fxSpan.start.toFixed(1)} s à {fxSpan.end.toFixed(1)} s</p>
                     {FX_BY_ID.get(fxSpan.fx)?.fixed ? null : <Range label="Intensité" min={0.2} max={1} step={0.05} value={fxSpan.amount} show={`${Math.round(fxSpan.amount * 100)} %`} onChange={(v) => patchFx({ amount: v }, "fx-amount")} />}
+                    {FX_BY_ID.get(fxSpan.fx)?.fixed ? null : <ValuePoints noun="d'intensité" keys={fxSpan.amountKeys} at={time - fxSpan.start} span={fxSpan.end - fxSpan.start} value={fxSpan.amount} onKeys={(amountKeys) => patchFx({ amountKeys })} />}
                     <Range label="Commence à" min={0} max={Math.max(0.5, total)} step={0.1} value={Math.min(fxSpan.start, total)} show={`${fxSpan.start.toFixed(1)} s`} onChange={(v) => patchFx({ start: Math.min(v, fxSpan.end - MIN_CLIP) }, "fx-time")} />
                     <Range label="Se termine à" min={0} max={Math.max(0.5, total)} step={0.1} value={Math.min(fxSpan.end, total)} show={`${fxSpan.end.toFixed(1)} s`} onChange={(v) => patchFx({ end: Math.max(v, fxSpan.start + MIN_CLIP) }, "fx-time")} />
                     <div className="flex flex-wrap gap-2">
@@ -1712,6 +1728,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
               clip.kind === "photo" ? <p className="text-sm text-muted-foreground">Une photo n'a pas de son. Ajoutez une musique dans « Audio ».</p> : (
                 <>
                   <Range label="Son d'origine" min={0} max={1} step={0.05} value={clip.volume} show={`${Math.round(clip.volume * 100)} %`} onChange={(v) => patchClip({ volume: v }, "vol")} />
+                  <ValuePoints noun="de volume" keys={clip.volumeKeys} at={clipTime} span={clipLength(clip)} value={clip.volume} onKeys={(volumeKeys) => patchClip({ volumeKeys })} />
                   <div className="flex flex-wrap gap-2">
                     <Chip active={clip.volume === 0} onClick={() => patchClip({ volume: clip.volume === 0 ? 1 : 0 })}>Couper le son</Chip>
                     <Chip onClick={() => patchAll({ volume: clip.volume })}>Appliquer à toutes</Chip>
@@ -1787,6 +1804,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
                 {clip.effect !== "aucun" ? (
                   <>
                     <Range label="Intensité" min={0.2} max={1} step={0.05} value={clip.effectAmount ?? 1} show={`${Math.round((clip.effectAmount ?? 1) * 100)} %`} onChange={(v) => patchClip({ effectAmount: v }, "fx")} />
+                    <ValuePoints noun="d'intensité" keys={clip.effectKeys} at={clipTime} span={clipLength(clip)} value={clip.effectAmount ?? 1} onKeys={(effectKeys) => patchClip({ effectKeys })} />
                     <Range label="Durée" min={0} max={Math.max(0.5, clipLength(clip))} step={0.1} value={Math.min(clip.effectSeconds ?? 0, clipLength(clip))} show={clip.effectSeconds ? `${clip.effectSeconds.toFixed(1)} s` : "Tout"} onChange={(v) => patchClip({ effectSeconds: v }, "fxd")} />
                     <div className="flex flex-wrap gap-2">
                       <Chip active={favorites.has(`fx:${clip.effect}`)} onClick={() => toggleFavorite(`fx:${clip.effect}`)}><Star className="mr-1 inline size-4" />{favorites.has(`fx:${clip.effect}`) ? "Retirer des favoris" : "Ajouter aux favoris"}</Chip>
@@ -1860,7 +1878,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
 
             {tool === "audio" ? (
               <AudioPanel
-                tracks={project.tracks} current={track} total={total} advanced={advanced} recording={recording} muteWhileRecording={muteRec} canSplit={canSplit} time={time} onAddSfx={addSfx}
+                tracks={project.tracks} current={track} total={total} advanced={advanced} recording={recording} muteWhileRecording={muteRec} canSplit={canSplit} time={time} onAddSfx={addSfx} onSfxSeconds={setSfxSeconds}
                 onPick={(id) => setPick({ type: "track", id })} onImport={() => audioInput.current?.click()}
                 onPatch={(patch, tag) => track && patchTrack(track.id, patch, tag)} onSplit={splitSelection} onDelete={deleteSelection}
                 onRecord={() => void startVoice()} onStopRecord={() => engineRef.current?.stop()} onMuteWhileRecording={setMuteRec}
