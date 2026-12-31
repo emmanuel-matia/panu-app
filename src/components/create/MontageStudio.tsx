@@ -15,7 +15,7 @@ import { DEFAULT_CHROMA, keyframePose, slotPlacement, splitSlots, upsertKey, typ
 import { fillTemplate, templateSlots, type SlotMedia, type TemplateSlot } from "@/lib/montage-template";
 import {
   clampClipTrim, clipLength, clipSource, clipToLayer, commit, laneClips, MAX_VIDEO_TRACKS, moveToLane, orderVideoTrack, patchVideoTrack, snapCuts, withLane, duplicateClip, EFFECT_CATEGORIES, EFFECT_CATEGORY_LABELS, EFFECT_LABELS, elementBox, elementPose, freezeAt,
-  emptyProject, exportBlocker, FILTER_LABELS, FIT_LABELS, FORMAT_IDS, FORMATS, frameSize, hitTest, layerToClip, locate, MAX_MONTAGE_SECONDS,
+  CURRENT_FILTERS, CURRENT_TRANSITIONS, emptyProject, exportBlocker, FILTER_LABELS, FIT_LABELS, FORMAT_IDS, FORMATS, frameSize, hitTest, layerToClip, locate, MAX_MONTAGE_SECONDS,
   MIN_CLIP, MOTION_PRESETS, moveClip, NEUTRAL_ADJUST, newClip, packMontage, PHOTO_MAX_SECONDS, QUALITIES, redo, removeClip, reorderClip, SPEEDS,
   splitAt, splitLayer, splitSpan, splitTrack, totalLength, trackEnd, TRANSITION_LABELS, TRANSITION_MAX, TRANSITION_MIN, transitionLength, undo,
   unpackMontage,
@@ -530,6 +530,8 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
   function select(next: Pick | null) {
     setPick(next);
     if (!next) return;
+    const element = next.type === "layer" ? project.layers.find((l) => l.id === next.id) : next.type === "overlay" ? project.overlays.find((o) => o.id === next.id) : null;
+    if (element && (time < element.start || time >= element.end)) setTime(element.start + Math.min(0.01, (element.end - element.start) / 2));
     if (next.type === "fx") { setTrial(null); setTool("bibliotheque"); }
     else if (next.type === "track") setTool("audio");
     else if (next.type === "layer") setTool("superposition");
@@ -691,6 +693,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     if (last) {
       apply((p) => ({ ...p, layers: [...p.layers, ...added] }));
       select({ type: "layer", id: last.id });
+      if (time < last.start || time >= last.end) setTime(last.start + Math.min(0.01, (last.end - last.start) / 2));
     }
   }
 
@@ -798,7 +801,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
       if (!r || job.current !== mine) return;
       setShake(r.shake);
       const path = r.path.map(([x, y]): [number, number] => [round(x, 5), round(y, 5)]);
-      apply((p) => withLane(p, ln, (clips) => clips.map((c) => (c.id === id ? { ...c, stab: { level: c.stab?.level ?? "moyen", amount: c.stab?.amount ?? 1, from: r.from, step: r.step, path } } : c))));
+      apply((p) => withLane(p, ln, (clips) => clips.map((c) => (c.id === id ? { ...c, stab: { level: c.stab?.level ?? "moyen", amount: c.stab?.amount ?? 1, from: r.from, step: r.step, path, ...(r.times ? { times: r.times } : {}) } } : c))));
     } catch (e) {
       jobError(e);
     } finally {
@@ -1725,7 +1728,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
               laneNo !== 0 ? <p className="text-sm text-muted-foreground">Les transitions se règlent entre les séquences de la piste principale. Une piste supplémentaire se fond avec son opacité, dans « Pistes vidéo ».</p> : index === 0 ? <p className="text-sm text-muted-foreground">Une transition se place entre deux séquences : choisissez la deuxième séquence ou une suivante.</p> : (
                 <>
                   <div className="flex flex-wrap gap-2">
-                    {(Object.keys(TRANSITION_LABELS) as Transition[]).map((t) => <Chip key={t} active={clip.transition === t} onClick={() => patchClip({ transition: t })}>{TRANSITION_LABELS[t]}</Chip>)}
+                    {CURRENT_TRANSITIONS.map((t) => <Chip key={t} active={clip.transition === t} onClick={() => patchClip({ transition: t })}>{TRANSITION_LABELS[t]}</Chip>)}
                   </div>
                   {clip.transition !== "aucune" ? (
                     <>
@@ -1774,7 +1777,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
             {tool === "filtres" && clip ? (
               <>
                 <div className="grid grid-cols-4 gap-1.5">
-                  {(Object.keys(FILTER_LABELS) as FilterId[]).map((f) => <FxTile key={f} label={FILTER_LABELS[f]} active={clip.filter === f} patch={{ filter: f, filterAmount: 1, effect: "aucun" }} stamp={stamp} ratio={ratio} paint={paint} onClick={() => patchClip({ filter: f })} />)}
+                  {CURRENT_FILTERS.map((f) => <FxTile key={f} label={FILTER_LABELS[f]} active={clip.filter === f} patch={{ filter: f, filterAmount: 1, effect: "aucun" }} stamp={stamp} ratio={ratio} paint={paint} onClick={() => patchClip({ filter: f })} />)}
                 </div>
                 {clip.filter !== "aucun" ? <Range label="Intensité" min={0} max={1} step={0.05} value={clip.filterAmount ?? 1} show={`${Math.round((clip.filterAmount ?? 1) * 100)} %`} onChange={(v) => patchClip({ filterAmount: v }, "famt")} /> : null}
                 <Range label="Luminosité" min={0.5} max={1.5} step={0.02} value={clip.adjust.brightness} show={`${Math.round(clip.adjust.brightness * 100)} %`} onChange={(v) => patchClip({ adjust: { ...clip.adjust, brightness: v } }, "adj")} />

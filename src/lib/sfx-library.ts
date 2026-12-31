@@ -10,7 +10,7 @@ export const SFX_CATEGORIES: { id: SfxCategory; label: string }[] = [
   { id: "cinema", label: "Cinéma" }, { id: "electronique", label: "Électronique" }, { id: "nature", label: "Nature" },
 ];
 export const SFX_RATE = 32000;
-export const SFX_MIN_SECONDS = 0.1;
+export const SFX_MIN_SECONDS = 0.03;
 export const SFX_MAX_SECONDS = 30;
 
 type Buf = Float32Array;
@@ -170,11 +170,11 @@ export const SFX_LIBRARY: SfxDef[] = [
   s("notif-cloche", "Clochette", "notification", 1.3, "cloche bell ding", (c) => shape(c, mix([tone(c, 1568), 1], [tone(c, 3140), 0.5], [tone(c, 4712), 0.28], [tone(c, 6290), 0.12]), hit(5.5))),
   s("notif-message", "Message reçu", "notification", 0.7, "sms trois notes", (c) => {
     const k = sub(c, 0.35);
-    return [784, 988, 1319].reduce((out, f, i) => place(c, chime(k, f, 6), i * 0.11, 0.7, out), new Float32Array(c.n));
+    return [784, 988, 1319].reduce<Buf>((out, f, i) => place(c, chime(k, f, 6), i * 0.11, 0.7, out), new Float32Array(c.n));
   }),
   s("succes", "Succès", "notification", 0.9, "réussite gagné validation", (c) => {
     const k = sub(c, 0.5);
-    return [523, 659, 784, 1047].reduce((out, f, i) => place(c, chime(k, f, 4.5), i * 0.09, 0.6, out), new Float32Array(c.n));
+    return [523, 659, 784, 1047].reduce<Buf>((out, f, i) => place(c, chime(k, f, 4.5), i * 0.09, 0.6, out), new Float32Array(c.n));
   }),
   s("erreur", "Erreur", "notification", 0.5, "refus buzz faux", (c) => {
     const k = sub(c, 0.2);
@@ -230,20 +230,22 @@ export const SFX_LIBRARY: SfxDef[] = [
   s("bip", "Bip", "electronique", 0.16, "beep signal", (c) => shape(c, tone(c, 1320, "carre"), (p) => hold(0.08)(p) * 0.6)),
   s("glitch-son", "Glitch", "electronique", 0.5, "bug numérique saccade", (c) => {
     const r = rng(29);
-    let f = 600, on = 1;
-    return shape(c, tone(c, (_p, t) => { if (Math.floor(t * 40) !== Math.floor((t - 1 / c.rate) * 40)) { f = 200 + 2600 * Math.abs(r()); on = r() > -0.4 ? 1 : 0; } return f; }, "carre"), (p) => on * 0.6 * hold(0.02)(p));
+    const count = Math.ceil(c.seconds * 40) + 1;
+    const segments = Array.from({ length: count }, () => ({ f: 200 + 2600 * Math.abs(r()), on: r() > -0.4 ? 1 : 0 }));
+    const seg = (t: number) => segments[Math.min(count - 1, Math.floor(t * 40))]!;
+    return shape(c, tone(c, (_p, t) => seg(t).f, "carre"), (p, t) => seg(t).on * 0.6 * hold(0.02)(p));
   }),
   s("scintillement", "Scintillement", "electronique", 1.1, "magie étincelle arpège", (c) => {
     const k = sub(c, 0.3);
-    return [1319, 1568, 1976, 2637, 3136, 3951].reduce((out, f, i) => place(c, chime(k, f, 5), i * 0.07, 0.5, out), new Float32Array(c.n));
+    return [1319, 1568, 1976, 2637, 3136, 3951].reduce<Buf>((out, f, i) => place(c, chime(k, f, 5), i * 0.07, 0.5, out), new Float32Array(c.n));
   }),
   s("power-up", "Mise sous tension", "electronique", 0.8, "charge démarrage monte", (c) => shape(c, filter(c, tone(c, expo(110, 1760), "scie"), "bas", expo(500, 5000)), (p) => hold(0.06)(p) * (0.4 + 0.6 * p))),
   s("power-down", "Extinction", "electronique", 0.9, "arrêt panne descend", (c) => shape(c, filter(c, tone(c, expo(1400, 50), "scie"), "bas", expo(4500, 300)), (p) => Math.min(1, p / 0.02) * (1 - p))),
 
   s("oiseaux", "Oiseaux", "nature", 5, "chant matin forêt", (c) => shape(c, drops(c, 30, 2.4, (r) => {
     const k = sub(c, 0.1 + 0.08 * Math.abs(r()));
-    const base = 2400 + 1600 * Math.abs(r()), sweep = 500 + 900 * Math.abs(r());
-    return shape(k, tone(k, (p) => base + sweep * Math.sin(p * Math.PI * (2 + Math.round(2 * Math.abs(r()))))), bell(0.3));
+    const base = 2400 + 1600 * Math.abs(r()), sweep = 500 + 900 * Math.abs(r()), waves = 2 + Math.round(2 * Math.abs(r()));
+    return shape(k, tone(k, (p) => base + sweep * Math.sin(p * Math.PI * waves)), bell(0.3));
   }, 0.5), hold(0.05)), true),
   s("goutte", "Goutte d'eau", "nature", 0.4, "eau plic ploc", (c) => shape(c, tone(c, (p) => 700 + 1500 * p ** 0.4), hit(7, 0.003))),
   s("tonnerre", "Tonnerre", "nature", 4, "orage foudre grondement", (c) => sat(mix(
@@ -266,7 +268,7 @@ export function searchSfx(category: SfxCategory | null, query: string): SfxDef[]
 /** Durée réellement produite pour une durée demandée : libre pour un son continu, de ½ à 2 fois la durée naturelle sinon. */
 export function sfxSeconds(def: SfxDef, wanted?: number): number {
   if (wanted === undefined || !Number.isFinite(wanted)) return def.seconds;
-  const [lo, hi] = def.loop ? [0.5, SFX_MAX_SECONDS] : [Math.max(SFX_MIN_SECONDS / 2, def.seconds / 2), def.seconds * 2];
+  const [lo, hi] = def.loop ? [0.5, SFX_MAX_SECONDS] : [Math.max(SFX_MIN_SECONDS, def.seconds / 2), def.seconds * 2];
   return Math.min(hi, Math.max(lo, wanted));
 }
 
@@ -274,7 +276,7 @@ export function sfxSeconds(def: SfxDef, wanted?: number): number {
 export function renderSfx(id: string, opts: { seconds?: number; rate?: number } = {}): Float32Array | null {
   const def = SFX_BY_ID.get(id);
   if (!def) return null;
-  const rate = opts.rate ?? SFX_RATE;
+  const rate = typeof opts.rate === "number" && Number.isFinite(opts.rate) ? Math.min(48000, Math.max(8000, Math.round(opts.rate))) : SFX_RATE;
   const seconds = sfxSeconds(def, opts.seconds);
   const out = def.make({ rate, seconds, n: Math.max(1, Math.round(seconds * rate)) });
   let peak = 0;
@@ -315,4 +317,49 @@ export function sfxTrack(trackId: string, id: string, src: string, atSeconds: nu
     id: trackId, kind: "musique", src, name: def.label, at: Math.max(0, atSeconds), volume: Math.min(1, Math.max(0, opts.volume ?? 0.8)),
     effect: "aucun", duration, sfx: id,
   };
+}
+
+/** Lecteur d'essai des sons locaux (navigateur) : un seul son à la fois, annulable, sans fichier temporaire ni requête réseau.
+ * Le futur écran appelle `play(id)` avant l'ajout, puis `stop()` quand il se ferme ; le son ajouté reste un fichier WAV normal. */
+export class SfxPreview {
+  private context: AudioContext | null = null;
+  private source: AudioBufferSourceNode | null = null;
+  private gain: GainNode | null = null;
+  private token = 0;
+  private volume = 0.8;
+
+  setVolume(v: number): void {
+    this.volume = Math.min(1, Math.max(0, v));
+    if (this.gain && this.context) this.gain.gain.setTargetAtTime(this.volume, this.context.currentTime, 0.01);
+  }
+  stop(): void {
+    this.token++;
+    if (this.source) { this.source.onended = null; this.source.stop(); this.source.disconnect(); this.source = null; }
+  }
+  async play(id: string, opts: { seconds?: number; volume?: number; onEnd?: () => void } = {}): Promise<boolean> {
+    this.stop();
+    const token = this.token;
+    const samples = renderSfx(id, opts);
+    if (!samples) return false;
+    this.context ??= new AudioContext();
+    await this.context.resume();
+    if (token !== this.token) return false;
+    if (!this.gain) { this.gain = this.context.createGain(); this.gain.connect(this.context.destination); }
+    if (opts.volume !== undefined) this.setVolume(opts.volume);
+    this.gain.gain.value = this.volume;
+    const buf = this.context.createBuffer(1, samples.length, SFX_RATE);
+    buf.getChannelData(0).set(samples);
+    this.source = this.context.createBufferSource();
+    this.source.buffer = buf;
+    this.source.connect(this.gain);
+    this.source.onended = () => { if (token === this.token) { this.source?.disconnect(); this.source = null; opts.onEnd?.(); } };
+    this.source.start();
+    return true;
+  }
+  async dispose(): Promise<void> {
+    this.stop();
+    this.gain?.disconnect(); this.gain = null;
+    if (this.context) await this.context.close();
+    this.context = null;
+  }
 }

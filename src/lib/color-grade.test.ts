@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convolve, gradeKey, gradeMarkup, needsCurve, sharpenKernel, toneTable, toneValue, vignetteAlpha } from "./color-grade";
+import { convolve, gradeKey, gradeMarkup, needsCurve, sharpenKernel, tonePixels, toneTable, toneValue, vignetteAlpha } from "./color-grade";
 
 describe("correction des couleurs", () => {
   it("laisse l'image intacte sans réglage", () => {
@@ -53,6 +53,13 @@ describe("correction des couleurs", () => {
     expect(vignetteAlpha(0.3, 1)).toBe(0);
     expect(vignetteAlpha(1, 1)).toBeCloseTo(0.85);
     expect(vignetteAlpha(1, 0.5)).toBeCloseTo(0.425);
+  });
+  it("corrige les pixels sans filtre natif et respecte l'alpha", () => {
+    const data = new Uint8ClampedArray([64, 64, 64, 80, 192, 192, 192, 255]);
+    tonePixels(data, { shadows: 1, highlights: -0.5, tint: 0.2 });
+    expect(data[0]!).toBeGreaterThan(64);
+    expect(data[4]!).toBeLessThan(192);
+    expect([data[3], data[7]]).toEqual([80, 255]);
   });
   it("écrit un filtre par réglage distinct", () => {
     expect(gradeKey({ shadows: 0.5 })).not.toBe(gradeKey({ shadows: 0.6 }));

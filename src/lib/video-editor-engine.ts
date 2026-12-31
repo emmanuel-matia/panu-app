@@ -1,12 +1,16 @@
 /** Moteur de lecture et d'export du montage (navigateur uniquement) : canvas au format du projet + Web Audio. */
 import { drawWatermark, panuLogo } from "./watermark";
 import {
-  clipLength, clipLocal, clipSource, clipSpeedAt, coverRect, elementPose, filterCss, fitRect, FONT_CSS, frameSize, exportBitrate, locate, motionAt,
+  clipEffectAmount, clipLength, clipLocal, clipSource, clipSpeedAt, clipVolumeAt, coverRect, elementPose, filterCss, fitRect, FONT_CSS, frameSize, exportBitrate, layerVolumeAt, locate, motionAt,
   pickRecorderMime, totalLength, trackClipAt, trackEnd, trackGain, transitionLength,
   type AudioTrack, type Clip, type Cover, type MediaLayer, type Overlay, type Project, type VoiceEffect,
 } from "./editor-rules";
 import { applyChroma, BLEND_OPS, coverCrop, maskPoints } from "./effect-engine";
-import { activeFx, FX_BY_ID, fxNeeds } from "./fx-library";
+import { activeFx, FX_BY_ID, fxAmountAt, fxNeeds } from "./fx-library";
+import { gradeFallback, gradeFilter, vignetteAlpha } from "./color-grade";
+import { gradientLine, hueRotate, layoutLetters, letterPop, letterWave, resolveText } from "./text-style";
+import { dirVector, TRANSITION_BY_ID, transitionAmount, transitionDir } from "./transition-library";
+import { drawTransition } from "./transition-render";
 import { drawFx, type FxTrack } from "./fx-render";
 import { fxTracker } from "./fx-tracker";
 import {
@@ -16,6 +20,8 @@ import {
 import { VIDEO_MAX_BYTES } from "./video-rules";
 
 export type { AudioTrack, Overlay, Project, VoiceEffect };
+/** Sons locaux prêts à être raccordés aux futurs écrans : fichier WAV + piste classique du même moteur. */
+export { sfxFile, sfxTrack, SFX_LIBRARY, SFX_CATEGORIES } from "./sfx-library";
 
 export const VOICE_EFFECT_LABELS: Record<VoiceEffect, string> = {
   aucun: "Naturelle", grave: "Grave", aigue: "Aiguë", robot: "Robot", echo: "Écho", radio: "Radio", reverb: "Réverbération",
@@ -50,6 +56,8 @@ export interface FrameExtra {
   hands?: (ctx: CanvasRenderingContext2D) => Point[][] | null;
   /** Reçoit la position des éléments accrochés et le cadre de la vidéo principale. */
   report?: FrameReport;
+  /** Comparaison avant/après (aperçu uniquement) : part 0…1 de l'image originale à gauche, ou 1 = original seul. */
+  compare?: number;
 }
 
 /** Valeur pseudo-aléatoire stable 0…1 (les particules gardent la même trajectoire à l'aperçu et à l'export). */
@@ -123,36 +131,73 @@ function paintOverlay(ctx: CanvasRenderingContext2D, o: Overlay, pose: Pose, W: 
     ctx.font = `${size}px sans-serif`;
     ctx.fillText(o.content, 0, 0);
   } else {
-    const title = o.kind === "texte";
-    ctx.font = `${title ? 800 : 600} ${size}px ${FONT_CSS[o.font ?? "moderne"]}`;
+    ctx.font = `${o.kind === "texte" ? 800 : 600} ${size}px ${FONT_CSS[o.font ?? "moderne"]}`;
+    const style = resolveText(o, size);
     const shown = pose.chars < 1 ? o.content.slice(0, Math.ceil(o.content.length * pose.chars)) : o.content;
-    const count = o.content.split("\n").length;
-    const background = o.background ?? !title;
-    const outline = o.outline ?? title;
-    shown.split("\n").forEach((line, i) => {
+    const lines = shown.split("\n"), count = o.content.split("\n").length;
+    let charIndex = 0;
+    const charCount = Math.max(1, [...o.content].filter((c) => c !== "\n").length);
+    lines.forEach((line, i) => {
       if (!line) return;
       const ly = (i - (count - 1) / 2) * size * 1.2;
-      if (background) {
-        const w = ctx.measureText(line).width + size * 0.7;
-        ctx.fillStyle = "rgba(0,0,0,0.6)";
-        ctx.fillRect(-w / 2, ly - size * 0.65, w, size * 1.3);
+      const spaced = style.spacing !== 0 || pose.wave || pose.letters < 1;
+      const letters = [...line];
+      const layout = spaced ? layoutLetters(letters.map((c) => ctx.measureText(c).width), style.spacing) : null;
+      const width = layout?.total ?? ctx.measureText(line).width;
+      if (style.background) {
+        ctx.fillStyle = style.background;
+        ctx.fillRect(-width / 2 - size * 0.35, ly - size * 0.65, width + size * 0.7, size * 1.3);
       }
-      if (o.shadow) {
-        ctx.shadowColor = "rgba(0,0,0,0.75)";
-        ctx.shadowBlur = size / 5;
-        ctx.shadowOffsetY = size / 12;
+      const fill = pose.hue ? hueRotate(style.fill, pose.hue) : style.fill;
+      let paint: string | CanvasGradient = fill;
+      if (style.gradient) {
+        const g = gradientLine(style.gradient.angle, Math.max(1, width), size * 1.2);
+        const grad = ctx.createLinearGradient(g.x0, ly + g.y0, g.x1, ly + g.y1);
+        grad.addColorStop(0, fill);
+        grad.addColorStop(1, pose.hue ? hueRotate(style.gradient.to, pose.hue) : style.gradient.to);
+        paint = grad;
       }
-      if (outline) {
-        ctx.lineWidth = Math.max(3, size / 8);
-        ctx.lineJoin = "round";
-        ctx.strokeStyle = "rgba(0,0,0,0.8)";
-        ctx.strokeText(line, 0, ly);
-      }
-      ctx.fillStyle = o.color;
-      ctx.fillText(line, 0, ly);
-      ctx.shadowColor = "transparent";
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
+      // La même fonction dessine une ligne entière ou une lettre : contours, ombre, lueur et relief se retrouvent dans l'export.
+      const ink = (text: string, x: number, y: number) => {
+        ctx.save();
+        if (style.depth) {
+          ctx.fillStyle = style.depth.color;
+          const step = Math.max(0.5, size / 90);
+          for (let d = style.depth.steps; d > 0; d--) ctx.fillText(text, x + d * step, y + d * step);
+        }
+        if (style.shadow) {
+          ctx.shadowColor = style.shadow.color; ctx.shadowBlur = style.shadow.blur;
+          ctx.shadowOffsetX = style.shadow.x; ctx.shadowOffsetY = style.shadow.y;
+        }
+        if (style.glow) {
+          ctx.shadowColor = style.glow; ctx.shadowBlur = size * 0.45;
+          ctx.fillStyle = fill;
+          ctx.fillText(text, x, y);
+          ctx.shadowBlur = size * 0.2;
+        }
+        if (style.stroke) {
+          ctx.lineWidth = style.stroke.width; ctx.lineJoin = "round";
+          ctx.strokeStyle = style.stroke.color;
+          ctx.strokeText(text, x, y);
+        }
+        ctx.fillStyle = paint;
+        ctx.fillText(text, x, y);
+        ctx.restore();
+      };
+      if (layout) {
+        letters.forEach((text, n) => {
+          const pop = pose.letters < 1 ? letterPop(charIndex + n, charCount, pose.letters) : { alpha: 1, scale: 1 };
+          if (pop.alpha <= 0) return;
+          ctx.save();
+          const x = layout.xs[n]!, y = ly + (pose.wave ? letterWave(charIndex + n, pose.k) * size : 0);
+          ctx.globalAlpha *= pop.alpha;
+          ctx.translate(x, y);
+          ctx.scale(pop.scale, pop.scale);
+          ink(text, 0, 0);
+          ctx.restore();
+        });
+      } else ink(line, 0, ly);
+      charIndex += letters.length;
     });
   }
   ctx.restore();
@@ -179,7 +224,7 @@ function chromaSource(l: MediaLayer, src: Source, crop: { sx: number; sy: number
     keyed.set(l.id, entry);
     if (keyed.size > 12) keyed.delete(keyed.keys().next().value!);
   }
-  const sign = `${l.src}|${c.color}|${c.tolerance}|${c.softness}|${w}x${h}|${l.cover ? l.aspect : 0}`;
+  const sign = `${l.src}|${c.color}|${c.tolerance}|${c.softness}|${c.spill ?? ""}|${c.edge ?? ""}|${w}x${h}|${l.cover ? l.aspect : 0}`;
   if (l.kind === "photo" && entry.sign === sign) return entry.canvas;
   const cv = entry.canvas;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -189,7 +234,7 @@ function chromaSource(l: MediaLayer, src: Source, crop: { sx: number; sy: number
     cx.clearRect(0, 0, w, h);
     cx.drawImage(src.el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
     const img = cx.getImageData(0, 0, w, h);
-    applyChroma(img.data, c);
+    applyChroma(img.data, c, w);
     cx.putImageData(img, 0, 0);
   } catch {
     return null;
@@ -233,14 +278,18 @@ function paintLayer(ctx: CanvasRenderingContext2D, l: MediaLayer, src: Source, p
   if (drawn && buf) {
     if (blur) buf.filter = blur;
     put(buf, 0, 0, bw, bh);
-    buf.filter = drawn.feather ? `blur(${(drawn.feather * 0.08 * Math.min(bw, bh)).toFixed(1)}px)` : "none";
-    buf.globalCompositeOperation = drawn.invert ? "destination-out" : "destination-in";
+    // Le masque doit couvrir tout le tampon : `destination-in` sur le contour seul laisserait le reste du média intact.
+    const alpha = buffer("mask-alpha", bw, bh)!;
+    alpha.filter = drawn.feather ? `blur(${(drawn.feather * 0.08 * Math.min(bw, bh)).toFixed(1)}px)` : "none";
     const pts = maskAt(drawn, (t - l.start) / Math.max(0.01, l.end - l.start));
-    buf.beginPath();
-    pts.forEach(([mx, my], i) => (i ? buf.lineTo(mx * bw, my * bh) : buf.moveTo(mx * bw, my * bh)));
-    buf.closePath();
-    buf.fillStyle = "#000";
-    buf.fill();
+    alpha.beginPath();
+    pts.forEach(([mx, my], i) => (i ? alpha.lineTo(mx * bw, my * bh) : alpha.moveTo(mx * bw, my * bh)));
+    alpha.closePath();
+    alpha.fillStyle = "#000";
+    alpha.fill();
+    buf.filter = "none";
+    buf.globalCompositeOperation = drawn.invert ? "destination-out" : "destination-in";
+    buf.drawImage(alpha.canvas, 0, 0);
     ctx.drawImage(buf.canvas, -w / 2, -h / 2, w, h);
   } else {
     if (blur) ctx.filter = blur;
@@ -370,10 +419,15 @@ function drawClip(
 ): { rect: DrawnRect; s: number } {
   const len = clipLength(clip) || 1;
   const m = motionAt(clip, local / len);
-  const trLen = transitionLength(clip);
-  const inTransition = Boolean(o.prev) && clip.transition !== "aucune" && local < trLen;
-  const tr = inTransition ? local / trLen : 1;
-  const k = Math.min(1, Math.max(0.2, clip.effectAmount ?? 1));
+  const trLen = Math.min(transitionLength(clip), len);
+  const transitioning = Boolean(o.prev) && clip.transition !== "aucune" && local < trLen;
+  const composite = transitioning && TRANSITION_BY_ID.get(clip.transition)?.composite;
+  const destination = ctx;
+  if (composite) ctx = buffer("transition-next", W, H) ?? ctx;
+  const inTransition = transitioning && !composite;
+  const tr = transitioning ? Math.min(1, local / trLen) : 1;
+  const amount = transitionAmount(clip.transitionAmount), dir = transitionDir(clip.transition, clip.transitionDir), vector = dirVector(dir);
+  const k = clipEffectAmount(clip, local);
   const fx = !clip.effectSeconds || local < clip.effectSeconds ? clip.effect : "aucun";
   const s = clip.kind === "video" ? o.extra.mediaTime ?? clipSource(clip, local) : 0;
   const stab = clip.kind === "video" && clip.stab ? stabOffset(clip.stab, s) : null;
@@ -385,16 +439,20 @@ function drawClip(
     if (clip.transition === "glitch") ctx.globalAlpha = tr > 0.5 || Math.sin(t * 90) > 0 ? 1 : 0.15;
     if (clip.transition === "balayage" || clip.transition === "masque") {
       ctx.beginPath();
-      if (clip.transition === "balayage") ctx.rect(0, 0, W * tr, H);
+      if (clip.transition === "balayage") {
+        if (dir === "gauche") ctx.rect(W * (1 - tr), 0, W * tr, H);
+        else if (dir === "bas") ctx.rect(0, 0, W, H * tr);
+        else if (dir === "haut") ctx.rect(0, H * (1 - tr), W, H * tr);
+        else ctx.rect(0, 0, W * tr, H);
+      }
       else ctx.arc(W / 2, H / 2, Math.hypot(W, H) * 0.5 * tr, 0, Math.PI * 2);
       ctx.clip();
     }
-    if (clip.transition === "glissement") ctx.translate((1 - tr) * W, 0);
-    if (clip.transition === "glissement-haut") ctx.translate(0, (1 - tr) * H);
+    if (clip.transition === "glissement" || clip.transition === "glissement-haut") ctx.translate(-vector.x * (1 - tr) * W, -vector.y * (1 - tr) * H);
     if (clip.transition === "rotation") {
       ctx.translate(W / 2, H / 2);
-      ctx.rotate((1 - tr) * -0.6);
-      ctx.scale(0.5 + 0.5 * tr, 0.5 + 0.5 * tr);
+      ctx.rotate((1 - tr) * (dir === "droite" ? 1 : -1) * 0.6 * amount);
+      ctx.scale(1 - 0.5 * amount * (1 - tr), 1 - 0.5 * amount * (1 - tr));
       ctx.translate(-W / 2, -H / 2);
     }
     ctx.fillStyle = "#000";
@@ -403,12 +461,13 @@ function drawClip(
   if (fx === "secousse") ctx.translate(Math.sin(t * 47) * W * 0.012 * k, Math.cos(t * 39) * H * 0.008 * k);
   if (beat?.type === "secousse" && beat.p > 0) ctx.translate(Math.sin(t * 61) * W * 0.02 * beat.p, Math.cos(t * 53) * H * 0.014 * beat.p);
   const mb = clip.mblur && clip.mblur.amount > 0 ? clip.mblur : null;
-  const zoom = m.zoom * (inTransition && clip.transition === "zoom" ? 1 + 0.35 * (1 - tr) : 1)
+  const zoom = m.zoom * (inTransition && clip.transition === "zoom" ? 1 + 0.35 * amount * (1 - tr) : 1)
     * (fx === "secousse" ? 1 + 0.04 * k : 1)
     * (fx === "pulsation" ? 1 + 0.1 * k * Math.abs(Math.sin(t * Math.PI * 2)) : 1)
     * (beat?.type === "zoom" ? 1 + 0.12 * beat.p : beat?.type === "secousse" ? 1 + 0.05 * beat.p : 1)
     * (mb?.mode === "directionnel" ? 1 + 0.08 * Math.min(1, mb.amount) : 1);
-  const img = o.extra.warp?.(clip, src, t, local) ?? src;
+  const warped = o.extra.warp?.(clip, src, t, local) ?? src;
+  const img = gradeFallback(warped, clip.adjust, TIER.modest ? 160 : 320) ?? warped;
   if (project.fit === "arriere-plan") {
     const b = coverRect(img.w, img.h, W, H, 1.2, 0);
     ctx.save();
@@ -427,9 +486,11 @@ function drawClip(
   const extraCss = [
     fx === "flou" ? `blur(${((8 * k * W) / 720).toFixed(1)}px)` : "",
     fx === "cinema" ? "contrast(1.1) saturate(0.9)" : "",
-    inTransition && clip.transition === "flou" ? `blur(${(((1 - tr) * 22 * W) / 720).toFixed(1)}px)` : "",
+    inTransition && clip.transition === "flou" ? `blur(${(((1 - tr) * 22 * amount * W) / 720).toFixed(1)}px)` : "",
   ].filter(Boolean).join(" ");
-  const amount = Math.min(1, Math.max(0, clip.filterAmount ?? 1));
+  const filterAmount = Math.min(1, Math.max(0, clip.filterAmount ?? 1));
+  const grading = gradeFilter(clip.adjust);
+  const cssOf = (filter: Clip["filter"]) => [filterCss(filter, clip.adjust, extraCss), grading].filter((s) => s && s !== "none").join(" ") || "none";
   const mirror = fx === "miroir";
   const blit = (x: number, y: number, w: number, h: number, alpha: number) => {
     ctx.save();
@@ -438,13 +499,13 @@ function drawClip(
       ctx.translate(W, 0);
       ctx.scale(-1, 1);
     }
-    if (clip.filter !== "aucun" && amount < 1) {
-      ctx.filter = filterCss("aucun", clip.adjust, extraCss);
+    if (clip.filter !== "aucun" && filterAmount < 1) {
+      ctx.filter = cssOf("aucun");
       ctx.drawImage(img.el, x, y, w, h);
-      ctx.globalAlpha *= amount;
+      ctx.globalAlpha *= filterAmount;
     }
-    if (clip.filter === "aucun" || amount > 0) {
-      ctx.filter = filterCss(clip.filter, clip.adjust, extraCss);
+    if (clip.filter === "aucun" || filterAmount > 0) {
+      ctx.filter = cssOf(clip.filter);
       ctx.drawImage(img.el, x, y, w, h);
     }
     ctx.restore();
@@ -466,6 +527,12 @@ function drawClip(
     ctx.fillRect(Math.max(0, r.x), Math.max(0, r.y), Math.min(W, r.w), Math.min(H, r.h));
     ctx.restore();
   }
+  if (clip.adjust.vignette && clip.adjust.vignette > 0) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) / 2);
+    for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(0,0,0,${vignetteAlpha(i / 8, clip.adjust.vignette)})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(Math.max(0, r.x), Math.max(0, r.y), Math.min(W, r.w), Math.min(H, r.h));
+  }
   drawEffect(ctx, fx, t, W, H, k);
   ctx.restore();
   if (fx === "glitch") drawGlitch(ctx, t, W, H, k);
@@ -473,6 +540,10 @@ function drawClip(
   if (inTransition && clip.transition === "flash") {
     ctx.fillStyle = `rgba(255,255,255,${1 - tr})`;
     ctx.fillRect(0, 0, W, H);
+  }
+  if (composite && o.prev) {
+    drawTransition(destination, clip.transition, o.prev, ctx.canvas, tr, W, H, { amount, dir, t });
+    ctx = destination;
   }
   const trail = o.main && mb?.mode === "dynamique" ? o.extra.trail : undefined;
   if (trail) {
@@ -546,7 +617,7 @@ export function drawFrame(
     mark(e.clip, done.rect, done.s, (p) => (box ? { x: (box.x + p.x * box.w) / W, y: (box.y + p.y * box.h) / H } : p));
   }
   if (shown) {
-    const fxList: { fx: string; amount: number }[] = activeFx(project.effects, t);
+    const fxList: { fx: string; amount: number }[] = activeFx(project.effects, t).map((s) => ({ fx: s.fx, amount: fxAmountAt(s, t) }));
     if (extra.fx?.trial && FX_BY_ID.has(extra.fx.trial.fx)) fxList.push(extra.fx.trial);
     if (fxList.length) {
       const needs = fxNeeds(fxList.map((s) => s.fx));
@@ -586,6 +657,14 @@ export function drawFrame(
   for (const o of project.overlays) {
     const shift = shiftOf(o);
     if (shift) drawOverlay(ctx, o, t, W, H, shift, project.markers);
+  }
+  if (shown && clip && src && extra.compare && extra.compare > 0) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W * Math.min(1, extra.compare), H); ctx.clip();
+    const r = fitRect(project.fit, src.w, src.h, W, H, motionAt(clip, local / Math.max(0.01, clipLength(clip))).zoom, motionAt(clip, local / Math.max(0.01, clipLength(clip))).pan);
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(src.el, r.x, r.y, r.w, r.h);
+    ctx.restore();
   }
   if (extra.mark !== undefined) drawWatermark(ctx, W, H, extra.mark);
 }
@@ -871,9 +950,11 @@ export class TimelineEngine {
   }
   /** Effet de la bibliothèque à l'essai : visible à l'aperçu, jamais exporté. */
   fxTrial: { fx: string; amount: number } | null = null;
-  private still: { t: number; src: Source | undefined; index: number; local: number; layers: Map<string, Source>; tracks: Map<string, { clip: Clip; local: number; src: Source }> } | null = null;
-  private fx(clock = 0, record = false): Pick<FrameExtra, "fx"> {
-    return { fx: { trial: record ? null : this.fxTrial, clock, track: (ctx, needs) => (fxTracker.ready(needs) ? fxTracker.track(ctx, needs) : null) } };
+  /** Avant/après de l'aperçu seulement, jamais écrit dans un export. */
+  compare = 0;
+  private still: { t: number; src: Source | undefined; index: number; local: number; prev?: CanvasImageSource; layers: Map<string, Source>; tracks: Map<string, { clip: Clip; local: number; src: Source }> } | null = null;
+  private fx(clock = 0, record = false): Pick<FrameExtra, "fx" | "compare"> {
+    return { ...(record ? {} : { compare: this.compare }), fx: { trial: record ? null : this.fxTrial, clock, track: (ctx, needs) => (fxTracker.ready(needs) ? fxTracker.track(ctx, needs) : null) } };
   }
   /** Charge le suivi du corps ou du visage dont le projet et l'effet à l'essai ont besoin ; false s'il est indisponible. */
   prepareFx(): Promise<boolean> {
@@ -892,7 +973,7 @@ export class TimelineEngine {
   /** Redessine l'image fixe affichée avec l'horloge `clock` : les effets s'animent sans lancer la lecture. */
   refresh(clock: number) {
     const s = this.still;
-    if (s) drawFrame(this.ctx, this.getProject(), s.t, s.src, s.index, s.local, undefined, { layers: s.layers, ...this.more(s.tracks), ...this.mark(), ...this.fx(clock) });
+    if (s) drawFrame(this.ctx, this.getProject(), s.t, s.src, s.index, s.local, s.prev, { layers: s.layers, ...this.more(s.tracks), ...this.mark(), ...this.fx(clock) });
   }
 
   constructor(private canvas: HTMLCanvasElement, private getProject: () => Project) {
@@ -1068,13 +1149,21 @@ export class TimelineEngine {
   }
 
   /** Affiche l'image fixe au temps t (sans transition : elle se voit à la lecture). */
-  async preview(t: number) {
+  async preview(t: number, withoutTransition = false) {
     const mine = this.token;
     const p = this.getProject();
     this.resize();
     const at = locate(p.clips, t);
     if (!at) return drawFrame(this.ctx, p, t, undefined, 0, 0);
     const clip = p.clips[at.index]!;
+    let prev: CanvasImageSource | undefined;
+    if (!withoutTransition && at.index > 0 && clip.transition !== "aucune" && at.local < Math.min(transitionLength(clip), clipLength(clip))) {
+      // Au curseur aussi, la transition reçoit la vraie dernière image de la séquence précédente (pas seulement pendant Lire).
+      await this.preview(Math.max(0, at.offset - 0.001), true);
+      if (mine !== this.token) return;
+      this.last.getContext("2d")!.drawImage(this.canvas, 0, 0);
+      prev = this.last;
+    }
     let src: Source | undefined;
     if (clip.kind === "photo") {
       const img = await this.image(clip).catch(() => null);
@@ -1113,8 +1202,8 @@ export class TimelineEngine {
     await this.prepareFx();
     if (mine !== this.token) return;
     this.current = src ? { index: at.index, src } : null;
-    this.still = { t, src, index: at.index, local: at.local, layers, tracks };
-    drawFrame(this.ctx, this.getProject(), t, src, at.index, at.local, undefined, { layers, ...this.more(tracks), ...this.mark(), ...this.fx() });
+    this.still = { t, src, index: at.index, local: at.local, ...(prev ? { prev } : {}), layers, tracks };
+    drawFrame(this.ctx, this.getProject(), t, src, at.index, at.local, prev, { layers, ...this.more(tracks), ...this.mark(), ...this.fx() });
   }
 
   stop() {
@@ -1195,7 +1284,7 @@ export class TimelineEngine {
         if (!cur || cur.clip !== e.clip.id) {
           if (cur && cur.v !== v) cur.v.pause();
           onAir.set(tr.id, { clip: e.clip.id, v });
-          this.route(`t:${key}`, v).gain.value = tr.muted ? 0 : p.originalVolume * e.clip.volume;
+          this.route(`t:${key}`, v).gain.value = tr.muted ? 0 : p.originalVolume * clipVolumeAt(e.clip, e.local);
           v.currentTime = want;
           v.playbackRate = rate;
           void v.play().catch(() => {});
@@ -1203,6 +1292,7 @@ export class TimelineEngine {
           if (Math.abs(v.playbackRate - rate) > 0.01) v.playbackRate = rate;
           if (Math.abs(v.currentTime - want) > 0.35 * Math.max(1, rate)) v.currentTime = want;
         }
+        this.route(`t:${key}`, v).gain.value = tr.muted ? 0 : p.originalVolume * clipVolumeAt(e.clip, e.local);
         if (v.readyState >= 2) map.set(tr.id, { clip: e.clip, local: e.local, src: { el: v, w: v.videoWidth, h: v.videoHeight } });
       }
       map.forEach((e, id) => this.laneNow.set(id, e.src));
@@ -1225,6 +1315,7 @@ export class TimelineEngine {
           v.currentTime = l.inPoint + (t - l.start);
           void v.play().catch(() => {});
         } else if (!on && startedLayers.has(l.id) && !v.paused) v.pause();
+        this.route(`l:${l.id}`, v).gain.value = on ? layerVolumeAt(l, t) : 0;
         if (on && v.readyState >= 2) map.set(l.id, { el: v, w: v.videoWidth, h: v.videoHeight });
       }
       return map;
@@ -1241,6 +1332,7 @@ export class TimelineEngine {
       const prev = hasPrev ? this.last : undefined;
       const paint = (src: Source, l: number, mediaTime?: number) => {
         t = offset + Math.min(l, len);
+        if (clip.kind === "video") this.route(`v:${clip.src}`, this.video(clip)).gain.value = p.originalVolume * clipVolumeAt(clip, l);
         syncTracks(t);
         this.current = { index: i, src };
         drawFrame(this.ctx, p, t, src, i, Math.max(0, l), prev, {
@@ -1277,12 +1369,16 @@ export class TimelineEngine {
         let watching = true;
         const onFrame = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: (now: number, meta: { mediaTime: number }) => void) => number }).requestVideoFrameCallback?.bind(v);
         let paintedAt = 0;
+        const presented = document.createElement("canvas");
+        presented.width = v.videoWidth; presented.height = v.videoHeight;
+        const pc = presented.getContext("2d")!;
         // Chaque nouvelle image de la vidéo est dessinée au moment où le navigateur la présente, avec son instant exact.
         const watch = () => onFrame?.((_now, meta) => {
           if (!watching || !alive()) return;
           frameTime = meta.mediaTime;
           paintedAt = performance.now();
-          paint({ el: v, w: v.videoWidth, h: v.videoHeight }, clipLocal(clip, Math.min(clip.end, Math.max(clip.start, meta.mediaTime))), meta.mediaTime);
+          pc.drawImage(v, 0, 0);
+          paint({ el: presented, w: presented.width, h: presented.height }, clipLocal(clip, Math.min(clip.end, Math.max(clip.start, meta.mediaTime))), meta.mediaTime);
           watch();
         });
         watch();
@@ -1299,7 +1395,11 @@ export class TimelineEngine {
             const now = performance.now();
             // Sans nouvelle image depuis un instant (ralenti, navigateur sans ce signal), l'image en cours est redessinée pour que
             // textes, effets et calques continuent de s'animer.
-            if (now - paintedAt > 120) paint({ el: v, w: v.videoWidth, h: v.videoHeight }, l, frameTime ?? v.currentTime);
+            if (now - paintedAt > 120) {
+              // Sans nouvelle image, ne jamais mélanger la vidéo courante avec l'horodatage d'une ancienne image.
+              const image = typeof onFrame === "function" && frameTime !== null ? presented : v;
+              paint({ el: image, w: v.videoWidth, h: v.videoHeight }, l, frameTime ?? v.currentTime);
+            }
             // Un fichier illisible ne doit pas bloquer tout le montage.
             if (v.currentTime !== lastTime) {
               lastTime = v.currentTime;

@@ -1,6 +1,7 @@
 /** Bibliothèque d'effets PANU : catalogue, rubriques, recherche et plages sur la timeline.
  * Chaque effet listé ici a un rendu réel dans `fx-render.ts` (vérifié par les tests) ; aucun n'est une simple vignette. */
 import { cleanValueKeys, valueAt, type ValueKey } from "./effect-engine";
+import { PRO_FX } from "./pro-effects";
 import { matchesQuery } from "./studio-library";
 
 /** Suivi nécessaire : aucun, silhouette de la personne, ou points du visage (calculés sur l'appareil). */
@@ -148,7 +149,7 @@ export const FX_LIBRARY: FxDef[] = [
 
 /** Favoris du Studio et de la caméra (même liste sur l'appareil) ; les effets de la bibliothèque y sont notés `lib:<id>`. */
 export const STUDIO_FAV_KEY = "panu-studio-favoris";
-export const FX_BY_ID: ReadonlyMap<string, FxDef> = new Map(FX_LIBRARY.map((f) => [f.id, f]));
+export const FX_BY_ID: ReadonlyMap<string, FxDef> = new Map([...FX_LIBRARY, ...PRO_FX].map((f) => [f.id, f]));
 export const NEEDS_LABELS: Record<FxNeeds, string> = { aucun: "Photo et vidéo", corps: "Suivi du corps", visage: "Suivi du visage" };
 
 /** Effets d'une rubrique, filtrés par la recherche ; « favoris » lit les clés `lib:<id>`. */

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Mic, Plus, Scissors, Search, Square, Star, Trash2, Upload } from "lucide-react";
 
 import {
-  ANIM_LABELS, FONT_LABELS, LOOP_LABELS, NO_MOTION, TEXT_ONLY_ANIMS, trackEnd,
+  ANIM_LABELS, CURRENT_ANIMS, CURRENT_FONTS, CURRENT_LOOPS, FONT_LABELS, LOOP_LABELS, NO_MOTION, TEXT_ONLY_ANIMS, trackEnd,
   type AudioTrack, type Cover, type ElementAnim, type LoopAnim, type MediaLayer, type Motion, type Overlay, type TextFont, type VoiceEffect,
 } from "@/lib/editor-rules";
 import { searchStickers, STICKER_GROUPS, TEXT_PRESETS, type TextPreset } from "@/lib/studio-library";
@@ -33,7 +33,7 @@ type Animated = { start: number; end: number; x: number; y: number; animIn?: Ele
 
 /** Durée à l'écran, animations d'entrée / sortie / boucle et image clé de fin d'un élément. */
 function Timing({ item, total, text, cursor, onPatch }: { item: Animated; total: number; text?: boolean; cursor?: Cursor | undefined; onPatch: (patch: Partial<Animated>, tag?: string) => void }) {
-  const anims = (Object.keys(ANIM_LABELS) as ElementAnim[]).filter((a) => text || !TEXT_ONLY_ANIMS.includes(a));
+  const anims = CURRENT_ANIMS.filter((a) => text || !TEXT_ONLY_ANIMS.includes(a));
   const animIn = item.animIn ?? (item.animated ? "fondu" : "aucune");
   const animOut = item.animOut ?? (item.animated ? "fondu" : "aucune");
   const motion = item.motion ?? NO_MOTION;
@@ -51,7 +51,7 @@ function Timing({ item, total, text, cursor, onPatch }: { item: Animated; total:
         <div className="flex gap-2 overflow-x-auto pb-1">{anims.filter((a) => !TEXT_ONLY_ANIMS.includes(a)).map((a) => <Chip key={a} active={animOut === a} label={`Sortie : ${ANIM_LABELS[a]}`} onClick={() => onPatch({ animOut: a })}>{ANIM_LABELS[a]}</Chip>)}</div>
       </Group>
       <Group title="Animation en boucle">
-        <div className="flex gap-2 overflow-x-auto pb-1">{(Object.keys(LOOP_LABELS) as LoopAnim[]).map((a) => <Chip key={a} active={(item.loop ?? "aucune") === a} label={`Boucle : ${LOOP_LABELS[a]}`} onClick={() => onPatch({ loop: a })}>{LOOP_LABELS[a]}</Chip>)}</div>
+        <div className="flex gap-2 overflow-x-auto pb-1">{CURRENT_LOOPS.map((a) => <Chip key={a} active={(item.loop ?? "aucune") === a} label={`Boucle : ${LOOP_LABELS[a]}`} onClick={() => onPatch({ loop: a })}>{LOOP_LABELS[a]}</Chip>)}</div>
       </Group>
       <Group title="Image clé de fin (mouvement)">
         <Range label="Vers la droite" min={-0.8} max={0.8} step={0.02} value={motion.dx} show={`${Math.round(motion.dx * 100)} %`} onChange={(v) => move({ dx: v })} />
@@ -103,7 +103,7 @@ export function TextPanel({
           </div>
           <Group title="Police">
             <div className="flex gap-2 overflow-x-auto pb-1">
-              {(Object.keys(FONT_LABELS) as TextFont[]).map((f) => <Chip key={f} active={(current.font ?? "moderne") === f} onClick={() => onPatch({ font: f })}>{FONT_LABELS[f]}</Chip>)}
+              {CURRENT_FONTS.map((f) => <Chip key={f} active={(current.font ?? "moderne") === f} onClick={() => onPatch({ font: f })}>{FONT_LABELS[f]}</Chip>)}
             </div>
           </Group>
           <Group title="Style">

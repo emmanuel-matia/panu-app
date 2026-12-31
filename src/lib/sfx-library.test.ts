@@ -37,6 +37,8 @@ describe("bibliothèque d'effets sonores", () => {
     expect(sfxSeconds(SFX_BY_ID.get("clic")!, 5)).toBeCloseTo(0.12);
     expect(sfxSeconds(SFX_BY_ID.get("vent")!, 100)).toBe(30);
     expect(renderSfx("inconnu")).toBeNull();
+    expect(sfxSeconds(SFX_BY_ID.get("clic")!, 0)).toBeCloseTo(0.03);
+    expect(renderSfx("clic", { rate: 1e9 })!.length).toBe(Math.round(0.06 * 48000));
   });
   it("écrit un fichier WAV lisible", () => {
     const wav = encodeWav(new Float32Array([0, 1, -1, 0.5]), SFX_RATE);

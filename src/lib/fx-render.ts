@@ -1,5 +1,6 @@
 /** Rendu des effets de la bibliothèque PANU (navigateur) : tout est dessiné sur le canvas du moteur, à l'aperçu comme à l'export.
  * Les effets « corps » et « visage » reçoivent le suivi calculé sur l'appareil (`fx-tracker.ts`). */
+import { drawProFx } from "./pro-effects-render";
 export interface Pt { x: number; y: number }
 /** Points du visage, en pixels du cadre. `eyeL` est l'œil situé à gauche de l'image. */
 export interface FxFace {
@@ -1512,7 +1513,8 @@ export const FX_RENDER_IDS: readonly string[] = Object.keys(FX);
 /** Dessine l'effet `id` par-dessus le contenu actuel du canvas. Renvoie false si le suivi nécessaire manque (rien n'est dessiné). */
 export function drawFx(ctx: C, id: string, t: number, W: number, H: number, amount: number, track: FxTrack | null, needs: "aucun" | "corps" | "visage"): boolean {
   const fn = FX[id];
-  if (!fn) return false;
+  if (!fn) return drawProFx(ctx, id, t, W, H, amount);
+  if (amount <= 0) return true;
   if (needs === "corps" && !track?.body) return false;
   if (needs === "visage" && !track?.face) return false;
   const e: Env = { ctx, t, W, H, k: Math.min(1, Math.max(0.2, amount)), u: Math.min(W, H) / 720 };

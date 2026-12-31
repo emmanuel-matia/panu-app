@@ -158,6 +158,8 @@ export interface Stab {
   from: number;
   step: number;
   path: [number, number][];
+  /** Instants des images réellement analysées (MediaTime) ; absents = relevés réguliers des anciens projets. */
+  times?: number[];
 }
 
 const fixes = new WeakMap<readonly [number, number][], Map<string, { fix: [number, number][]; zoom: number }>>();
@@ -189,6 +191,14 @@ export function stabFix(st: Stab): { fix: [number, number][]; zoom: number } {
 export function stabOffset(st: Stab, s: number): { dx: number; dy: number; zoom: number } {
   const { fix, zoom } = stabFix(st);
   if (!fix.length) return { dx: 0, dy: 0, zoom: 1 };
+  if (st.times?.length === fix.length) {
+    // Une mesure correspond à une image décodée, pas à l'instant demandé par seek (qui peut tomber de part et d'autre d'une frontière).
+    // À chaque image présentée, on prend le relevé de la même image, et non celui de sa voisine.
+    let lo = 0, hi = st.times.length - 1;
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (st.times[mid]! <= s + 0.002) lo = mid; else hi = mid - 1; }
+    const p = fix[lo]!;
+    return { dx: p[0], dy: p[1], zoom };
+  }
   const f = Math.min(fix.length - 1, Math.max(0, (s - st.from) / st.step));
   // Mesure image par image : chaque image garde sa propre correction (une image vidéo ne se déplace pas entre deux relevés).
   // Mesure plus espacée (longues vidéos) : la correction glisse d'un relevé au suivant.
@@ -214,7 +224,8 @@ export function cleanStab(raw: unknown): Stab | null {
   if (!s || !Array.isArray(s.path) || typeof s.step !== "number" || s.step <= 0 || typeof s.from !== "number") return null;
   const path = s.path.filter((p): p is [number, number] => Array.isArray(p) && typeof p[0] === "number" && typeof p[1] === "number");
   if (path.length < 2) return null;
-  return { level: s.level && s.level in STAB_LEVELS ? s.level : "moyen", amount: typeof s.amount === "number" ? s.amount : 1, from: s.from, step: s.step, path };
+  const times = s.times?.length === path.length && s.times.every((v, i, arr) => Number.isFinite(v) && (i === 0 || v >= arr[i - 1]!)) ? s.times : null;
+  return { level: s.level && s.level in STAB_LEVELS ? s.level : "moyen", amount: typeof s.amount === "number" ? s.amount : 1, from: s.from, step: s.step, path, ...(times ? { times } : {}) };
 }
 
 // ───────────────────────── Suivi d'objet ─────────────────────────

@@ -1,7 +1,7 @@
 /** Rendu des transitions composées (navigateur) : chacune reçoit l'image de fin de la séquence précédente et l'image
  * entière de la nouvelle séquence, et les compose sur le canvas du moteur — donc à l'aperçu comme à l'export. */
 import { easeValue } from "./effect-engine";
-import { cubeFaces, dirVector, dissolveAlpha, flipFace, smooth, transitionAmount, type TransitionDir } from "./transition-library";
+import { cubeFaces, dirVector, dissolveAlpha, flipFace, smooth, transitionAmount, transitionDir, type Transition, type TransitionDir } from "./transition-library";
 
 type C = CanvasRenderingContext2D;
 type Img = CanvasImageSource;
@@ -63,10 +63,11 @@ function face(e: Env, img: Img, s0: number, s1: number, d0: number, d1: number, 
     else ctx.fillRect(a, o, b, m);
   }
 }
-const small = typeof document === "undefined" ? null : document.createElement("canvas");
+let small: HTMLCanvasElement | null = null;
 /** Copie très réduite : agrandie, elle donne un halo sans `ctx.filter`. */
 function halo(e: Env, img: Img): HTMLCanvasElement | null {
-  if (!small) return null;
+  if (typeof document === "undefined") return null;
+  if (!small) small = document.createElement("canvas");
   const w = Math.max(2, Math.round(e.W / 18)), h = Math.max(2, Math.round(e.H / 18));
   if (small.width !== w || small.height !== h) { small.width = w; small.height = h; }
   small.getContext("2d")!.drawImage(img, 0, 0, w, h);
@@ -287,13 +288,15 @@ export function drawTransition(
 ): boolean {
   const fn = RENDER[id];
   if (!fn) return false;
-  const dir = opts.dir ?? null;
+  const dir = opts.dir ?? transitionDir(id as Transition);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
   ctx.filter = "none";
   try {
+    // Images exactes aux deux extrémités : ni couture ni reste de flou/lumière au raccord.
+    if (p <= 0 || p >= 1) { ctx.drawImage(p <= 0 ? prev : next, 0, 0, W, H); return true; }
     fn({ ctx, prev, next, p: Math.min(1, Math.max(0, p)), q: smooth(p), k: transitionAmount(opts.amount), dir, v: dirVector(dir), W, H, t: opts.t ?? 0 });
   } finally {
     ctx.restore();

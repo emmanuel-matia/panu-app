@@ -392,6 +392,12 @@ export const LOOP_LABELS: Record<LoopAnim, string> = {
   aucune: "Aucune", pulse: "Battement", balance: "Balancement", flotte: "Flottement", rythme: "Sur le rythme",
   vague: "Vague", neon: "Néon", tremble: "Tremblement", "arc-en-ciel": "Arc-en-ciel",
 };
+/** Listes des écrans déjà en service : la phase 2 étend le moteur, sans ajouter de commandes aux écrans avant validation. */
+export const CURRENT_TRANSITIONS: readonly Transition[] = ["aucune", "fondu", "glissement", "glissement-haut", "zoom", "rotation", "flash", "balayage", "masque", "flou", "glitch"];
+export const CURRENT_FILTERS: readonly FilterId[] = ["aucun", "vif", "chaud", "froid", "noir-blanc", "vintage", "drame", "doux", "cinema", "portrait", "paysage"];
+export const CURRENT_FONTS: readonly TextFont[] = ["moderne", "serif", "machine", "manuscrit", "impact"];
+export const CURRENT_ANIMS: readonly ElementAnim[] = ["aucune", "fondu", "glisse", "zoom", "rebond", "machine"];
+export const CURRENT_LOOPS: readonly LoopAnim[] = ["aucune", "pulse", "balance", "flotte", "rythme"];
 export const ANIM_SECONDS = 0.5;
 
 /** Image clé de fin : écart atteint progressivement entre le début et la fin de l'élément. */
@@ -592,8 +598,9 @@ export function clipToLayer(clips: readonly Clip[], index: number, aspect: numbe
   for (let i = 0; i < index; i++) at += clipLength(clips[i]!);
   const rest = removeClip(clips, index);
   const total = totalLength(rest);
-  const start = Math.min(at, Math.max(0, total - MIN_CLIP));
-  const end = Math.min(total, start + Math.max(MIN_CLIP, (c.end - c.start)));
+  const length = Math.max(MIN_CLIP, c.end - c.start);
+  const start = Math.min(at, Math.max(0, total - length));
+  const end = Math.min(total, start + length);
   return {
     clips: rest,
     layer: {

@@ -145,3 +145,31 @@ export function gradeFilter(g: Grade): string {
   ensure(id, gradeMarkup(g));
   return `url(#${id})`;
 }
+
+/** Courbes appliquées directement aux pixels (solution de repli quand les filtres SVG du canvas ne sont pas disponibles). */
+export function tonePixels(data: Uint8ClampedArray, g: Grade): void {
+  const tables = (["r", "g", "b"] as const).map((ch) => Array.from({ length: 256 }, (_, i) => Math.round(toneValue(i / 255, g, ch) * 255)));
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = tables[0]![data[i]!]!;
+    data[i + 1] = tables[1]![data[i + 1]!]!;
+    data[i + 2] = tables[2]![data[i + 2]!]!;
+  }
+}
+
+let fallbackCanvas: HTMLCanvasElement | null = null;
+/** Source corrigée par pixels, seulement sur les navigateurs sans filtres SVG. Taille plafonnée pour éviter de bloquer les téléphones modestes.
+ * Renvoie null quand le filtre natif est disponible ou qu'il n'y a rien à corriger. */
+export function gradeFallback(src: { el: CanvasImageSource; w: number; h: number }, g: Grade, maxSide = 320): { el: CanvasImageSource; w: number; h: number } | null {
+  if ((!needsCurve(g) && !needsSharpen(g)) || gradeSupported()) return null;
+  fallbackCanvas ??= document.createElement("canvas");
+  const scale = Math.min(1, maxSide / Math.max(src.w, src.h)), w = Math.max(2, Math.round(src.w * scale)), h = Math.max(2, Math.round(src.h * scale));
+  if (fallbackCanvas.width !== w || fallbackCanvas.height !== h) { fallbackCanvas.width = w; fallbackCanvas.height = h; }
+  const cx = fallbackCanvas.getContext("2d", { willReadFrequently: true })!;
+  cx.clearRect(0, 0, w, h);
+  cx.drawImage(src.el, 0, 0, w, h);
+  const image = cx.getImageData(0, 0, w, h);
+  if (needsCurve(g)) tonePixels(image.data, g);
+  if (needsSharpen(g)) image.data.set(convolve(image.data, w, h, sharpenKernel(val(g, "sharpness"))));
+  cx.putImageData(image, 0, 0);
+  return { el: fallbackCanvas, w, h };
+}

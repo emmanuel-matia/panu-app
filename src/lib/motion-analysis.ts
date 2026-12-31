@@ -24,12 +24,24 @@ function openVideo(src: string): Promise<HTMLVideoElement> {
   });
 }
 
-function seekTo(v: HTMLVideoElement, time: number): Promise<void> {
+/** Attend l'image réellement décodée à la position demandée et renvoie son instant (pas celui du seek). */
+function seekTo(v: HTMLVideoElement, time: number): Promise<number> {
   return new Promise((resolve) => {
-    if (Math.abs(v.currentTime - time) < 0.004 && v.readyState >= 2) return resolve();
-    const done = () => { clearTimeout(timer); resolve(); };
+    if (Math.abs(v.currentTime - time) < 0.004 && v.readyState >= 2) return resolve(v.currentTime);
+    let timestamp: number | null = null, sought = false, finished = false, handle = 0;
+    const frame = v.requestVideoFrameCallback?.bind(v);
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      v.removeEventListener("seeked", seeked);
+      if (handle) v.cancelVideoFrameCallback?.(handle);
+      resolve(timestamp ?? v.currentTime);
+    };
+    const seeked = () => { sought = true; if (!frame || timestamp !== null) done(); };
     const timer = setTimeout(done, 2500);
-    v.addEventListener("seeked", done, { once: true });
+    if (frame) handle = frame((_now, meta) => { timestamp = meta.mediaTime; if (sought) done(); });
+    v.addEventListener("seeked", seeked, { once: true });
     v.currentTime = time;
   });
 }
@@ -58,7 +70,7 @@ function scratch(w: number, h: number): CanvasRenderingContext2D {
 }
 
 /** Mesure la trajectoire de l'image entre `from` et `to` (secondes du fichier) : la base de la stabilisation. */
-export async function measureShake(src: string, from: number, to: number, onProgress: Progress, alive: Alive): Promise<Pick<Stab, "from" | "step" | "path"> & { shake: number } | null> {
+export async function measureShake(src: string, from: number, to: number, onProgress: Progress, alive: Alive): Promise<Pick<Stab, "from" | "step" | "path" | "times"> & { shake: number } | null> {
   const v = await openVideo(src);
   try {
     // Une mesure par image jusqu'à 30 s de vidéo, plus espacée au-delà : les secousses rapides ne sont corrigées que si elles sont mesurées.
@@ -69,11 +81,13 @@ export async function measureShake(src: string, from: number, to: number, onProg
     const w = 192, h = Math.max(48, Math.min(342, Math.round((192 * v.videoHeight) / Math.max(1, v.videoWidth))));
     const cx = scratch(w, h);
     const path: [number, number][] = [];
+    const times: number[] = [];
     let prev: { cols: Float32Array; rows: Float32Array } | null = null;
     let x = 0, y = 0;
     for (let i = 0; i < n; i++) {
       if (!alive()) return null;
-      await seekTo(v, Math.min(to - 0.01, first + i * step));
+      const stamp = await seekTo(v, Math.min(to - 0.01, first + i * step));
+      times.push(stamp);
       const cur = profiles(gray(cx, v, w, h), w, h);
       if (prev) {
         x += profileShift(prev.cols, cur.cols, Math.round(w * 0.12)) / w;
@@ -83,7 +97,7 @@ export async function measureShake(src: string, from: number, to: number, onProg
       prev = cur;
       onProgress((i + 1) / n);
     }
-    return { from: first, step, path, shake: shakeAmount(path, 0.8 / step) };
+    return { from: first, step, path, ...(typeof v.requestVideoFrameCallback === "function" ? { times } : {}), shake: shakeAmount(path, 0.8 / step) };
   } finally {
     close(v);
   }
