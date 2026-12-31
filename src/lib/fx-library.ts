@@ -1,5 +1,6 @@
 /** Bibliothèque d'effets PANU : catalogue, rubriques, recherche et plages sur la timeline.
  * Chaque effet listé ici a un rendu réel dans `fx-render.ts` (vérifié par les tests) ; aucun n'est une simple vignette. */
+import { cleanValueKeys, valueAt, type ValueKey } from "./effect-engine";
 import { matchesQuery } from "./studio-library";
 
 /** Suivi nécessaire : aucun, silhouette de la personne, ou points du visage (calculés sur l'appareil). */
@@ -171,6 +172,13 @@ export interface FxSpan {
   end: number;
   /** Intensité 0.2…1. */
   amount: number;
+  /** Images clés de l'intensité (secondes depuis le début de la plage) ; remplacent `amount`. */
+  amountKeys?: ValueKey[];
+}
+
+/** Intensité d'une plage au temps t de la timeline. */
+export function fxAmountAt(s: Pick<FxSpan, "start" | "amount" | "amountKeys">, t: number): number {
+  return Math.min(1, Math.max(0.2, valueAt(s.amountKeys, t - s.start, s.amount)));
 }
 export const FX_DEFAULT_SECONDS = 3;
 
@@ -203,7 +211,11 @@ export function cleanFxSpans(raw: unknown): FxSpan[] {
   for (const r of raw as Partial<FxSpan>[]) {
     if (!r || typeof r.id !== "string" || typeof r.fx !== "string" || !FX_BY_ID.has(r.fx)) continue;
     if (typeof r.start !== "number" || typeof r.end !== "number" || !(r.end > r.start)) continue;
-    out.push({ id: r.id, fx: r.fx, start: Math.max(0, r.start), end: r.end, amount: Math.min(1, Math.max(0.2, typeof r.amount === "number" ? r.amount : 1)) });
+    const amountKeys = cleanValueKeys(r.amountKeys, 0.2, 1);
+    out.push({
+      id: r.id, fx: r.fx, start: Math.max(0, r.start), end: r.end, amount: Math.min(1, Math.max(0.2, typeof r.amount === "number" ? r.amount : 1)),
+      ...(amountKeys.length ? { amountKeys } : {}),
+    });
   }
   return out;
 }

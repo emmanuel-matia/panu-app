@@ -115,6 +115,58 @@ export function cleanKeys(raw: unknown): Keyframe[] {
   return sortKeys(out);
 }
 
+/* ---------- Images clés d'une valeur (volume, intensité d'un effet) ---------- */
+
+/** Image clé d'une seule valeur : `v` atteinte à `at` secondes après le début de l'élément. */
+export interface ValueKey { at: number; v: number; ease: Ease }
+
+/** Valeur interpolée à `k` secondes ; `base` sans image clé. */
+export function valueAt(keys: readonly ValueKey[] | undefined, k: number, base: number): number {
+  if (!keys?.length) return base;
+  const first = keys[0]!, last = keys[keys.length - 1]!;
+  if (k <= first.at) return first.v;
+  if (k >= last.at) return last.v;
+  for (let i = 1; i < keys.length; i++) {
+    const b = keys[i]!;
+    if (k > b.at) continue;
+    const a = keys[i - 1]!;
+    return a.v + (b.v - a.v) * easeValue(b.ease, (k - a.at) / Math.max(0.0001, b.at - a.at));
+  }
+  return last.v;
+}
+
+/** Pose ou corrige l'image clé de l'instant `at` (à `KEY_SNAP` près). */
+export function upsertValueKey(keys: readonly ValueKey[] | undefined, at: number, v: number, ease: Ease = "douce"): ValueKey[] {
+  const list = [...(keys ?? [])];
+  const i = list.findIndex((key) => Math.abs(key.at - at) <= KEY_SNAP);
+  if (i >= 0) list[i] = { ...list[i]!, v };
+  else if (list.length < MAX_KEYS) list.push({ at: Math.max(0, Number(at.toFixed(2))), v, ease });
+  return list.sort((a, b) => a.at - b.at);
+}
+export function removeValueKey(keys: readonly ValueKey[] | undefined, at: number): ValueKey[] {
+  const i = (keys ?? []).findIndex((key) => Math.abs(key.at - at) <= KEY_SNAP);
+  return (keys ?? []).filter((_, n) => n !== i);
+}
+/** Images clés des deux moitiés d'un élément coupé `dt` secondes après son début : chaque moitié garde la valeur exacte à la coupe. */
+export function splitValueKeys(keys: readonly ValueKey[] | undefined, dt: number, base: number): [ValueKey[], ValueKey[]] {
+  if (!keys?.length) return [[], []];
+  const cut = Number(valueAt(keys, dt, base).toFixed(4));
+  const head = [...keys.filter((k) => k.at < dt - KEY_SNAP), { at: Number(dt.toFixed(3)), v: cut, ease: "lineaire" as Ease }];
+  const tail = [{ at: 0, v: cut, ease: "lineaire" as Ease }, ...keys.filter((k) => k.at > dt + KEY_SNAP).map((k) => ({ ...k, at: Number((k.at - dt).toFixed(3)) }))];
+  return [head, tail];
+}
+/** Images clés relues d'un projet enregistré, bornées à [min, max]. */
+export function cleanValueKeys(raw: unknown, min: number, max: number): ValueKey[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ValueKey[] = [];
+  for (const item of raw.slice(0, MAX_KEYS)) {
+    const r = item as Partial<ValueKey> | null;
+    if (!r || typeof r.at !== "number" || typeof r.v !== "number" || !Number.isFinite(r.at) || !Number.isFinite(r.v)) continue;
+    out.push({ at: Math.max(0, r.at), v: Math.min(max, Math.max(min, r.v)), ease: typeof r.ease === "string" && r.ease in EASE_LABELS ? r.ease : "lineaire" });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
 /* ---------- Fond vert (chroma key) ---------- */
 
 export interface Chroma {
@@ -124,6 +176,10 @@ export interface Chroma {
   tolerance: number;
   /** Largeur du dégradé de bord, 0 – 0.4. */
   softness: number;
+  /** Retrait du reflet coloré sur le sujet, 0 – 1 (absent = réglage d'origine). */
+  spill?: number;
+  /** Rognage du contour, 0 – 1 : retire le liseré coloré autour du sujet (absent = 0). */
+  edge?: number;
 }
 export const CHROMA_COLORS = [
   { color: "#00d000", label: "Vert" }, { color: "#0047ff", label: "Bleu" }, { color: "#ffffff", label: "Blanc" }, { color: "#000000", label: "Noir" },
@@ -158,18 +214,27 @@ export function chromaAlpha(r: number, g: number, b: number, key: readonly [numb
   return (d - tolerance) / softness;
 }
 
-/** Retire la couleur de fond d'un tampon RGBA (modifié sur place) et atténue le reflet coloré sur les bords. */
-export function applyChroma(data: Uint8ClampedArray, c: Chroma): void {
+/** Retire la couleur de fond d'un tampon RGBA (modifié sur place) et atténue le reflet coloré sur les bords.
+ * `w` (largeur du tampon) est nécessaire pour rogner le contour (`edge`). */
+export function applyChroma(data: Uint8ClampedArray, c: Chroma, w = 0): void {
   const key = hexRgb(c.color);
   const tol = Math.min(0.6, Math.max(0.02, c.tolerance));
   const soft = Math.min(0.4, Math.max(0, c.softness));
   const greenKey = key[1] > key[0] * 1.3 && key[1] > key[2] * 1.3;
   const blueKey = key[2] > key[0] * 1.3 && key[2] > key[1] * 1.3;
+  const spill = c.spill === undefined ? null : Math.min(1, Math.max(0, c.spill));
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i]!;
     const g = data[i + 1]!;
     const b = data[i + 2]!;
     const a = chromaAlpha(r, g, b, key, tol, soft);
+    if (spill !== null) {
+      // Reflet réglable : la composante de la couleur retirée est ramenée vers la plus forte des deux autres.
+      if (greenKey && g > Math.max(r, b)) data[i + 1] = g - (g - Math.max(r, b)) * spill;
+      if (blueKey && b > Math.max(r, g)) data[i + 2] = b - (b - Math.max(r, g)) * spill;
+      if (a < 1) data[i + 3] = data[i + 3]! * a;
+      continue;
+    }
     if (a >= 1) {
       if (greenKey && g > Math.max(r, b) * 1.15) data[i + 1] = (g + Math.max(r, b)) / 2;
       continue;
@@ -178,6 +243,60 @@ export function applyChroma(data: Uint8ClampedArray, c: Chroma): void {
     if (greenKey) data[i + 1] = Math.min(g, Math.max(r, b));
     if (blueKey) data[i + 2] = Math.min(b, Math.max(r, g));
   }
+  const passes = w > 0 ? Math.round(Math.min(1, Math.max(0, c.edge ?? 0)) * 3) : 0;
+  for (let n = 0; n < passes; n++) erodeAlpha(data, w);
+}
+
+/** Rogne d'un pixel le contour d'une découpe : chaque pixel prend l'opacité la plus faible de ses quatre voisins. */
+export function erodeAlpha(data: Uint8ClampedArray, w: number): void {
+  const h = Math.floor(data.length / 4 / w);
+  const src = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) src[i] = data[i * 4 + 3]!;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      let m = src[i]!;
+      if (x > 0) m = Math.min(m, src[i - 1]!);
+      if (x < w - 1) m = Math.min(m, src[i + 1]!);
+      if (y > 0) m = Math.min(m, src[i - w]!);
+      if (y < h - 1) m = Math.min(m, src[i + w]!);
+      data[i * 4 + 3] = m;
+    }
+  }
+}
+
+/** Couleur moyenne autour du point (u, v) d'un tampon RGBA : la « pipette » du fond vert. */
+export function pickKeyColor(data: Uint8ClampedArray, w: number, h: number, u: number, v: number, radius = 2): string {
+  const cx = Math.min(w - 1, Math.max(0, Math.round(u * (w - 1)))), cy = Math.min(h - 1, Math.max(0, Math.round(v * (h - 1))));
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let y = Math.max(0, cy - radius); y <= Math.min(h - 1, cy + radius); y++) {
+    for (let x = Math.max(0, cx - radius); x <= Math.min(w - 1, cx + radius); x++) {
+      const i = (y * w + x) * 4;
+      r += data[i]!; g += data[i + 1]!; b += data[i + 2]!; n++;
+    }
+  }
+  return rgbHex(r / n, g / n, b / n);
+}
+
+/** Couleur de fond probable : la teinte vive (verte ou bleue) qui domine le pourtour de l'image ; null si le pourtour n'est pas un fond uni. */
+export function detectKeyColor(data: Uint8ClampedArray, w: number, h: number): string | null {
+  const sums = { vert: [0, 0, 0, 0], bleu: [0, 0, 0, 0] };
+  let total = 0;
+  const band = Math.max(1, Math.round(Math.min(w, h) * 0.06));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (x >= band && x < w - band && y >= band && y < h - band) continue;
+      const i = (y * w + x) * 4;
+      const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
+      total++;
+      const hit = g > r * 1.3 && g > b * 1.3 && g > 70 ? sums.vert : b > r * 1.3 && b > g * 1.15 && b > 70 ? sums.bleu : null;
+      if (hit) { hit[0]! += r; hit[1]! += g; hit[2]! += b; hit[3]! += 1; }
+    }
+  }
+  const best = sums.vert[3]! >= sums.bleu[3]! ? sums.vert : sums.bleu;
+  const n = best[3]!;
+  if (!total || n / total < 0.5) return null;
+  return rgbHex(best[0]! / n, best[1]! / n, best[2]! / n);
 }
 
 /* ---------- Fusion, masques, écran partagé ---------- */

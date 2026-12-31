@@ -1,5 +1,10 @@
 /** Règles pures du montage vidéo et de la retouche photo PANU (aucune dépendance navigateur). */
-import { cleanKeys, keyframePose, shiftKeys, type Blend, type Chroma, type Keyframe, type MaskShape } from "./effect-engine";
+import {
+  cleanKeys, cleanValueKeys, easeValue, keyframePose, shiftKeys, splitValueKeys, valueAt, type Blend, type Chroma, type Keyframe, type MaskShape, type ValueKey,
+} from "./effect-engine";
+import type { Grade } from "./color-grade";
+import { neonFlicker, type TextStyle } from "./text-style";
+import { isTransition, TRANSITION_LABELS, type Transition, type TransitionDir } from "./transition-library";
 import { cleanFxSpans, type FxSpan } from "./fx-library";
 import {
   beatPulse, cleanFollow, cleanMarkers, cleanMask, cleanRamp, cleanStab, cleanTracks, nearestMarker, rampLength, rampSource, speedAt,
@@ -10,11 +15,8 @@ export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3] as const;
 export const MIN_CLIP = 0.3;
 export const TRANSITION_SECONDS = 0.5;
 
-export type Transition = "aucune" | "fondu" | "glissement" | "glissement-haut" | "zoom" | "rotation" | "flash" | "balayage" | "masque" | "flou" | "glitch";
-export const TRANSITION_LABELS: Record<Transition, string> = {
-  aucune: "Aucune", fondu: "Fondu enchaîné", glissement: "Glissement", "glissement-haut": "Glissement vertical",
-  zoom: "Zoom", rotation: "Rotation", flash: "Flash", balayage: "Balayage", masque: "Masque en cercle", flou: "Flou", glitch: "Glitch",
-};
+export { TRANSITION_LABELS };
+export type { Transition };
 export type VisualEffect =
   | "aucun" | "vignette" | "lignes" | "lueur" | "miroir" | "grain" | "secousse"
   | "flash" | "pulsation" | "glitch" | "particules" | "coeurs" | "brume" | "flou" | "cinema";
@@ -61,9 +63,11 @@ export const PHOTO_DEFAULT_SECONDS = 4;
 export const PHOTO_MAX_SECONDS = 15;
 /** Durée maximale d'un montage exporté, pour rester sous la limite d'envoi des vidéos. */
 export const MAX_MONTAGE_SECONDS = 150;
-export type FilterId = "aucun" | "vif" | "chaud" | "froid" | "noir-blanc" | "vintage" | "drame" | "doux" | "cinema" | "portrait" | "paysage";
+export type FilterId =
+  | "aucun" | "vif" | "chaud" | "froid" | "noir-blanc" | "vintage" | "drame" | "doux" | "cinema" | "portrait" | "paysage"
+  | "sepia" | "pastel" | "nuit" | "eclatant" | "mat" | "sunset" | "ocean" | "noir-intense" | "pellicule";
 
-export interface Adjust {
+export interface Adjust extends Grade {
   brightness: number; // 0.5 – 1.5
   contrast: number;
   saturation: number;
@@ -101,6 +105,13 @@ export interface Clip {
   filterAmount?: number;
   /** Durée de la transition d'entrée (absente = TRANSITION_SECONDS). */
   transitionSeconds?: number;
+  /** Intensité de la transition 0.2 – 1 (absente = 1) et sens (absent = sens d'origine de la transition). */
+  transitionAmount?: number;
+  transitionDir?: TransitionDir;
+  /** Images clés du volume du son d'origine (secondes depuis le début de la séquence sur la timeline) ; remplacent `volume`. */
+  volumeKeys?: ValueKey[];
+  /** Images clés de l'intensité de l'effet de séquence ; remplacent `effectAmount`. */
+  effectKeys?: ValueKey[];
   /** Média fixe d'un modèle : il n'est pas proposé au remplacement. */
   keep?: boolean;
   /** Courbe de vitesse (speed ramp) : remplace `speed` quand elle a au moins un point. */
@@ -181,8 +192,12 @@ export function splitAt(clips: readonly Clip[], t: number, newId: string): Clip[
   const c = clips[at.index]!;
   const cut = clipSource(c, at.local);
   if (cut - c.start < MIN_CLIP || c.end - cut < MIN_CLIP) return [...clips];
-  const first: Clip = { ...c, end: cut };
-  const second: Clip = { ...c, id: newId, start: cut, transition: "aucune" };
+  const { volumeKeys: _v, effectKeys: _e, ...bare } = c;
+  const vol = splitValueKeys(c.volumeKeys, at.local, c.volume);
+  const fx = splitValueKeys(c.effectKeys, at.local, c.effectAmount ?? 1);
+  const keysOf = (i: 0 | 1) => ({ ...(vol[i].length ? { volumeKeys: vol[i] } : {}), ...(fx[i].length ? { effectKeys: fx[i] } : {}) });
+  const first: Clip = { ...bare, end: cut, ...keysOf(0) };
+  const second: Clip = { ...bare, id: newId, start: cut, transition: "aucune", ...keysOf(1) };
   return [...clips.slice(0, at.index), first, second, ...clips.slice(at.index + 1)];
 }
 
@@ -264,10 +279,21 @@ const FILTERS: Record<FilterId, string> = {
   cinema: "contrast(1.18) saturate(1.1) sepia(0.14) brightness(0.96)",
   portrait: "brightness(1.06) contrast(0.96) saturate(1.1)",
   paysage: "saturate(1.4) contrast(1.1)",
+  sepia: "sepia(0.9) contrast(1.05)",
+  pastel: "saturate(0.7) brightness(1.1) contrast(0.88)",
+  nuit: "brightness(0.78) contrast(1.2) saturate(0.8) hue-rotate(20deg)",
+  eclatant: "saturate(1.7) contrast(1.15) brightness(1.03)",
+  mat: "contrast(0.82) brightness(1.08) saturate(0.85)",
+  sunset: "sepia(0.35) saturate(1.5) hue-rotate(-18deg) contrast(1.05)",
+  ocean: "saturate(1.2) hue-rotate(28deg) contrast(1.05)",
+  "noir-intense": "grayscale(1) contrast(1.5) brightness(0.92)",
+  pellicule: "sepia(0.2) contrast(1.12) saturate(0.92) brightness(1.04)",
 };
 export const FILTER_LABELS: Record<FilterId, string> = {
   aucun: "Original", vif: "Vif", chaud: "Chaud", froid: "Froid", "noir-blanc": "Noir & blanc",
   vintage: "Vintage", drame: "Drame", doux: "Doux", cinema: "Cinéma", portrait: "Portrait", paysage: "Paysage",
+  sepia: "Sépia", pastel: "Pastel", nuit: "Nuit", eclatant: "Éclatant", mat: "Mat", sunset: "Coucher de soleil", ocean: "Océan",
+  "noir-intense": "Noir intense", pellicule: "Pellicule",
 };
 
 /** Chaîne CSS `filter` (canvas) pour un filtre et des réglages. */
@@ -343,20 +369,29 @@ export function aspectSize(aspect: PhotoAspect, srcW: number, srcH: number, maxS
 
 export type VoiceEffect = "aucun" | "grave" | "aigue" | "robot" | "echo" | "radio" | "reverb";
 
-export type TextFont = "moderne" | "serif" | "machine" | "manuscrit" | "impact";
+export type TextFont = "moderne" | "serif" | "machine" | "manuscrit" | "impact" | "arrondi" | "condense" | "affiche" | "classique";
 export const FONT_LABELS: Record<TextFont, string> = {
   moderne: "Moderne", serif: "Élégant", machine: "Machine", manuscrit: "Manuscrit", impact: "Impact",
+  arrondi: "Arrondi", condense: "Condensé", affiche: "Affiche", classique: "Classique",
 };
 export const FONT_CSS: Record<TextFont, string> = {
   moderne: "system-ui, sans-serif", serif: "Georgia, 'Times New Roman', serif", machine: "'Courier New', monospace",
   manuscrit: "'Brush Script MT', 'Segoe Script', cursive", impact: "Impact, 'Arial Black', sans-serif",
+  arrondi: "'Trebuchet MS', 'Segoe UI', 'Noto Sans', sans-serif", condense: "'Arial Narrow', 'Roboto Condensed', sans-serif-condensed, sans-serif",
+  affiche: "'Arial Black', 'Helvetica Neue', 'Roboto', sans-serif", classique: "'Palatino Linotype', Palatino, 'Book Antiqua', 'Noto Serif', serif",
 };
-export type ElementAnim = "aucune" | "fondu" | "glisse" | "zoom" | "rebond" | "machine";
+export type ElementAnim = "aucune" | "fondu" | "glisse" | "zoom" | "rebond" | "machine" | "glisse-gauche" | "glisse-droite" | "tourne" | "tombe" | "lettres";
+/** Animations réservées aux textes (elles agissent lettre par lettre). */
+export const TEXT_ONLY_ANIMS: readonly ElementAnim[] = ["machine", "lettres"];
 export const ANIM_LABELS: Record<ElementAnim, string> = {
   aucune: "Aucune", fondu: "Fondu", glisse: "Glissement", zoom: "Zoom", rebond: "Rebond", machine: "Machine à écrire",
+  "glisse-gauche": "Par la gauche", "glisse-droite": "Par la droite", tourne: "Rotation", tombe: "Chute", lettres: "Lettre à lettre",
 };
-export type LoopAnim = "aucune" | "pulse" | "balance" | "flotte" | "rythme";
-export const LOOP_LABELS: Record<LoopAnim, string> = { aucune: "Aucune", pulse: "Battement", balance: "Balancement", flotte: "Flottement", rythme: "Sur le rythme" };
+export type LoopAnim = "aucune" | "pulse" | "balance" | "flotte" | "rythme" | "vague" | "neon" | "tremble" | "arc-en-ciel";
+export const LOOP_LABELS: Record<LoopAnim, string> = {
+  aucune: "Aucune", pulse: "Battement", balance: "Balancement", flotte: "Flottement", rythme: "Sur le rythme",
+  vague: "Vague", neon: "Néon", tremble: "Tremblement", "arc-en-ciel": "Arc-en-ciel",
+};
 export const ANIM_SECONDS = 0.5;
 
 /** Image clé de fin : écart atteint progressivement entre le début et la fin de l'élément. */
@@ -368,7 +403,7 @@ export interface Motion {
 }
 export const NO_MOTION: Motion = { dx: 0, dy: 0, scale: 1, rot: 0 };
 
-export interface Overlay {
+export interface Overlay extends TextStyle {
   id: string;
   kind: "texte" | "sous-titre" | "sticker";
   content: string;
@@ -440,14 +475,17 @@ export interface MediaLayer {
   maskPath?: DrawnMask;
   follow?: Follow;
   mblur?: number;
+  /** Images clés du volume (secondes depuis l'apparition du calque) ; remplacent `volume`. */
+  volumeKeys?: ValueKey[];
 }
 
 /** Position animée d'un élément au temps t : opacité, décalage (fraction du cadre), échelle, rotation, part du texte affichée. */
 export function elementPose(
   e: { start: number; end: number; animIn?: ElementAnim; animOut?: ElementAnim; loop?: LoopAnim; animated?: boolean; motion?: Motion; keys?: Keyframe[]; x?: number; y?: number }, t: number,
   beats?: readonly number[],
-): { alpha: number; dx: number; dy: number; scale: number; rot: number; chars: number } {
-  const pose = { alpha: 1, dx: 0, dy: 0, scale: 1, rot: 0, chars: 1 };
+): { alpha: number; dx: number; dy: number; scale: number; rot: number; chars: number; letters: number; k: number; wave: boolean; hue: number } {
+  // `letters` : avancement de l'apparition lettre à lettre (1 = tout le texte) ; `wave` et `hue` : boucles vague et arc-en-ciel.
+  const pose = { alpha: 1, dx: 0, dy: 0, scale: 1, rot: 0, chars: 1, letters: 1, k: Math.max(0, t - e.start), wave: false, hue: 0 };
   if (t < e.start || t > e.end) return { ...pose, alpha: 0 };
   const span = Math.min(ANIM_SECONDS, (e.end - e.start) / 2);
   const use = (anim: ElementAnim, p: number, dir: 1 | -1) => {
@@ -458,12 +496,17 @@ export function elementPose(
     if (anim === "zoom") { pose.alpha *= p; pose.scale *= 0.4 + 0.6 * q; }
     if (anim === "rebond") { pose.alpha *= Math.min(1, p * 2); pose.scale *= 1 + 0.35 * Math.sin(p * Math.PI) * (1 - p) + (q - 1) * 0.5; }
     if (anim === "machine") pose.chars = Math.min(pose.chars, p);
+    if (anim === "glisse-gauche") { pose.alpha *= Math.min(1, p * 2); pose.dx -= (1 - q) * 0.35; }
+    if (anim === "glisse-droite") { pose.alpha *= Math.min(1, p * 2); pose.dx += (1 - q) * 0.35; }
+    if (anim === "tourne") { pose.alpha *= p; pose.rot += dir * (1 - q) * -140; pose.scale *= 0.3 + 0.7 * q; }
+    if (anim === "tombe") { pose.alpha *= Math.min(1, p * 3); pose.dy += dir === 1 ? -(1 - easeValue("rebond", p)) * 0.6 : (1 - q) * 0.6; }
+    if (anim === "lettres") pose.letters = Math.min(pose.letters, p);
   };
   const animIn = e.animIn ?? (e.animated ? "fondu" : "aucune");
   const animOut = e.animOut ?? (e.animated ? "fondu" : "aucune");
   if (span > 0) {
     use(animIn, (t - e.start) / span, 1);
-    use(animOut === "machine" ? "fondu" : animOut, (e.end - t) / span, -1);
+    use(TEXT_ONLY_ANIMS.includes(animOut) ? "fondu" : animOut, (e.end - t) / span, -1);
   }
   const loop = e.loop ?? "aucune";
   const k = t - e.start;
@@ -471,6 +514,10 @@ export function elementPose(
   if (loop === "balance") pose.rot += 8 * Math.sin(k * Math.PI);
   if (loop === "flotte") pose.dy += 0.015 * Math.sin(k * Math.PI);
   if (loop === "rythme") pose.scale *= 1 + 0.28 * beatPulse(beats, t);
+  if (loop === "vague") pose.wave = true;
+  if (loop === "neon") pose.alpha *= neonFlicker(k);
+  if (loop === "tremble") { pose.dx += 0.006 * Math.sin(k * 53); pose.dy += 0.006 * Math.cos(k * 47); pose.rot += 1.5 * Math.sin(k * 41); }
+  if (loop === "arc-en-ciel") pose.hue = (k * 140) % 360;
   if (e.motion) {
     const p = Math.min(1, Math.max(0, k / Math.max(0.01, e.end - e.start)));
     pose.dx += e.motion.dx * p;
@@ -581,9 +628,19 @@ export function resizeSpan(start: number, end: number, edge: "start" | "end", to
 export function splitSpan<T extends { id: string; start: number; end: number }>(item: T, t: number, newId: string): [T, T] | null {
   if (t - item.start < MIN_CLIP || item.end - t < MIN_CLIP) return null;
   const keys = (item as { keys?: Keyframe[] }).keys;
-  const tail = { ...item, id: newId, start: t };
+  let head = { ...item, end: t };
+  let tail = { ...item, id: newId, start: t };
   // Les images clés de la seconde moitié restent calées sur les mêmes instants du montage.
-  return [{ ...item, end: t }, keys?.length ? { ...tail, keys: shiftKeys(keys, t - item.start) } : tail];
+  if (keys?.length) tail = { ...tail, keys: shiftKeys(keys, t - item.start) };
+  // Images clés d'une valeur (volume d'un calque, intensité d'un effet) : chaque moitié garde la valeur exacte à la coupe.
+  for (const [field, base] of [["volumeKeys", "volume"], ["amountKeys", "amount"]] as const) {
+    const list = (item as Record<string, unknown>)[field] as ValueKey[] | undefined;
+    if (!list?.length) continue;
+    const parts = splitValueKeys(list, t - item.start, Number((item as Record<string, unknown>)[base] ?? 1));
+    head = { ...head, [field]: parts[0] };
+    tail = { ...tail, [field]: parts[1] };
+  }
+  return [head, tail];
 }
 
 /** Arrêt sur image : coupe la séquence au temps t et insère la photo `still` (image de cet instant) entre les deux moitiés. */
@@ -621,6 +678,10 @@ export interface AudioTrack {
   duration?: number;
   fadeIn?: number;
   fadeOut?: number;
+  /** Images clés du volume (secondes depuis le début du son sur la timeline) ; remplacent `volume`, les fondus s'y ajoutent. */
+  volumeKeys?: ValueKey[];
+  /** Son de la bibliothèque PANU (identifiant de `sfx-library`) ; absent pour un fichier du membre. */
+  sfx?: string;
 }
 
 /** Fin d'un son sur la timeline ; `fallback` sert quand la durée du fichier est inconnue. */
@@ -636,18 +697,32 @@ export function trackGain(tr: AudioTrack, t: number, fallback: number): number {
   if (t < tr.at || t >= end) return 0;
   const fin = tr.fadeIn ? Math.min(1, (t - tr.at) / tr.fadeIn) : 1;
   const fout = tr.fadeOut ? Math.min(1, (end - t) / tr.fadeOut) : 1;
-  return tr.volume * Math.max(0, Math.min(fin, fout));
+  return Math.min(1, Math.max(0, valueAt(tr.volumeKeys, t - tr.at, tr.volume))) * Math.max(0, Math.min(fin, fout));
+}
+
+/** Volume du son d'origine d'une séquence, `local` secondes après son début sur la timeline. */
+export function clipVolumeAt(c: Pick<Clip, "volume" | "volumeKeys">, local: number): number {
+  return Math.min(1, Math.max(0, valueAt(c.volumeKeys, local, c.volume)));
+}
+/** Volume d'un calque vidéo au temps t de la timeline. */
+export function layerVolumeAt(l: Pick<MediaLayer, "volume" | "volumeKeys" | "start">, t: number): number {
+  return Math.min(1, Math.max(0, valueAt(l.volumeKeys, t - l.start, l.volume)));
+}
+/** Intensité (0,2 – 1) de l'effet de séquence, `local` secondes après le début de la séquence. */
+export function clipEffectAmount(c: Pick<Clip, "effectAmount" | "effectKeys">, local: number): number {
+  return Math.min(1, Math.max(0.2, valueAt(c.effectKeys, local, c.effectAmount ?? 1)));
 }
 
 /** Coupe un son au temps t en deux morceaux synchronisés. */
 export function splitTrack(tr: AudioTrack, t: number, newId: string, fallback: number): [AudioTrack, AudioTrack] | null {
   const end = trackEnd(tr, fallback);
   if (t - tr.at < MIN_CLIP || end - t < MIN_CLIP) return null;
-  const { fadeOut: _o, ...head } = tr;
-  const { fadeIn: _i, ...tail } = tr;
+  const { fadeOut: _o, volumeKeys: _a, ...head } = tr;
+  const { fadeIn: _i, volumeKeys: _b, ...tail } = tr;
+  const keys = splitValueKeys(tr.volumeKeys, t - tr.at, tr.volume);
   return [
-    { ...head, length: t - tr.at },
-    { ...tail, id: newId, at: t, start: (tr.start ?? 0) + (t - tr.at), length: end - t },
+    { ...head, length: t - tr.at, ...(keys[0].length ? { volumeKeys: keys[0] } : {}) },
+    { ...tail, id: newId, at: t, start: (tr.start ?? 0) + (t - tr.at), length: end - t, ...(keys[1].length ? { volumeKeys: keys[1] } : {}) },
   ];
 }
 
@@ -773,7 +848,10 @@ export function moveToLane(p: Project, from: number, index: number, to: number, 
   if (to === 0) return { ...next, clips: [...next.clips, moved] };
   if (targetId) return patchVideoTrack(next, targetId, (t) => ({ ...t, clips: [...t.clips, moved] }));
   const total = totalLength(next.clips);
-  next = setTracks(next, [...(next.videoTracks ?? []), { id: newId, name: `Piste vidéo ${count + 2}`, at: Math.min(at, Math.max(0, total - MIN_CLIP)), clips: [moved] }]);
+  // La séquence garde sa place tant qu'elle reste entièrement dans le montage ; sinon elle recule pour rester visible en entier
+  // (une séquence qui était la dernière se retrouverait après la fin, donc invisible).
+  const start = Math.max(0, Math.min(at, total - clipLength(moved)));
+  next = setTracks(next, [...(next.videoTracks ?? []), { id: newId, name: `Piste vidéo ${count + 2}`, at: start, clips: [moved] }]);
   return next;
 }
 
@@ -891,13 +969,20 @@ export function unpackMontage(text: string, urlOf: (file: number) => string | nu
   const s = raw as Partial<StoredMontage> | null;
   if (!s || s.v !== 1 || !Array.isArray(s.clips) || !s.format || !(s.format in FORMATS)) return null;
   const readClip = (stored: Omit<Clip, "src"> & { file: number }): Clip | null => {
-    const { file, ramp: _r, stab: _s, tracks: _t, ...rest } = stored;
+    const { file, ramp: _r, stab: _s, tracks: _t, volumeKeys: _v, effectKeys: _e, ...rest } = stored;
     const src = urlOf(file);
     if (!src) return null;
+    // Transition inconnue (projet venu d'une version plus récente) : la séquence s'ouvre sans transition plutôt que de casser le rendu.
+    if (!isTransition(rest.transition)) rest.transition = "aucune";
+    const volumeKeys = cleanValueKeys(stored.volumeKeys, 0, 1);
+    const effectKeys = cleanValueKeys(stored.effectKeys, 0.2, 1);
     const ramp = cleanRamp(stored.ramp);
     const stab = cleanStab(stored.stab);
     const tracked = cleanTracks(stored.tracks);
-    return { ...rest, src, ...(ramp.length ? { ramp } : {}), ...(stab ? { stab } : {}), ...(tracked.length ? { tracks: tracked } : {}) };
+    return {
+      ...rest, src, ...(ramp.length ? { ramp } : {}), ...(stab ? { stab } : {}), ...(tracked.length ? { tracks: tracked } : {}),
+      ...(volumeKeys.length ? { volumeKeys } : {}), ...(effectKeys.length ? { effectKeys } : {}),
+    };
   };
   const clips: Clip[] = [];
   for (const stored of s.clips) {
@@ -910,19 +995,21 @@ export function unpackMontage(text: string, urlOf: (file: number) => string | nu
     if (list.length && typeof t.id === "string") videoTracks.push({ ...t, at: typeof t.at === "number" ? Math.max(0, t.at) : 0, clips: list });
   }
   const tracks: AudioTrack[] = [];
-  for (const { file, ...rest } of s.tracks ?? []) {
+  for (const { file, volumeKeys: rawKeys, ...rest } of s.tracks ?? []) {
     const src = urlOf(file);
-    if (src) tracks.push({ ...rest, src });
+    const volumeKeys = cleanValueKeys(rawKeys, 0, 1);
+    if (src) tracks.push({ ...rest, src, ...(volumeKeys.length ? { volumeKeys } : {}) });
   }
   const layers: MediaLayer[] = [];
   for (const { file, ...rest } of s.layers ?? []) {
     const src = urlOf(file);
     if (!src) continue;
-    const { keys: _k, maskPath: _m, follow: _f, ...layer } = rest;
+    const { keys: _k, maskPath: _m, follow: _f, volumeKeys: _v, ...layer } = rest;
+    const volumeKeys = cleanValueKeys(rest.volumeKeys, 0, 1);
     const keys = cleanKeys(rest.keys);
     const maskPath = cleanMask(rest.maskPath);
     const follow = cleanFollow(rest.follow);
-    layers.push({ ...layer, src, ...(keys.length ? { keys } : {}), ...(maskPath ? { maskPath } : {}), ...(follow ? { follow } : {}) });
+    layers.push({ ...layer, src, ...(keys.length ? { keys } : {}), ...(maskPath ? { maskPath } : {}), ...(follow ? { follow } : {}), ...(volumeKeys.length ? { volumeKeys } : {}) });
   }
   const overlays: Overlay[] = (s.overlays ?? []).map((o) => {
     const { keys: _k, follow: _f, ...rest } = o;

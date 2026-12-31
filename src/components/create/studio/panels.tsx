@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Mic, Plus, Scissors, Search, Square, Star, Trash2, Upload } from "lucide-react";
 
 import {
-  ANIM_LABELS, FONT_LABELS, LOOP_LABELS, NO_MOTION, trackEnd,
+  ANIM_LABELS, FONT_LABELS, LOOP_LABELS, NO_MOTION, TEXT_ONLY_ANIMS, trackEnd,
   type AudioTrack, type Cover, type ElementAnim, type LoopAnim, type MediaLayer, type Motion, type Overlay, type TextFont, type VoiceEffect,
 } from "@/lib/editor-rules";
 import { searchStickers, STICKER_GROUPS, TEXT_PRESETS, type TextPreset } from "@/lib/studio-library";
@@ -33,7 +33,7 @@ type Animated = { start: number; end: number; x: number; y: number; animIn?: Ele
 
 /** Durée à l'écran, animations d'entrée / sortie / boucle et image clé de fin d'un élément. */
 function Timing({ item, total, text, cursor, onPatch }: { item: Animated; total: number; text?: boolean; cursor?: Cursor | undefined; onPatch: (patch: Partial<Animated>, tag?: string) => void }) {
-  const anims = (Object.keys(ANIM_LABELS) as ElementAnim[]).filter((a) => text || a !== "machine");
+  const anims = (Object.keys(ANIM_LABELS) as ElementAnim[]).filter((a) => text || !TEXT_ONLY_ANIMS.includes(a));
   const animIn = item.animIn ?? (item.animated ? "fondu" : "aucune");
   const animOut = item.animOut ?? (item.animated ? "fondu" : "aucune");
   const motion = item.motion ?? NO_MOTION;
@@ -48,7 +48,7 @@ function Timing({ item, total, text, cursor, onPatch }: { item: Animated; total:
         <div className="flex gap-2 overflow-x-auto pb-1">{anims.map((a) => <Chip key={a} active={animIn === a} label={`Entrée : ${ANIM_LABELS[a]}`} onClick={() => onPatch({ animIn: a })}>{ANIM_LABELS[a]}</Chip>)}</div>
       </Group>
       <Group title="Animation de sortie">
-        <div className="flex gap-2 overflow-x-auto pb-1">{anims.filter((a) => a !== "machine").map((a) => <Chip key={a} active={animOut === a} label={`Sortie : ${ANIM_LABELS[a]}`} onClick={() => onPatch({ animOut: a })}>{ANIM_LABELS[a]}</Chip>)}</div>
+        <div className="flex gap-2 overflow-x-auto pb-1">{anims.filter((a) => !TEXT_ONLY_ANIMS.includes(a)).map((a) => <Chip key={a} active={animOut === a} label={`Sortie : ${ANIM_LABELS[a]}`} onClick={() => onPatch({ animOut: a })}>{ANIM_LABELS[a]}</Chip>)}</div>
       </Group>
       <Group title="Animation en boucle">
         <div className="flex gap-2 overflow-x-auto pb-1">{(Object.keys(LOOP_LABELS) as LoopAnim[]).map((a) => <Chip key={a} active={(item.loop ?? "aucune") === a} label={`Boucle : ${LOOP_LABELS[a]}`} onClick={() => onPatch({ loop: a })}>{LOOP_LABELS[a]}</Chip>)}</div>
