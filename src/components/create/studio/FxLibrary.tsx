@@ -9,7 +9,7 @@ type Demo = Awaited<ReturnType<typeof loadFxDemo>>;
 const NEEDS_ICON: Record<FxNeeds, LucideIcon> = { aucun: ImageIcon, corps: PersonStanding, visage: ScanFace };
 
 /** Vignette : le vrai rendu de l'effet sur la photo de démonstration ; animée quand `live`. */
-function FxThumb({ id, demo, live, className }: { id: string; demo: Demo | null; live?: boolean; className?: string }) {
+export function FxThumb({ id, demo, live, className }: { id: string; demo: Demo | null; live?: boolean; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -26,12 +26,13 @@ function FxThumb({ id, demo, live, className }: { id: string; demo: Demo | null;
 
 /** Bibliothèque d'effets PANU : rubriques, recherche, favoris, vignettes réelles. `children` reçoit les réglages de l'effet choisi. */
 export function FxLibrary({
-  selected, favorites, onToggleFavorite, onTry, children,
+  selected, favorites, onToggleFavorite, onTry, children, initialCategory,
 }: {
+  /** Rubrique ouverte en premier (« Tendance » par défaut). */ initialCategory?: FxCategory;
   selected: string | null; favorites: ReadonlySet<string>; onToggleFavorite: (id: string) => void; onTry: (id: string) => void; children?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<FxCategory | "favoris">("tendance");
+  const [category, setCategory] = useState<FxCategory | "favoris">(initialCategory ?? "tendance");
   const [demo, setDemo] = useState<Demo | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {

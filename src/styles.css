@@ -434,6 +434,37 @@
 @media(prefers-reduced-motion:reduce) { .live-comment { animation:none; } .live-floating-heart { animation:none; } .live-pulse::before, .live-pulse::after { animation:none; opacity:.25; } }
 
 /* ===== Écran de bienvenue (/bienvenue) : toujours bleu nuit, quel que soit le thème choisi ===== */
+/* Écran « Créer » : clair et violet quel que soit le thème du membre (maquette du fondateur). */
+.create-day {
+  color-scheme: light;
+  --background: oklch(0.95 0.035 298);
+  --foreground: oklch(0.22 0.08 285);
+  --surface: oklch(1 0 0);
+  --surface-foreground: oklch(0.22 0.08 285);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.08 285);
+  --primary: oklch(0.5 0.26 292);
+  --primary-foreground: oklch(0.99 0.004 295);
+  --secondary: oklch(0.9 0.06 298);
+  --secondary-foreground: oklch(0.26 0.09 286);
+  --muted: oklch(0.91 0.045 298);
+  --muted-foreground: oklch(0.42 0.07 288);
+  --accent: oklch(0.5 0.26 292);
+  --accent-foreground: oklch(0.99 0.004 295);
+  --border: oklch(0.86 0.055 298);
+  --input: oklch(0.88 0.05 298);
+  --ring: oklch(0.5 0.26 292);
+  --glow: oklch(0.5 0.26 292 / 0.3);
+  --gradient-create: linear-gradient(120deg, oklch(0.52 0.27 296), oklch(0.44 0.26 284));
+  --shadow-create: 0 10px 24px -12px oklch(0.45 0.26 290 / 0.55);
+  color: var(--foreground);
+  background: linear-gradient(180deg, oklch(0.92 0.06 300), oklch(0.96 0.03 296) 45%, oklch(0.94 0.045 298));
+}
+@utility bg-create {
+  background-image: var(--gradient-create);
+  box-shadow: var(--shadow-create);
+}
+
 .welcome-night {
   color-scheme: dark;
   --background: oklch(0.16 0.045 265);

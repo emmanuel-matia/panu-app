@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  Activity, ArrowLeft, ArrowLeftRight, ChevronLeft, Crosshair, Film, Wind, ChevronRight, Copy, Crop, Gauge, Image as ImageIcon, Layers, LayoutTemplate, Maximize, Music, Pause, Play, Plus,
+  Activity, ArrowLeft, ArrowLeftRight, ChevronLeft, Crosshair, Film, Wind, ChevronRight, Copy, Crop, Gauge, Image as ImageIcon, ImageDown, Layers, LayoutTemplate, Maximize, Music, Pause, Play, Plus,
   Redo2, Rows3, Scissors, SlidersHorizontal, Smile, Sparkles, Star, Trash2, Type, Undo2, Upload, Volume2, Wand2, X, ZoomIn, ZoomOut, type LucideIcon,
 } from "lucide-react";
 
@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePaymentAccess } from "@/hooks/usePaymentAccess";
 import { canExportClean } from "@/lib/watermark-rules";
 import { deleteDraft, listDrafts, saveDraft, type CreationDraft } from "@/lib/create-drafts";
+import { COLLAGE_MAX, collageLayout, ENTRY_INFO, type StudioEntry } from "@/lib/create-hub-rules";
 import { buildDemoProject } from "@/lib/effect-demo";
 import { DEFAULT_CHROMA, keyframePose, slotPlacement, splitSlots, upsertKey, type SplitLayout } from "@/lib/effect-engine";
 import { fillTemplate, templateSlots, type SlotMedia, type TemplateSlot } from "@/lib/montage-template";
@@ -27,7 +28,7 @@ import {
   cleanMarkers, sortRamp, toggleMarker, trackPoint,
   type BeatFx, type Distort, type DrawnMask, type Follow, type MotionBlur, type Parallax, type SpeedPoint, type Stab,
 } from "@/lib/motion-engine";
-import type { TextPreset } from "@/lib/studio-library";
+import { TEXT_PRESETS, type TextPreset } from "@/lib/studio-library";
 import { readAudioInfo, readMediaSize, readVideoDuration, TimelineEngine, videoThumb } from "@/lib/video-editor-engine";
 import { cn } from "@/lib/utils";
 import { resolveVideoMime, VIDEO_MAX_BYTES } from "@/lib/video-rules";
@@ -134,7 +135,11 @@ function FxTile({
 }
 
 /** Studio de montage PANU : timeline multipiste, outils, voix off, couverture et export réel sur l'appareil. */
-export function MontageStudio({ projectId, templateId }: { projectId?: string; templateId?: string }) {
+export function MontageStudio({ projectId, templateId, entry, entryFx }: {
+  projectId?: string; templateId?: string;
+  /** Outil ouvert dès l'import (raccourcis de l'écran Créer) ; `entryFx` = effet de la bibliothèque mis à l'essai. */
+  entry?: StudioEntry; entryFx?: string;
+}) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const { plan } = usePaymentAccess();
@@ -549,8 +554,68 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
     if (handed.length) void addFiles(handed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  /** Raccourci de l'écran Créer : ouvre l'outil demandé sur le montage qui vient de recevoir ses médias. */
+  function openEntry(first: Clip) {
+    if (!entry) return;
+    setNotice(ENTRY_INFO[entry].notice);
+    if (entry === "photo") setTool("filtres");
+    else if (entry === "autocut") { setAdvanced(true); setTool("rythme"); }
+    else if (entry === "detourage") setTool("bibliotheque");
+    else if (entry === "effets") {
+      setTool("bibliotheque");
+      if (entryFx && FX_BY_ID.has(entryFx)) { setTrial(entryFx); setTrialAmount(1); }
+    } else if (entry === "legendes") {
+      const preset = TEXT_PRESETS.find((t) => t.style.kind === "sous-titre");
+      if (!preset) return setTool("texte");
+      const o: Overlay = { id: crypto.randomUUID(), content: preset.sample, start: 0, end: Math.min(4, clipLength(first)), x: 0.5, animated: false, ...preset.style };
+      apply((p) => ({ ...p, overlays: [...p.overlays, o] }));
+      setAllRows(true);
+      setPick({ type: "overlay", id: o.id });
+      setTool("texte");
+    }
+  }
+
+  /** Collage : la première photo porte la durée, toutes les photos remplissent les cases d'un écran partagé. */
+  async function addCollage(list: File[]) {
+    const photos = list.filter((f) => f.type.startsWith("image/") && f.size > 0 && f.size <= MEDIA_MAX_BYTES).slice(0, COLLAGE_MAX);
+    stopPlayback();
+    setImporting(true);
+    setError(null);
+    const read: { url: string; name: string }[] = [];
+    for (const file of photos) {
+      const url = URL.createObjectURL(file);
+      try {
+        await readMediaSize(url, "photo");
+        files.current.set(url, file);
+        setThumbs((t) => ({ ...t, [url]: url }));
+        read.push({ url, name: file.name });
+      } catch {
+        URL.revokeObjectURL(url);
+      }
+    }
+    setImporting(false);
+    const layout = collageLayout(read.length);
+    const head = read[0];
+    if (!layout || !head) {
+      for (const r of read) { files.current.delete(r.url); URL.revokeObjectURL(r.url); }
+      setError("Choisissez au moins deux photos lisibles pour faire un collage (quatre au plus).");
+      return;
+    }
+    const base = newClip(crypto.randomUUID(), head.url, head.name, 0, "photo");
+    const cells = splitSlots(layout);
+    const placed: MediaLayer[] = read.map((r, i) => ({
+      id: crypto.randomUUID(), kind: "photo", src: r.url, name: r.name, start: 0, end: clipLength(base),
+      ...slotPlacement(cells[i]!, size.w, size.h), rotation: 0, opacity: 1, inPoint: 0, duration: 0, volume: 1, cover: true,
+    }));
+    apply((p) => ({ ...p, clips: [base], layers: placed }));
+    setAllRows(true);
+    setTool("superposition");
+    setNotice(`${list.length > read.length ? `Les ${read.length} premières photos lisibles ont été placées. ` : ""}${ENTRY_INFO.collage.notice}`);
+  }
+
   async function addFiles(list: File[]) {
     if (!list.length) return;
+    if (entry === "collage" && !project.clips.length) return addCollage(list);
     stopPlayback();
     setImporting(true);
     setError(null);
@@ -585,6 +650,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
       apply((p) => ({ ...p, clips: [...p.clips, ...added] }));
       setPick(null);
       setSel(project.clips.length);
+      if (!project.clips.length) openEntry(added[0]!);
     }
   }
 
@@ -1210,6 +1276,30 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
     }
   }
 
+  /** Montage fait uniquement de photos : l'image composée peut aussi être enregistrée comme photo à publier. */
+  const photoOnly = project.clips.length > 0 && project.clips.every((c) => c.kind === "photo") && project.layers.every((l) => l.kind === "photo") && !(project.videoTracks ?? []).some((t) => t.clips.length);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  async function savePhoto() {
+    const engine = engineRef.current;
+    if (!engine || !userId || photoBusy) return;
+    stopPlayback();
+    setError(null);
+    setPick(null);
+    setPhotoBusy(true);
+    try {
+      await persist().catch(() => undefined);
+      const blob = await engine.coverBlob({ time, title: "" });
+      if (!blob || blob.size < 500) throw new Error("La photo n'a pas pu être créée sur cet appareil.");
+      const id = crypto.randomUUID();
+      await saveDraft({ id, userId, kind: "photos", title: title.trim(), text: "", files: [new File([blob], "photo-panu.jpg", { type: "image/jpeg" })], updatedAt: Date.now() });
+      await navigate({ to: "/creer/publier", search: { mode: "photo", draft: id } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "La photo n'a pas pu être enregistrée.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
   const shownTools = useMemo(() => TOOLS.filter((t) => advanced || t.simple), [advanced]);
   const thumbLane = useRef<{ track: string; clip: Clip } | undefined>(undefined);
   thumbLane.current = laneTrack && clip ? { track: laneTrack.id, clip } : undefined;
@@ -1240,8 +1330,9 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
     fxCategory === "toutes" ? true : fxCategory === "favoris" ? favorites.has(`fx:${e}`) : EFFECT_CATEGORIES[e].includes(fxCategory));
   const selectionLabel = fxSpan ? "l'effet" : track ? "le son" : layer ? "la superposition" : sticker ? "le sticker" : text ? "le texte" : "la séquence";
 
+  const entryInfo = entry && !hasClips ? ENTRY_INFO[entry] : null;
   const pickFiles = (
-    <input ref={mediaInput} type="file" accept="video/*,image/*" multiple hidden aria-label="Importer des vidéos et des photos" onChange={(e) => void addMedia(e)} />
+    <input ref={mediaInput} type="file" accept={entryInfo?.accept ?? "video/*,image/*"} multiple hidden aria-label="Importer des vidéos et des photos" onChange={(e) => void addMedia(e)} />
   );
 
   if (!ready) {
@@ -1267,8 +1358,8 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
               <ArrowLeft className="size-5" />
             </Link>
             <div className="min-w-0">
-              <h1 className="truncate text-xl font-extrabold">Nouveau <span className="text-brand">montage</span></h1>
-              <p className="truncate text-sm text-muted-foreground">Vidéos et photos assemblées sur votre téléphone.</p>
+              {entryInfo ? <h1 className="truncate text-xl font-extrabold">{entryInfo.title}</h1> : <h1 className="truncate text-xl font-extrabold">Nouveau <span className="text-brand">montage</span></h1>}
+              <p className="text-sm text-muted-foreground">{entryInfo?.hint ?? "Vidéos et photos assemblées sur votre téléphone."}</p>
             </div>
           </header>
           <FormatPicker
@@ -1282,7 +1373,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
             type="button" disabled={importing} onClick={() => mediaInput.current?.click()}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-semibold text-primary-foreground disabled:opacity-60"
           >
-            <Upload className="size-5" /> {importing ? "Lecture des médias…" : "Importer des vidéos et des photos"}
+            <Upload className="size-5" /> {importing ? "Lecture des médias…" : entryInfo?.pick ?? "Importer des vidéos et des photos"}
           </button>
           <p className="text-xs text-muted-foreground">
             Vous pouvez choisir plusieurs fichiers à la fois. Le projet reste sur cet appareil et se retrouve dans « Mes projets ».
@@ -1357,6 +1448,11 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
           {mayClean ? (
             <button type="button" aria-pressed={!clean} disabled={exporting} onClick={() => setClean((v) => !v)} title="Filigrane PANU sur la vidéo exportée (retrait réservé à Premium / Pro)" className="min-h-10 rounded-full border border-border bg-card px-2.5 text-xs font-semibold">
               {clean ? "Sans logo" : "Logo PANU"}
+            </button>
+          ) : null}
+          {photoOnly ? (
+            <button type="button" aria-label="Enregistrer en photo" title="Enregistrer l'image affichée comme photo à publier" onClick={() => void savePhoto()} disabled={photoBusy || exporting || recording} className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-card disabled:opacity-60">
+              <ImageDown className="size-5" />
             </button>
           ) : null}
           <button type="button" onClick={() => void exportVideo()} disabled={exporting || recording} className="min-h-10 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
@@ -1492,7 +1588,7 @@ export function MontageStudio({ projectId, templateId }: { projectId?: string; t
             </div>
 
             {tool === "bibliotheque" ? (
-              <FxLibrary selected={fxSpan?.fx ?? trial} favorites={favorites} onToggleFavorite={(id) => toggleFavorite(`lib:${id}`)} onTry={tryFx}>
+              <FxLibrary {...(entry === "detourage" ? { initialCategory: "arriere-plans" as const } : {})} selected={fxSpan?.fx ?? trial} favorites={favorites} onToggleFavorite={(id) => toggleFavorite(`lib:${id}`)} onTry={tryFx}>
                 {fxSpan ? (
                   <>
                     <p className="text-xs font-semibold text-accent">Posé sur la vidéo de {fxSpan.start.toFixed(1)} s à {fxSpan.end.toFixed(1)} s</p>
