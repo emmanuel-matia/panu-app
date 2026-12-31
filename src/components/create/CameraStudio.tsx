@@ -15,7 +15,8 @@ import { drawFx } from "@/lib/fx-render";
 import { fxTracker } from "@/lib/fx-tracker";
 import { handToStudio } from "@/lib/studio-handoff";
 import { loadFxDemo, paintFxThumb } from "@/lib/fx-demo";
-import { validateSoundDuration, validateSoundFile } from "@/lib/sound-rules";
+import { validateSoundDuration } from "@/lib/sound-rules";
+import { SoundLibrary, type PickedSound } from "./sound/SoundLibrary";
 import { FxLibrary } from "./studio/FxLibrary";
 import type { FaceLandmarker, NormalizedLandmark } from "@mediapipe/tasks-vision";
 
@@ -156,7 +157,7 @@ export function CameraStudio() {
   const [screenFlash, setScreenFlash] = useState(false); const [flashing, setFlashing] = useState(false);
   const [fit, setFit] = useState<"cover" | "contain">("cover"); const fitRef = useRef(fit);
   const digital = useRef(1);
-  const [sound, setSound] = useState<string | null>(null); const [soundPlaying, setSoundPlaying] = useState(false);
+  const [sound, setSound] = useState<string | null>(null); const [picked, setPicked] = useState<PickedSound | null>(null); const [, setSoundPlaying] = useState(false); const recordedCredit = useRef<string | null>(null);
   const soundEl = useRef<HTMLAudioElement | null>(null); const soundUrl = useRef<string | null>(null);
   const audioCtx = useRef<AudioContext | null>(null); const soundNode = useRef<MediaElementAudioSourceNode | null>(null);
   const micNode = useRef<MediaStreamAudioSourceNode | null>(null); const mixDest = useRef<MediaStreamAudioDestinationNode | null>(null);
@@ -179,26 +180,19 @@ export function CameraStudio() {
   function dropSound() {
     soundEl.current?.pause(); soundNode.current?.disconnect(); soundNode.current = null;
     if (soundUrl.current) URL.revokeObjectURL(soundUrl.current);
-    soundUrl.current = null; soundEl.current = null; setSound(null); setSoundPlaying(false);
+    soundUrl.current = null; soundEl.current = null; setSound(null); setPicked(null); setSoundPlaying(false);
   }
-  function pickSound(e: ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
-    const problem = validateSoundFile(f); if (problem) { setNotice(problem); return; }
-    const url = URL.createObjectURL(f); const a = new Audio(); a.preload = "auto";
+  /** Son retenu dans la bibliothèque musicale : il sera mélangé à la vidéo dès le début de l'enregistrement. */
+  function applySound(p: PickedSound) {
+    const url = URL.createObjectURL(p.file); const a = new Audio(); a.preload = "auto";
     a.onloadedmetadata = () => {
       const bad = validateSoundDuration(a.duration); if (bad) { URL.revokeObjectURL(url); setNotice(bad); return; }
       dropSound(); a.onerror = null; a.onended = () => setSoundPlaying(false);
-      soundEl.current = a; soundUrl.current = url; setSound(f.name); setMic(false);
+      soundEl.current = a; soundUrl.current = url; setSound(p.sound.title); setPicked(p); setMic(false);
       setNotice("Son ajouté : il démarrera avec l’enregistrement. Micro coupé pour éviter l’écho.");
     };
     a.onerror = () => { URL.revokeObjectURL(url); setNotice("Ce son ne peut pas être lu sur cet appareil. Essayez un fichier MP3 ou M4A."); };
     a.src = url;
-  }
-  function previewSound() {
-    const a = soundEl.current; if (!a) return;
-    if (soundPlaying) { a.pause(); setSoundPlaying(false); return; }
-    a.currentTime = 0; void audioCtx.current?.resume();
-    void a.play().then(() => setSoundPlaying(true)).catch(() => setNotice("Lecture du son impossible sur cet appareil."));
   }
   /** Mélange le son choisi (et le micro s'il est allumé) dans la piste audio de la vidéo. Renvoie faux si l'appareil ne le permet pas. */
   function mixSound(out: MediaStream, cam: MediaStream): boolean {
@@ -345,7 +339,7 @@ export function CameraStudio() {
   function startRecording() {
     const c = canvas.current; if (!c || !stream || !ready) return;
     if (typeof MediaRecorder === "undefined" || !c.captureStream) { setNotice("Enregistrement indisponible sur ce navigateur."); return; }
-    const out = c.captureStream(24); outputStream.current = out; if (!mixSound(out, stream) && mic) stream.getAudioTracks().forEach((t) => out.addTrack(t));
+    const out = c.captureStream(24); outputStream.current = out; const mixed = mixSound(out, stream); recordedCredit.current = mixed ? picked?.credit ?? null : null; if (!mixed && mic) stream.getAudioTracks().forEach((t) => out.addTrack(t));
     const mime = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
     try { const r = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 2_000_000 } : undefined); chunks.current = [];
       let bytes = 0;
@@ -383,7 +377,7 @@ export function CameraStudio() {
   async function toEditor(blob: Blob, kind: "image" | "video", nameHint?: string) {
     if (!user) return; const id = crypto.randomUUID(); const ext = cameraFileExtension(blob.type);
     const file = new File([blob], nameHint ?? `panu-${Date.now()}.${ext}`, { type: blob.type });
-    try { await saveDraft({ id, userId: user.id, kind: kind === "image" ? "photos" : "video", title: "", text: "", files: [file], updatedAt: Date.now() });
+    try { await saveDraft({ id, userId: user.id, kind: kind === "image" ? "photos" : "video", title: "", text: kind === "video" && !nameHint ? recordedCredit.current ?? "" : "", files: [file], updatedAt: Date.now() });
       if (kind === "image") void navigate({ to: "/creer/publier", search: { mode: "photo", draft: id } }); else void navigate({ to: "/creer/video", search: { draft: id } });
     } catch (e) { setNotice(e instanceof Error ? e.message : "Brouillon non enregistré."); }
   }
@@ -535,16 +529,7 @@ export function CameraStudio() {
         </div>
       ) : null}
       {sheet === "son" ? (
-        <div className={sheetBox} role="dialog" aria-label="Ajouter un son">
-          {sheetHead("Ajouter un son")}
-          {sound ? <p className="mb-3 truncate rounded-lg bg-muted px-3 py-2 text-sm font-semibold" data-testid="son-choisi">{sound}</p> : null}
-          <div className="flex flex-wrap gap-2">
-            <label className={`${chip(!sound)} flex cursor-pointer items-center gap-2`}><Music className="size-4" />{sound ? "Changer de son" : "Choisir un son sur ce téléphone"}<input type="file" aria-label="Fichier du son" accept="audio/*,.mp3,.wav,.m4a,.aac" className="hidden" onChange={pickSound} /></label>
-            {sound ? <button type="button" className={chip(false)} onClick={previewSound}>{soundPlaying ? "Arrêter l’écoute" : "Écouter"}</button> : null}
-            {sound ? <button type="button" className={chip(false)} onClick={dropSound}>Retirer le son</button> : null}
-          </div>
-          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">MP3, WAV, M4A ou AAC, 15 Mo et 5 minutes au maximum. Le son démarre avec l’enregistrement et reste dans la vidéo. Le micro est coupé pour éviter l’écho : rallumez-le pour garder aussi votre voix. N’utilisez qu’un son dont vous avez les droits.</p>
-        </div>
+        <SoundLibrary initial={picked} onClose={(p) => { setSheet(null); if (!p) { if (picked) dropSound(); } else if (p !== picked) applySound(p); }} />
       ) : null}
       {sheet === "disposition" ? (
         <div className={sheetBox} role="dialog" aria-label="Disposition">

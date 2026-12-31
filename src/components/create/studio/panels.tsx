@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ImagePlus, Mic, Play, Plus, Scissors, Search, Square, Star, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Mic, Music2, Play, Plus, Scissors, Search, Square, Star, Trash2, Upload } from "lucide-react";
 
 import {
   ANIM_LABELS, FONT_LABELS, LOOP_LABELS, NO_MOTION, TEXT_ONLY_ANIMS, trackEnd,
@@ -315,13 +315,15 @@ function SfxGroup({ disabled, onAdd }: { disabled: boolean; onAdd: (id: string) 
 }
 
 export function AudioPanel({
-  tracks, current, total, advanced, recording, muteWhileRecording, canSplit, time, onAddSfx, onSfxSeconds,
+  tracks, current, total, advanced, recording, muteWhileRecording, canSplit, time, onAddSfx, onSfxSeconds, onLibrary,
   onPick, onImport, onPatch, onSplit, onDelete, onRecord, onStopRecord, onMuteWhileRecording,
 }: {
   /** Position du curseur (points de volume) et ajout d'un son de la bibliothèque PANU. */
   time?: number; onAddSfx?: (id: string) => void;
   /** Refabrique l'effet sonore choisi à la durée voulue. */
   onSfxSeconds?: (seconds: number) => void;
+  /** Ouvre la bibliothèque musicale PANU (sons publiés, favoris, sons personnels). */
+  onLibrary?: () => void;
   tracks: AudioTrack[]; current: AudioTrack | null; total: number; advanced: boolean; recording: boolean; muteWhileRecording: boolean; canSplit: boolean;
   onPick: (id: string) => void; onImport: () => void; onPatch: (patch: Partial<AudioTrack>, tag?: string) => void; onSplit: () => void; onDelete: () => void;
   onRecord: () => void; onStopRecord: () => void; onMuteWhileRecording: (v: boolean) => void;
@@ -331,6 +333,7 @@ export function AudioPanel({
   return (
     <>
       <div className="flex flex-wrap gap-2">
+        {onLibrary ? <Chip disabled={recording} onClick={onLibrary}><Music2 className="mr-1 inline size-4" />Ajouter un son</Chip> : null}
         <Chip disabled={recording} onClick={onImport}><Plus className="mr-1 inline size-4" />Importer un son de mon téléphone</Chip>
         {recording
           ? <Chip active onClick={onStopRecord}><Square className="mr-1 inline size-4" fill="currentColor" />Arrêter l'enregistrement</Chip>

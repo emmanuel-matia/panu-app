@@ -42,6 +42,7 @@ import { takeStudioHandoff } from "@/lib/studio-handoff";
 import { TemplatePanel, TemplateStart } from "./studio/EffectPanels";
 import { FxLibrary } from "./studio/FxLibrary";
 import { DrawnMaskGroup, FollowGroup, MaskStage, MotionPanel, RhythmPanel, SpeedPanel, TrackingPanel, VideoTracksPanel, type Busy, type MaskMode } from "./studio/MotionPanels";
+import { SoundLibrary } from "./sound/SoundLibrary";
 import { AudioPanel, CoverPanel, LayerPanel, StickerPanel, TextPanel } from "./studio/panels";
 import { Timeline, type Pick, type RowId } from "./studio/Timeline";
 import { Chip, clock, Range, ValuePoints } from "./studio/ui";
@@ -221,6 +222,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
   const layerInput = useRef<HTMLInputElement>(null);
   const layerWidth = useRef(0.45);
   const audioInput = useRef<HTMLInputElement>(null);
+  const [soundLibrary, setSoundLibrary] = useState(false);
   const coverInput = useRef<HTMLInputElement>(null);
   const drag = useRef<{ type: "overlay" | "layer"; id: string; dx: number; dy: number; sx: number; sy: number } | null>(null);
   const grip = useRef<{ cx: number; cy: number; d0: number; base: number } | null>(null);
@@ -702,7 +704,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     }
   }
 
-  async function addSound(file: File, kind: AudioTrack["kind"], at: number, sfx?: { id: string; label: string }) {
+  async function addSound(file: File, kind: AudioTrack["kind"], at: number, sfx?: { id: string; label: string }, label?: string) {
     if (!file.type.startsWith("audio/") && !file.type.startsWith("video/webm")) {
       setError("Choisissez un fichier audio (MP3, M4A, WAV…).");
       return;
@@ -712,7 +714,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
     const info = await readAudioInfo(file);
     if (info.peaks) setPeaks((p) => ({ ...p, [url]: info.peaks! }));
     const tr: AudioTrack = {
-      id: crypto.randomUUID(), kind, src: url, name: kind === "voix" ? "Voix off" : sfx?.label ?? file.name, at, volume: kind === "voix" ? 1 : 0.8, effect: "aucun", ...(sfx ? { sfx: sfx.id } : {}),
+      id: crypto.randomUUID(), kind, src: url, name: kind === "voix" ? "Voix off" : sfx?.label ?? label ?? file.name, at, volume: kind === "voix" ? 1 : 0.8, effect: "aucun", ...(sfx ? { sfx: sfx.id } : {}),
       ...(info.duration ? { duration: info.duration, length: Math.max(MIN_CLIP, Math.min(info.duration, Math.max(MIN_CLIP, total - at))) } : {}),
     };
     apply((p) => ({ ...p, tracks: [...p.tracks, tr] }));
@@ -1450,6 +1452,9 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
       {pickFiles}
       <input ref={layerInput} type="file" accept="video/*,image/*" multiple hidden aria-label="Importer une superposition" onChange={(e) => void addLayers(e)} />
       <input ref={audioInput} type="file" accept="audio/*" hidden aria-label="Importer un son" onChange={addAudio} />
+      {soundLibrary ? (
+        <SoundLibrary initial={null} onClose={(p) => { setSoundLibrary(false); if (p) void addSound(p.file, "musique", Math.min(time, Math.max(0, total - 1)), undefined, p.sound.title); }} />
+      ) : null}
       <input ref={coverInput} type="file" accept="image/*" hidden aria-label="Importer une photo de couverture"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -1878,7 +1883,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
 
             {tool === "audio" ? (
               <AudioPanel
-                tracks={project.tracks} current={track} total={total} advanced={advanced} recording={recording} muteWhileRecording={muteRec} canSplit={canSplit} time={time} onAddSfx={addSfx} onSfxSeconds={setSfxSeconds}
+                tracks={project.tracks} current={track} total={total} advanced={advanced} recording={recording} muteWhileRecording={muteRec} canSplit={canSplit} time={time} onAddSfx={addSfx} onSfxSeconds={setSfxSeconds} onLibrary={() => { stopPlayback(); setSoundLibrary(true); }}
                 onPick={(id) => setPick({ type: "track", id })} onImport={() => audioInput.current?.click()}
                 onPatch={(patch, tag) => track && patchTrack(track.id, patch, tag)} onSplit={splitSelection} onDelete={deleteSelection}
                 onRecord={() => void startVoice()} onStopRecord={() => engineRef.current?.stop()} onMuteWhileRecording={setMuteRec}

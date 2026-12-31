@@ -1,3 +1,9 @@
+# Bibliothèque musicale « Ajouter un son » (31 déc., nuit)
+- [x] Depuis la caméra et depuis l'outil Audio du Studio : onglets Pour toi / Favoris / Illimité / Tes sons, recherche, écoute, favoris, sélection, barre du son actuel (Découper, Favoris, Supprimer avec confirmation), import d'un son local, extraction du son d'une vidéo, découpage sur forme d'onde. Essayé à l'écran (485 et 390 px) : 12 sons recommandés et 24 au catalogue (tous réellement publiés), favori retrouvé après rechargement puis retiré, son de 6 s réellement extrait d'une vidéo, extrait de 3 s découpé, son présent dans la vidéo filmée (caméra simulée), son publié posé comme piste du Studio.
+- [ ] Sons personnels (« Tes sons ») gardés sur l'appareil, rattachés au compte : ils ne suivent pas le membre sur un autre téléphone. Les synchroniser demanderait une nouvelle table et du stockage — à autoriser par le fondateur.
+- [ ] Non essayé : vrai téléphone Android (sélecteurs de fichiers, extraction d'une longue vidéo, mémoire), export d'un montage avec un son de la bibliothèque, vidéo MOV d'iPhone.
+- [ ] Limites : la moitié des sons publiés n'ont ni pochette ni durée enregistrée (la durée s'affiche à l'écoute) ; « Pour toi » suit le classement des tendances, pas les goûts de chaque membre ; vidéo source de 100 Mo au plus, son extrait de 5 minutes au plus ; l'ancien bloc « Ajouter un son » des écrans de publication (`AudioImport`) n'est pas remplacé.
+
 # PANU Studio — phase 2 moteur (31 déc.)
 - [x] Inventaire réutilisé ; moteur Canvas 2D / Web Audio / MediaRecorder conservé, aucun écran supplémentaire, aucune migration ni service payant. Les listes CURRENT_* gardent les commandes actuelles : nouvelle connexion générale aux écrans non commencée.
 - [x] Bibliothèque professionnelle : index des 15 familles demandées, 102 effets conservés et 7 rendus supplémentaires. Paramètres et rendu utilisés par le même moteur (pas par une seconde application).

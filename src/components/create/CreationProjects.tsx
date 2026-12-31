@@ -19,7 +19,7 @@ export function useCreationProjects() {
     if (!userId) return;
     let alive = true;
     void listDrafts(userId)
-      .then((list) => alive && setRows(list.filter((row) => row.kind !== "modele")))
+      .then((list) => alive && setRows(list.filter((row) => row.kind !== "modele" && row.kind !== "son")))
       .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : "Projets indisponibles."))
       .finally(() => alive && setLoading(false));
     return () => {
