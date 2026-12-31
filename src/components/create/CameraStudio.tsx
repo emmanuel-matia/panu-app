@@ -4,7 +4,7 @@ import { Camera, ChevronDown, Grid3x3, Image as ImageIcon, LayoutGrid, Mic, MicO
 import { saveWithNotice } from "@/lib/download-file";
 import { ActionButton } from "@/components/common/ActionButton";
 import { resolveMime, validateImageFile } from "@/lib/media-rules";
-import { resolveVideoMime, validateVideoFile, VIDEO_MAX_BYTES } from "@/lib/video-rules";
+import { baseMime, checkPublishVideo, resolveVideoMime, validateVideoFile, VIDEO_MAX_BYTES } from "@/lib/video-rules";
 import { useAuth } from "@/hooks/useAuth";
 import { saveDraft } from "@/lib/create-drafts";
 import { CAMERA_EFFECTS, cameraFrameSize, cameraFileExtension, recordingCanStop, captureLimitSeconds, chromaAlpha, facePose, toCanvas, EFFECT_CATEGORIES, effectsFor, cameraVideoConstraints, cameraFit, zoomCrop, quickFxIds, prompterSpeed, LAYOUT_FX, DIGITAL_ZOOM_MAX, type CameraEffect, type CaptureMode, type EffectCategory } from "@/lib/camera-effects-rules";
@@ -376,15 +376,19 @@ export function CameraStudio() {
   }
   async function toEditor(blob: Blob, kind: "image" | "video", nameHint?: string) {
     if (!user) return; const id = crypto.randomUUID(); const ext = cameraFileExtension(blob.type);
-    const file = new File([blob], nameHint ?? `panu-${Date.now()}.${ext}`, { type: blob.type });
+    // Le type d'un enregistrement porte ses codecs (« video/webm;codecs=vp9,opus ») : le fichier garde le type simple.
+    const type = kind === "video" ? (resolveVideoMime({ type: blob.type, ...(nameHint ? { name: nameHint } : {}) }) ?? baseMime(blob.type)) : blob.type;
+    const file = new File([blob], nameHint ?? `panu-${Date.now()}.${ext}`, { type });
     try { await saveDraft({ id, userId: user.id, kind: kind === "image" ? "photos" : "video", title: "", text: kind === "video" && !nameHint ? recordedCredit.current ?? "" : "", files: [file], updatedAt: Date.now() });
-      if (kind === "image") void navigate({ to: "/creer/publier", search: { mode: "photo", draft: id } }); else void navigate({ to: "/creer/video", search: { draft: id } });
+      if (kind === "image") void navigate({ to: "/creer/publier", search: { mode: "photo", draft: id } }); else void navigate({ to: "/creer/apercu", search: { draft: id } });
     } catch (e) { setNotice(e instanceof Error ? e.message : "Brouillon non enregistré."); }
   }
   function fromGallery(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
-    const mime = resolveVideoMime(f) ?? resolveMime(f); const kind = mime.startsWith("video/") ? "video" : "image";
-    const problem = kind === "video" ? validateVideoFile(f) : validateImageFile(f);
+    const asVideo = baseMime(f.type).startsWith("video/") || Boolean(resolveVideoMime(f));
+    const mime = asVideo ? (resolveVideoMime(f) ?? baseMime(f.type)) : resolveMime(f); const kind = asVideo ? "video" : "image";
+    const verdict = asVideo ? checkPublishVideo(f) : null;
+    const problem = verdict ? (verdict.ok ? null : verdict.error) : validateImageFile(f);
     if (problem) { setNotice(problem); return; }
     const probe = kind === "video" ? document.createElement("video") : new Image(); const url = URL.createObjectURL(f);
     const cleanup = () => { URL.revokeObjectURL(url); probe.removeAttribute("src"); };
@@ -421,7 +425,7 @@ export function CameraStudio() {
         <ActionButton variant="ghost" className="h-auto min-h-12 whitespace-normal rounded-lg border border-border px-3 py-3 text-sm font-semibold" onClick={download}>Enregistrer sur le téléphone</ActionButton>
         <ActionButton variant="ghost" className="h-auto min-h-12 whitespace-normal rounded-lg border border-border px-3 py-3 text-sm font-semibold" onClick={() => void share()}>Partager (WhatsApp, Facebook…)</ActionButton>
         <ActionButton variant="ghost" className="h-auto min-h-12 whitespace-normal rounded-lg border border-border px-3 py-3 text-sm font-semibold" onClick={toStudio}>Ouvrir dans le Studio de montage</ActionButton>
-        <ActionButton variant="ghost" className="col-span-2 h-auto min-h-12 whitespace-normal rounded-lg bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground sm:col-span-1" onClick={() => void toEditor(result.blob, result.kind)}>Modifier et publier</ActionButton>
+        <ActionButton variant="ghost" className="col-span-2 h-auto min-h-12 whitespace-normal rounded-lg bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground sm:col-span-1" onClick={() => void toEditor(result.blob, result.kind)}>Suivant</ActionButton>
       </div>
     </div>
   );

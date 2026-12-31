@@ -118,7 +118,7 @@ export function assistantPlacement(pathname: string, tab?: string): { visible: b
   let context: AssistantContext = "general";
   if (path === "/") context = "accueil";
   else if (under(path, "/communication") || under(path, "/messages")) context = tab === "appels" || path.endsWith("/parametres") ? "appels" : "messages";
-  else if (under(path, "/creer/publication") || under(path, "/creer/publier") || under(path, "/p/")) context = "publications";
+  else if (under(path, "/creer/publication") || under(path, "/creer/publier") || under(path, "/creer/apercu") || under(path, "/p/")) context = "publications";
   else if (under(path, "/creer") || under(path, "/magic") || under(path, "/modeles")) context = "videos";
   else if (under(path, "/profil") || path.startsWith("/@")) context = "profil";
   else if (under(path, "/sport")) context = "sport";

@@ -31,7 +31,7 @@ export function modeAccepts(mode: PublishMode, kind: HubMediaKind): boolean {
   return mode === "story";
 }
 
-/** Reprend les limites existantes : 50 Mo en vidéo, 15 Mo en photo, 30 Mo en story. */
+/** Reprend les limites existantes : 200 Mo en vidéo, 15 Mo en photo, 30 Mo en story. */
 export function validateHubFile(mode: PublishMode, file: FileLike): string | null {
   if (mode === "video") return validateVideoFile(file);
   if (mode === "photo") return validateImageFile(file);

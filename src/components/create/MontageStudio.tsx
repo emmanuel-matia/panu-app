@@ -1344,6 +1344,8 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
       const coverFile = coverBlob ? new File([coverBlob], "couverture.jpg", { type: "image/jpeg" }) : null;
       await saveDraft({ id, userId, kind: "video", title: title.trim() || (project.cover?.title.trim() ?? ""), text: "", files: coverFile ? [file, coverFile] : [file], updatedAt: Date.now() });
       setExp({ step: "done", id, file });
+      // La vidéo est terminée : on passe à l'aperçu de publication, jamais de retour au montage.
+      void navigate({ to: "/creer/apercu", search: { draft: id } });
     } catch (e) {
       setExp({ step: "error", message: e instanceof Error ? e.message : "L'export a échoué." });
     } finally {
@@ -2073,7 +2075,7 @@ export function MontageStudio({ projectId, templateId, entry, entryFx }: {
               <>
                 <h2 className="text-lg font-bold">Vidéo exportée</h2>
                 <p className="text-sm text-muted-foreground">{(exp.file.size / 1048576).toFixed(1)} Mo · {size.w} × {size.h}. Elle est gardée dans vos brouillons sur ce téléphone.</p>
-                <button type="button" onClick={() => void navigate({ to: "/creer/video", search: { draft: exp.id } })} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground"><Send className="size-4" /> Publier sur PANU</button>
+                <button type="button" onClick={() => void navigate({ to: "/creer/apercu", search: { draft: exp.id } })} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground"><Send className="size-4" /> Publier sur PANU</button>
                 <button type="button" disabled={saving} onClick={() => { setSaving(true); void saveWithNotice(exp.file, `panu-${Date.now()}.${exp.file.name.split(".").pop() || "mp4"}`).finally(() => setSaving(false)); }} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-muted text-sm font-semibold disabled:opacity-60"><Download className="size-4" /> {saving ? "Enregistrement…" : "Enregistrer sur le téléphone"}</button>
                 <button type="button" onClick={() => setExp(null)} className="min-h-11 w-full rounded-full text-sm font-semibold text-muted-foreground">Revenir au montage</button>
               </>

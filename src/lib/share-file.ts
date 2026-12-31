@@ -43,3 +43,21 @@ export async function sendFileTo(target: FileTarget, file: File, title: string):
   window.open(UPLOAD_PAGES[target], "_blank", "noopener,noreferrer");
   return { route: "download" };
 }
+
+
+/** Remet le fichier au partage du téléphone, où le membre choisit l'application (WhatsApp, Facebook…). À appeler depuis un appui. */
+export async function sendFileAnywhere(file: File, title: string): Promise<"sent" | "cancelled" | "unsupported"> {
+  const shell = nativeShell();
+  if (shell?.shareFileBegin && shell.shareFileAppend && shell.shareFileSend) {
+    await shell.shareFileBegin({ name: file.name });
+    const step = 384 * 1024;
+    for (let at = 0; at < file.size; at += step) await shell.shareFileAppend({ data: await base64(file.slice(at, at + step)) });
+    const done = await shell.shareFileSend({ mime: file.type || "video/mp4", target: "any", title });
+    return done.opened ? "sent" : "cancelled";
+  }
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title }); return "sent"; }
+    catch (e) { if (e instanceof DOMException && e.name === "AbortError") return "cancelled"; }
+  }
+  return "unsupported";
+}

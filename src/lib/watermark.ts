@@ -68,7 +68,7 @@ export async function watermarkImage(blob: Blob): Promise<Blob> {
  * Vidéo filigranée : la vidéo est relue une fois en temps réel et réenregistrée avec le logo incrusté,
  * à ses dimensions d'origine. PANU doit rester à l'écran pendant l'opération.
  */
-export async function watermarkVideo(blob: Blob, onProgress?: (ratio: number) => void): Promise<Blob> {
+export async function watermarkVideo(blob: Blob, onProgress?: (ratio: number) => void, mark = true): Promise<Blob> {
   const mime = typeof MediaRecorder === "undefined" ? null : pickRecorderMime((m) => MediaRecorder.isTypeSupported(m));
   if (!mime) throw new Error("Votre navigateur ne permet pas d'incruster le filigrane PANU dans une vidéo.");
   const url = URL.createObjectURL(blob);
@@ -100,7 +100,7 @@ export async function watermarkVideo(blob: Blob, onProgress?: (ratio: number) =>
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const paint = () => {
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      drawWatermark(ctx, canvas.width, canvas.height, img);
+      if (mark) drawWatermark(ctx, canvas.width, canvas.height, img);
     };
     paint();
     recorder.start(500);
@@ -131,4 +131,9 @@ export async function watermarkVideo(blob: Blob, onProgress?: (ratio: number) =>
     URL.revokeObjectURL(url);
     void ac.close().catch(() => undefined);
   }
+}
+
+/** Conversion vers un format de publication (MP4 ou WebM) : même relecture en temps réel, sans logo ajouté, image et son gardés ensemble. */
+export function convertVideoForPublish(blob: Blob, onProgress?: (ratio: number) => void): Promise<Blob> {
+  return watermarkVideo(blob, onProgress, false);
 }

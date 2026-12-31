@@ -1,6 +1,7 @@
 /** Règles du studio vidéo PANU, sans dépendance au navigateur ni au serveur. */
 
-export const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+/** Poids maximal d'une vidéo publiée : celui du stockage PANU. */
+export const VIDEO_MAX_BYTES = 200 * 1024 * 1024;
 export const VIDEO_MIME_TYPES = [
   "video/mp4",
   "video/webm",
@@ -40,11 +41,41 @@ export function videoJobProvider(externalId: string): VideoJobProvider {
 }
 
 /** Type MIME effectif : certains téléphones n'en fournissent pas, on se fie alors à l'extension. */
+export function baseMime(type: string): string {
+  return (type.split(";")[0] ?? "").trim().toLowerCase();
+}
+
+/**
+ * Type MIME de publication. Le type annoncé par un enregistreur porte souvent ses codecs
+ * (« video/webm;codecs=vp9,opus ») : seule la partie avant le « ; » compte.
+ * Certains téléphones n'en fournissent pas, on se fie alors à l'extension.
+ */
 export function resolveVideoMime(file: { type: string; name?: string }): string | null {
-  if ((VIDEO_MIME_TYPES as readonly string[]).includes(file.type)) return file.type;
+  const type = baseMime(file.type);
+  if ((VIDEO_MIME_TYPES as readonly string[]).includes(type)) return type;
+  if (type === "video/x-m4v") return "video/mp4";
   const ext = file.name?.split(".").pop()?.toLowerCase() ?? "";
-  if (!file.type || file.type === "application/octet-stream") return VIDEO_EXTENSIONS[ext] ?? null;
+  if (!type || type === "application/octet-stream") return VIDEO_EXTENSIONS[ext] ?? null;
   return null;
+}
+
+/** Conteneurs vidéo que PANU ne publie pas tels quels : ils sont convertis sur l'appareil avant l'envoi. */
+const CONVERTIBLE_EXTENSIONS = ["mkv", "3gp", "3g2", "avi", "mpg", "mpeg", "wmv", "flv", "ts"];
+export type PublishCheck = { ok: true; mime: string | null } | { ok: false; error: string };
+
+/**
+ * Contrôle d'une vidéo à publier. `mime` nul = vidéo reconnue mais dans un conteneur à convertir
+ * (la conversion se fait automatiquement avant l'envoi).
+ */
+export function checkPublishVideo(file: { type: string; size: number; name?: string }): PublishCheck {
+  if (file.size === 0) return { ok: false, error: "Ce fichier est vide." };
+  if (file.size > VIDEO_MAX_BYTES) return { ok: false, error: "Vidéo trop lourde : 200 Mo maximum." };
+  const mime = resolveVideoMime(file);
+  if (mime) return { ok: true, mime };
+  const type = baseMime(file.type);
+  const ext = file.name?.split(".").pop()?.toLowerCase() ?? "";
+  if (type.startsWith("video/") || ((!type || type === "application/octet-stream") && CONVERTIBLE_EXTENSIONS.includes(ext))) return { ok: true, mime: null };
+  return { ok: false, error: "Ce fichier n'est pas une vidéo." };
 }
 
 /** Retourne un message d'erreur, ou null si le fichier est accepté. */
@@ -53,7 +84,7 @@ export function validateVideoFile(file: { type: string; size: number; name?: str
     return "Format non pris en charge. Utilisez une vidéo MP4, WebM ou MOV.";
   }
   if (file.size === 0) return "Ce fichier est vide.";
-  if (file.size > VIDEO_MAX_BYTES) return "Vidéo trop lourde : 50 Mo maximum.";
+  if (file.size > VIDEO_MAX_BYTES) return "Vidéo trop lourde : 200 Mo maximum.";
   return null;
 }
 

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  checkPublishVideo,
   clampTrim,
+  resolveVideoMime,
   validateAiPrompt,
   validateVideoFile,
   validateVideoPostFields,
@@ -12,17 +14,40 @@ import {
 const MB = 1024 * 1024;
 
 describe("validateVideoFile", () => {
-  it("accepte une vidéo MP4 de 50 Mo", () => {
-    expect(validateVideoFile({ type: "video/mp4", size: 50 * MB })).toBeNull();
+  it("accepte une vidéo MP4 de 200 Mo", () => {
+    expect(validateVideoFile({ type: "video/mp4", size: 200 * MB })).toBeNull();
   });
-  it("refuse une vidéo de plus de 50 Mo", () => {
-    expect(validateVideoFile({ type: "video/mp4", size: 50 * MB + 1 })).toMatch(/50 Mo/);
+  it("refuse une vidéo de plus de 200 Mo", () => {
+    expect(validateVideoFile({ type: "video/mp4", size: 200 * MB + 1 })).toMatch(/200 Mo/);
+  });
+  it("accepte une vidéo enregistrée par la caméra PANU, dont le type porte ses codecs", () => {
+    expect(validateVideoFile({ type: "video/webm;codecs=vp9,opus", size: MB, name: "panu-1.webm" })).toBeNull();
+    expect(validateVideoFile({ type: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", size: MB })).toBeNull();
+    expect(resolveVideoMime({ type: "video/webm;codecs=vp9,opus" })).toBe("video/webm");
+    expect(resolveVideoMime({ type: "video/mp4; codecs=avc1" })).toBe("video/mp4");
   });
   it("refuse une image", () => {
     expect(validateVideoFile({ type: "image/png", size: MB })).toMatch(/Format/);
   });
   it("accepte un .mov sans type MIME (certains téléphones)", () => {
     expect(validateVideoFile({ type: "", size: MB, name: "clip.MOV" })).toBeNull();
+  });
+});
+
+describe("checkPublishVideo", () => {
+  it("publie telle quelle une vidéo MP4, WebM ou MOV", () => {
+    expect(checkPublishVideo({ type: "video/webm;codecs=vp8,opus", size: MB })).toEqual({ ok: true, mime: "video/webm" });
+    expect(checkPublishVideo({ type: "", size: MB, name: "clip.mov" })).toEqual({ ok: true, mime: "video/quicktime" });
+  });
+  it("accepte une vidéo d'un autre conteneur, à convertir avant l'envoi", () => {
+    expect(checkPublishVideo({ type: "video/x-matroska;codecs=avc1", size: MB })).toEqual({ ok: true, mime: null });
+    expect(checkPublishVideo({ type: "video/3gpp", size: MB })).toEqual({ ok: true, mime: null });
+    expect(checkPublishVideo({ type: "", size: MB, name: "film.MKV" })).toEqual({ ok: true, mime: null });
+  });
+  it("refuse un fichier qui n'est pas une vidéo, un fichier vide ou trop lourd", () => {
+    expect(checkPublishVideo({ type: "image/png", size: MB }).ok).toBe(false);
+    expect(checkPublishVideo({ type: "video/mp4", size: 0 }).ok).toBe(false);
+    expect(checkPublishVideo({ type: "video/mp4", size: 200 * MB + 1 }).ok).toBe(false);
   });
 });
 

@@ -10,9 +10,9 @@ describe("écran unifié de publication", () => {
     expect(parsePublishMode(undefined)).toBe("video");
   });
 
-  it("garde les limites existantes : 50 Mo vidéo, 15 Mo photo, 30 Mo story", () => {
-    expect(validateHubFile("video", { type: "video/mp4", size: 50 * MB })).toBeNull();
-    expect(validateHubFile("video", { type: "video/mp4", size: 50 * MB + 1 })).not.toBeNull();
+  it("garde les limites existantes : 200 Mo vidéo, 15 Mo photo, 30 Mo story", () => {
+    expect(validateHubFile("video", { type: "video/mp4", size: 200 * MB })).toBeNull();
+    expect(validateHubFile("video", { type: "video/mp4", size: 200 * MB + 1 })).not.toBeNull();
     expect(validateHubFile("photo", { type: "image/jpeg", size: 15 * MB })).toBeNull();
     expect(validateHubFile("photo", { type: "image/jpeg", size: 15 * MB + 1 })).not.toBeNull();
     expect(validateHubFile("photo", { type: "video/mp4", size: MB })).not.toBeNull();

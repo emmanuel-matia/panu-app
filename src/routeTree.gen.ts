@@ -62,6 +62,7 @@ import { Route as SportIndexRouteImport } from './routes/sport.index'
 import { Route as SportMatchIdRouteImport } from './routes/sport.$matchId'
 import { Route as StoryStoryIdRouteImport } from './routes/story.$storyId'
 import { Route as AuthenticatedCommunicationParametresRouteImport } from './routes/_authenticated/communication_.parametres'
+import { Route as AuthenticatedCreerApercuRouteImport } from './routes/_authenticated/creer_.apercu'
 import { Route as AuthenticatedCreerCameraRouteImport } from './routes/_authenticated/creer_.camera'
 import { Route as AuthenticatedCreerMontageRouteImport } from './routes/_authenticated/creer_.montage'
 import { Route as AuthenticatedCreerPublicationRouteImport } from './routes/_authenticated/creer_.publication'
@@ -373,6 +374,12 @@ const AuthenticatedCommunicationParametresRoute =
     path: '/communication/parametres',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCreerApercuRoute =
+  AuthenticatedCreerApercuRouteImport.update({
+    id: '/creer_/apercu',
+    path: '/creer/apercu',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCreerCameraRoute =
   AuthenticatedCreerCameraRouteImport.update({
     id: '/creer_/camera',
@@ -652,6 +659,7 @@ export interface FileRoutesByFullPath {
   '/modeles/': typeof ModelesIndexRoute
   '/sport/': typeof SportIndexRoute
   '/communication/parametres': typeof AuthenticatedCommunicationParametresRoute
+  '/creer/apercu': typeof AuthenticatedCreerApercuRoute
   '/creer/camera': typeof AuthenticatedCreerCameraRoute
   '/creer/montage': typeof AuthenticatedCreerMontageRoute
   '/creer/publication': typeof AuthenticatedCreerPublicationRoute
@@ -746,6 +754,7 @@ export interface FileRoutesByTo {
   '/modeles': typeof ModelesIndexRoute
   '/sport': typeof SportIndexRoute
   '/communication/parametres': typeof AuthenticatedCommunicationParametresRoute
+  '/creer/apercu': typeof AuthenticatedCreerApercuRoute
   '/creer/camera': typeof AuthenticatedCreerCameraRoute
   '/creer/montage': typeof AuthenticatedCreerMontageRoute
   '/creer/publication': typeof AuthenticatedCreerPublicationRoute
@@ -842,6 +851,7 @@ export interface FileRoutesById {
   '/modeles/': typeof ModelesIndexRoute
   '/sport/': typeof SportIndexRoute
   '/_authenticated/communication_/parametres': typeof AuthenticatedCommunicationParametresRoute
+  '/_authenticated/creer_/apercu': typeof AuthenticatedCreerApercuRoute
   '/_authenticated/creer_/camera': typeof AuthenticatedCreerCameraRoute
   '/_authenticated/creer_/montage': typeof AuthenticatedCreerMontageRoute
   '/_authenticated/creer_/publication': typeof AuthenticatedCreerPublicationRoute
@@ -938,6 +948,7 @@ export interface FileRouteTypes {
     | '/modeles/'
     | '/sport/'
     | '/communication/parametres'
+    | '/creer/apercu'
     | '/creer/camera'
     | '/creer/montage'
     | '/creer/publication'
@@ -1032,6 +1043,7 @@ export interface FileRouteTypes {
     | '/modeles'
     | '/sport'
     | '/communication/parametres'
+    | '/creer/apercu'
     | '/creer/camera'
     | '/creer/montage'
     | '/creer/publication'
@@ -1127,6 +1139,7 @@ export interface FileRouteTypes {
     | '/modeles/'
     | '/sport/'
     | '/_authenticated/communication_/parametres'
+    | '/_authenticated/creer_/apercu'
     | '/_authenticated/creer_/camera'
     | '/_authenticated/creer_/montage'
     | '/_authenticated/creer_/publication'
@@ -1594,6 +1607,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCommunicationParametresRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/creer_/apercu': {
+      id: '/_authenticated/creer_/apercu'
+      path: '/creer/apercu'
+      fullPath: '/creer/apercu'
+      preLoaderRoute: typeof AuthenticatedCreerApercuRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/creer_/camera': {
       id: '/_authenticated/creer_/camera'
       path: '/creer/camera'
@@ -1898,6 +1918,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStudioLiveRoute: typeof AuthenticatedStudioLiveRoute
   AuthenticatedTableauDeBordRoute: typeof AuthenticatedTableauDeBordRoute
   AuthenticatedCommunicationParametresRoute: typeof AuthenticatedCommunicationParametresRoute
+  AuthenticatedCreerApercuRoute: typeof AuthenticatedCreerApercuRoute
   AuthenticatedCreerCameraRoute: typeof AuthenticatedCreerCameraRoute
   AuthenticatedCreerMontageRoute: typeof AuthenticatedCreerMontageRoute
   AuthenticatedCreerPublicationRoute: typeof AuthenticatedCreerPublicationRoute
@@ -1946,6 +1967,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTableauDeBordRoute: AuthenticatedTableauDeBordRoute,
   AuthenticatedCommunicationParametresRoute:
     AuthenticatedCommunicationParametresRoute,
+  AuthenticatedCreerApercuRoute: AuthenticatedCreerApercuRoute,
   AuthenticatedCreerCameraRoute: AuthenticatedCreerCameraRoute,
   AuthenticatedCreerMontageRoute: AuthenticatedCreerMontageRoute,
   AuthenticatedCreerPublicationRoute: AuthenticatedCreerPublicationRoute,

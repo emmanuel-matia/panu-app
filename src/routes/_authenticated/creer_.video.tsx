@@ -471,7 +471,7 @@ function VideoStudioPage() {
                 <h2 className="mt-4 text-base font-semibold text-foreground">
                   {capture ? "Caméra du téléphone" : "Importer depuis votre téléphone"}
                 </h2>
-                <p className="mt-1 text-xs text-muted-foreground">MP4, WebM ou MOV · 50 Mo maximum</p>
+                <p className="mt-1 text-xs text-muted-foreground">MP4, WebM ou MOV · 200 Mo maximum</p>
                 <ActionButton className="mt-5" onClick={() => fileInput.current?.click()}>
                   Choisir une vidéo
                 </ActionButton>

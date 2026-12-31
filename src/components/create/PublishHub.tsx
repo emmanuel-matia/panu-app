@@ -220,12 +220,12 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
         const insert = await supabase.from("posts").insert({ ...common, kind: "image", title: "", video_path: stored });
         if (insert.error) throw new Error("Publication non enregistrée. Réessayez.");
       } else if (plan.type === "video" && first) {
-        stored = await uploadVideo(first.file, resolveVideoMime(first.file) ?? "video/mp4");
-        setBusy("Enregistrement de la publication…");
-        const cover = await uploadVideoThumbnail(user.id, first.url, 0).catch(() => null);
-        const seconds = durations[first.id];
-        const insert = await supabase.from("posts").insert({ ...common, kind: "video", title: "", video_path: stored, cover_path: cover, allow_remix: settings.default_allow_remix, media_duration: seconds ? Math.round(seconds) : null });
-        if (insert.error) throw new Error("Publication non enregistrée. Réessayez.");
+        // Une vidéo seule est terminée : elle passe par l'écran Aperçu, commun à la caméra et au Studio.
+        const draft = currentDraft();
+        if (!draft) throw new Error("Choisissez un média à publier.");
+        await saveDraft(draft);
+        await navigate({ to: "/creer/apercu", search: { draft: draft.id } });
+        return;
       } else if (plan.type === "clip" && first) {
         // Plusieurs photos, ou un média accompagné d'un son : assemblage sur l'appareil.
         const isVideo = first.kind === "video";
@@ -393,7 +393,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
             {visible.length === 0
               ? "Les photos et vidéos que vous choisissez sur votre appareil s'affichent ici. "
               : ""}
-            {mode === "video" ? "MP4, WebM ou MOV · 50 Mo maximum." : mode === "photo" ? "JPG, PNG, WebP ou GIF · 15 Mo par photo. Plusieurs photos ou une photo avec un son deviennent un montage vidéo." : "Photo ou vidéo · 30 Mo maximum · visible 24 h."}
+            {mode === "video" ? "MP4, WebM ou MOV · 200 Mo maximum." : mode === "photo" ? "JPG, PNG, WebP ou GIF · 15 Mo par photo. Plusieurs photos ou une photo avec un son deviennent un montage vidéo." : "Photo ou vidéo · 30 Mo maximum · visible 24 h."}
           </p>
           <input ref={picker} type="file" accept={ACCEPT[mode]} multiple={mode === "photo" && multi} className="hidden" onChange={addFiles} />
         </section>

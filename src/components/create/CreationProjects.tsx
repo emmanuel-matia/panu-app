@@ -104,7 +104,7 @@ function ProjectLink({ draft, className, children }: { draft: CreationDraft; cla
     );
   }
   return draft.kind === "video" ? (
-    <Link to="/creer/video" search={{ draft: draft.id }} className={className}>
+    <Link to="/creer/apercu" search={{ draft: draft.id }} className={className}>
       {children}
     </Link>
   ) : (
