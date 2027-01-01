@@ -5,7 +5,7 @@ export const HOME_DESTINATIONS = [
   { to: "/", label: "Accueil" },
   { to: "/decouvrir", label: "Découvrir" },
   { to: "/modeles", label: "Modèles" },
-  { to: "/creer/publier", label: "Créer" },
+  { to: "/creer/camera", label: "Studio" },
   { to: "/live", label: "LIVE" },
   { to: "/profil", label: "Profil" },
 ] as const;
