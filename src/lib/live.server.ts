@@ -28,6 +28,12 @@ export async function recordLiveView(db: Awaited<ReturnType<typeof liveDb>>, str
  if(error) throw new Error('Vue du direct non enregistrée.');
  return {previousSeenAt:previous?.last_viewed_at??null};
 }
+/** Personnes qui ont suivi l'hôte depuis le début de ce direct (jamais le total du compte). */
+export async function newFollowersSince(db: Awaited<ReturnType<typeof liveDb>>, hostId: string, startedAt: string) {
+ const {count,error}=await db.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',hostId).gte('created_at',startedAt);
+ if(error) throw new Error('Nouveaux abonnés indisponibles.');
+ return count??0;
+}
 export async function cf(path: string, body?: unknown, method = 'POST') {
  const app=process.env['CF_REALTIME_APP_ID'], secret=process.env['CF_REALTIME_APP_SECRET'];
  if(!app || !secret) throw new Error('Service de diffusion non configuré.');

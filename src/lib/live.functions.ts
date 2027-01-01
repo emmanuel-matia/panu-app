@@ -22,13 +22,19 @@ export const startLive=createServerFn({method:'POST'}).middleware([requireSupaba
  if(data.streamId) {const {data:existing}=await db.from('live_streams').select('host_id,status,scheduled_at,ended_at').eq('id',data.streamId).single();if(!existing||existing.host_id!==context.userId)throw new Error('Direct non autorisé.');scheduled=Boolean(existing.scheduled_at&&!existing.ended_at);if(!scheduled)await ownStream(data.streamId,context.userId);}
  const now=new Date().toISOString();
  const values={title:data.title,description:data.description,category:data.category,cf_session_id:null,video_track:null,audio_track:null,last_heartbeat_at:now,status:'live',source_kind:data.sourceKind,...(scheduled?{scheduled_at:null,started_at:now,panel_open:true}:{}),...(data.coverPath?{cover_path:data.coverPath}:{})};
- const result=data.streamId?await db.from('live_streams').update(values).eq('id',data.streamId).eq('host_id',context.userId).select('id').single():await db.from('live_streams').insert({...values,host_id:context.userId}).select('id').single();
+ const result=data.streamId?await db.from('live_streams').update(values).eq('id',data.streamId).eq('host_id',context.userId).select('id,started_at').single():await db.from('live_streams').insert({...values,host_id:context.userId}).select('id,started_at').single();
  if(result.error || !result.data) throw new Error('Impossible d’enregistrer le direct.');
  const lk=await import('./livekit.server');const room=lk.liveRoomName(result.data.id);
  try{await lk.ensureRoom(room);}catch{await db.from('live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',result.data.id);throw new Error('Salle LiveKit indisponible. Réessayez.');}
  const token=await lk.mintToken({room,identity:context.userId,name:profile.display_name||profile.username||'Hôte PANU',grant:{publish:true,data:true}});
- const {data:saved}=await db.from('live_streams').select('started_at').eq('id',result.data.id).single();
- return {streamId:result.data.id,startedAt:saved?.started_at??now,url:lk.liveKitUrl(),token};
+ return {streamId:result.data.id,startedAt:result.data.started_at??now,url:lk.liveKitUrl(),token};
+});
+/** La miniature est envoyée après le démarrage, pour qu'une connexion lente ne retarde pas le direct. */
+export const setLiveCover=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>idInput.extend({coverPath:z.string().min(1).max(300)}).parse(i)).handler(async({data,context})=>{
+ if(!data.coverPath.startsWith(`${context.userId}/`)||data.coverPath.includes('..')) throw new Error('Miniature non autorisée.');
+ const {db}=await ownStream(data.streamId,context.userId);
+ const {error}=await db.from('live_streams').update({cover_path:data.coverPath}).eq('id',data.streamId).eq('host_id',context.userId);
+ if(error) throw new Error('Miniature non enregistrée.');return {ok:true};
 });
 export const liveHeartbeat=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((i:unknown)=>idInput.extend({status:z.enum(['live','paused'])}).parse(i)).handler(async({data,context})=>{
  const {db,stream}=await ownStream(data.streamId,context.userId); const counts=await audienceCounts(data.streamId);
@@ -50,14 +56,14 @@ export const joinLive=createServerFn({method:'POST'}).inputValidator((i:unknown)
  const {error}=await db.from('live_watch_sessions').insert({token_hash:await watchHash(token),stream_id:data.streamId,rtc_session_id:`lk-${crypto.randomUUID()}`,user_id:userId,visitor_session_id:visitor.id});if(error) throw new Error('Connexion non enregistrée.');
  const {recordLiveView}=await import('./live.server');const visit=await recordLiveView(db,data.streamId,userId,visitor.id);
  let name='Visiteur';let grant={publish:false,data:true,mic:true,camera:true};
- if(userId){const {data:p}=await db.from('profiles').select('display_name,username').eq('id',userId).single();name=p?.display_name||p?.username||'Membre PANU';
-  const {data:m}=await db.from('live_panel_members').select('status,muted_by_host,camera_off_by_host').eq('stream_id',data.streamId).eq('user_id',userId).maybeSingle();
+ if(userId){const [{data:p},{data:m}]=await Promise.all([db.from('profiles').select('display_name,username').eq('id',userId).single(),db.from('live_panel_members').select('status,muted_by_host,camera_off_by_host').eq('stream_id',data.streamId).eq('user_id',userId).maybeSingle()]);name=p?.display_name||p?.username||'Membre PANU';
   if(m&&['accepted','connected'].includes(m.status)) grant={publish:true,data:true,mic:!m.muted_by_host,camera:!m.camera_off_by_host};}
  const lk=await import('./livekit.server');
  // Arrival alert for everyone in the room: members only, sent by the server so nobody can forge one.
- if(userId){const {shouldAnnounceArrival,safeArrivalName}=await import('./live-rules');if(shouldAnnounceArrival(visit.previousSeenAt,Date.now())) await lk.roomBroadcast(lk.liveRoomName(data.streamId),{t:'arrival',key:userId,name:safeArrivalName(name)});}
+ const {shouldAnnounceArrival,safeArrivalName}=await import('./live-rules');
+ const announce=userId&&shouldAnnounceArrival(visit.previousSeenAt,Date.now())?lk.roomBroadcast(lk.liveRoomName(data.streamId),{t:'arrival',key:userId,name:safeArrivalName(name)}):Promise.resolve();
  // Spectators receive only; publishing is granted solely to accepted panel guests.
- const lkToken=await lk.mintToken({room:lk.liveRoomName(data.streamId),identity:userId??`v-${(await watchHash(token)).slice(0,20)}`,name,grant});
+ const [lkToken]=await Promise.all([lk.mintToken({room:lk.liveRoomName(data.streamId),identity:userId??`v-${(await watchHash(token)).slice(0,20)}`,name,grant}),announce]);
  return {watchToken:token,url:lk.liveKitUrl(),token:lkToken};
 });
 export const viewerPresence=createServerFn({method:'POST'}).inputValidator((i:unknown)=>watchInput.extend({leave:z.boolean().default(false),playing:z.boolean().default(true)}).parse(i)).handler(async({data})=>{

@@ -11,11 +11,12 @@ export const liveExperience = createServerFn({ method: 'GET' }).inputValidator((
   const { data: seats } = await db.from('live_panel_members').select('user_id,status').eq('stream_id', data.streamId).in('status', ['accepted', 'connected']).limit(10);
   const ids = [stream.host_id, ...(seats ?? []).map(s => s.user_id)];
   const { data: profiles } = await db.from('profiles').select('id,username,display_name,avatar_url').in('id', ids);
-  const { data: counts, error } = await db.rpc('live_social_counts', { _ids: ids });
+  const { newFollowersSince } = await import('./live.server');
+  const [{ data: counts, error }, newFollowers] = await Promise.all([db.rpc('live_social_counts', { _ids: ids }), newFollowersSince(db, stream.host_id, stream.started_at)]);
   if (error) throw new Error('Informations sociales indisponibles.');
   const { signStoragePaths } = await import('./supabase-public.server');
   const avatars = await signStoragePaths('avatars', (profiles ?? []).map(p => ({ path: p.avatar_url, ownerId: p.id })), 600, 256);
-  return { title:stream.title,description:stream.description,category:stream.category,startedAt:stream.started_at,layout: stream.presentation_mode as 'auto' | 'grid' | 'focus', focusId: stream.focus_user_id, hearts: Number(stream.hearts_total), open: stream.panel_open, people: (profiles ?? []).map(p => ({ id: p.id, username: p.username, name: p.display_name, avatarUrl: avatars.get(p.avatar_url ?? '') ?? null, followers: Number(counts?.find(c => c.user_id === p.id)?.followers ?? 0), host: p.id === stream.host_id, status: p.id === stream.host_id ? 'connected' : seats?.find(s => s.user_id === p.id)?.status ?? 'accepted' })) };
+  return { title:stream.title,description:stream.description,category:stream.category,startedAt:stream.started_at,layout: stream.presentation_mode as 'auto' | 'grid' | 'focus', focusId: stream.focus_user_id, hearts: Number(stream.hearts_total), newFollowers, open: stream.panel_open, people: (profiles ?? []).map(p => ({ id: p.id, username: p.username, name: p.display_name, avatarUrl: avatars.get(p.avatar_url ?? '') ?? null, followers: Number(counts?.find(c => c.user_id === p.id)?.followers ?? 0), host: p.id === stream.host_id, status: p.id === stream.host_id ? 'connected' : seats?.find(s => s.user_id === p.id)?.status ?? 'accepted' })) };
 });
 export const setLiveLayout = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => streamInput.extend({ layout: z.enum(['auto', 'grid', 'focus']), focusId: z.string().uuid().nullable().default(null) }).parse(i)).handler(async ({ data, context }) => {
   const { ownStream } = await import('./live.server'); const { db } = await ownStream(data.streamId, context.userId);

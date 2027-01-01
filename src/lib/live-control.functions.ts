@@ -16,9 +16,10 @@ export const readLiveControl = createServerFn({ method: 'GET' }).middleware([req
     db.from('public_engagement').select('id', { count: 'exact', head: true }).eq('target_kind', 'live').eq('target_id', data.streamId).eq('action', 'comment').is('hidden_at', null),
   ]);
   if (legacy.error || comments.error) throw new Error('Statistiques indisponibles.');
+  const { newFollowersSince } = await import('./live.server'); const newFollowers = await newFollowersSince(db, stream.host_id, details.started_at);
   const ids = [...new Set([...(moderators ?? []).map(m => m.user_id), ...(exclusions ?? []).flatMap(m => m.user_id ? [m.user_id] : [])])];
   const { data: profiles } = ids.length ? await db.from('profiles').select('id,username,display_name').in('id', ids) : { data: [] };
-  return { ...details, host: stream.host_id === context.userId, comments: (legacy.count ?? 0) + (comments.count ?? 0), moderators: (moderators ?? []).map(m => ({ id: m.user_id, name: profiles?.find(p => p.id === m.user_id)?.display_name ?? 'Membre PANU' })), exclusions: (exclusions ?? []).map(m => ({ key: m.subject_key, name: profiles?.find(p => p.id === m.user_id)?.display_name ?? 'Visiteur exclu' })) };
+  return { ...details, newFollowers, host: stream.host_id === context.userId, comments: (legacy.count ?? 0) + (comments.count ?? 0), moderators: (moderators ?? []).map(m => ({ id: m.user_id, name: profiles?.find(p => p.id === m.user_id)?.display_name ?? 'Membre PANU' })), exclusions: (exclusions ?? []).map(m => ({ key: m.subject_key, name: profiles?.find(p => p.id === m.user_id)?.display_name ?? 'Visiteur exclu' })) };
 });
 export const saveLiveDetails = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => liveDetailsSchema.extend({ streamId: z.string().uuid() }).parse(i)).handler(async ({ data, context }) => {
   const { ownStream } = await import('./live.server'); const { db } = await ownStream(data.streamId, context.userId);

@@ -7,6 +7,8 @@ import type { RoomMessage } from './useLiveRoom';
 export function useLiveExperience(streamId: string | null) {
   const qc = useQueryClient(); const read = useServerFn(liveExperience), send = useServerFn(sendLiveHearts), layout = useServerFn(setLiveLayout);
   const query = useQuery({ queryKey: ['live-experience', streamId], enabled: Boolean(streamId), queryFn: () => streamId ? read({ data: { streamId } }) : Promise.resolve(null), refetchInterval: 5000 });
+  /** Le total annoncé par le serveur est affiché tel quel : aucun rechargement par lot de J'aime. */
+  const setTotal = useCallback((total: number) => { qc.setQueryData<Awaited<ReturnType<typeof read>>>(['live-experience', streamId], old => old ? { ...old, hearts: Math.max(old.hearts, total) } : old); }, [qc, streamId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [hearts, setHearts] = useState<{ id: string; x: number; y: number }[]>([]);
   const [error, setError] = useState(''); const pending = useRef(0), inFlight = useRef(false);
   const retry = useRef<{ requestId: string; quantity: number } | null>(null);
@@ -18,9 +20,10 @@ export function useLiveExperience(streamId: string | null) {
   }, []);
   const receive = useCallback((m: RoomMessage, from: string | undefined) => {
     if (from !== undefined || !streamId) return;
-    if (acceptedHeartEvent(m, from)) { animate(m.quantity); void qc.invalidateQueries({ queryKey: ['live-experience', streamId] }); }
-    if (m.t === 'live-update' || m.t === 'live-comment') { void qc.invalidateQueries({ queryKey: ['live-experience', streamId] }); void qc.invalidateQueries({ queryKey: ['live-comments', streamId] }); }
-  }, [streamId, animate, qc]);
+    if (acceptedHeartEvent(m, from)) { animate(m.quantity); setTotal(m.total); }
+    if (m.t === 'live-update') { void qc.invalidateQueries({ queryKey: ['live-experience', streamId] }); void qc.invalidateQueries({ queryKey: ['live', streamId] }); }
+    if (m.t === 'live-update' || m.t === 'live-comment') void qc.invalidateQueries({ queryKey: ['live-comments', streamId] });
+  }, [streamId, animate, qc, setTotal]);
   useEffect(() => {
     pending.current = 0; retry.current = null;
     if (!streamId) return;
@@ -29,7 +32,7 @@ export function useLiveExperience(streamId: string | null) {
       const batch = retry.current ?? { requestId: crypto.randomUUID(), quantity: Math.min(50, pending.current) };
       if (!retry.current) pending.current -= batch.quantity;
       retry.current = batch; inFlight.current = true;
-      try { await send({ data: { streamId, ...batch } }); retry.current = null; setError(''); await query.refetch(); }
+      try { const sent = await send({ data: { streamId, ...batch } }); retry.current = null; setError(''); setTotal(sent.total); }
       catch (e) { setError(e instanceof Error ? e.message : 'Réactions non enregistrées.'); }
       finally { inFlight.current = false; }
     }, 2200);

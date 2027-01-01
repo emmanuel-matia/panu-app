@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Eye, Flag, Gift, Mic, MicOff, MoreHorizontal, Video, VideoOff, Radio, ShieldAlert, Smartphone, Users, Volume2, X } from "lucide-react";
+import { Eye, Flag, Gift, Mic, MicOff, MoreHorizontal, Video, VideoOff, Radio, ShieldAlert, SignalLow, Smartphone, Users, Volume2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import { LiveStage, LiveHearts } from './LiveStage';
 import { useLiveExperience } from '@/hooks/useLiveExperience';
 import { useDataMode } from '@/hooks/useDataMode';
 import { LiveChat } from "./LiveChat";
+import { liveNetNotice, rejoinDelay, shouldAutoRejoin } from "@/lib/live-network-rules";
 import { LiveGiftAnimation } from "./LiveGiftAnimation";
 import { giftShowDuration } from "@/lib/gifts-rules";
 
@@ -36,6 +37,8 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   const navigate = useNavigate();
   const watchToken = useRef<string | null>(null);
   const busy = useRef(false);
+  const attempts = useRef(0);
+  const rejoinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const presenceQueue = useRef(Promise.resolve());
   const [androidBrowser, setAndroidBrowser] = useState(false);
   const [play, setPlay] = useState<PlayState>("idle");
@@ -50,7 +53,8 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
     queryKey: ["live", id],
     queryFn: async () => (await publicLives({ data: { streamId: id } }))[0] ?? null,
     initialData: initial,
-    refetchInterval: 2_000,
+    // La fin du direct et les changements arrivent aussi par la salle : inutile d'interroger le serveur toutes les 2 s.
+    refetchInterval: 6_000,
   });
   const live = liveQuery.data ?? { ...initial, status: "ended" as const };
   const active = live.status !== "ended";
@@ -82,7 +86,22 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   useEffect(() => { if (!giftShow) return; const timer = setTimeout(() => setGiftShow(c => (c?.id === giftShow.id ? null : c)), giftShowDuration(shownGift)); return () => clearTimeout(timer); }, [giftShow, shownGift]);
   /** Tap = free heart, never a paid gift, never a wallet debit. */
   function tapHeart(x=88,y=72) { if (lkRoom.state !== 'connected') return; experience.tap(x,y); }
-  useEffect(() => { if (lkRoom.state === 'connected') setPlay(hostTile?.video || hostTile?.audio || dataMode==='max' ? 'playing' : 'connecting'); if (lkRoom.state === 'reconnecting') setPlay('connecting'); if (lkRoom.state === 'disconnected' && watchToken.current) { setPlay('error'); setError('Connexion au direct perdue. Touchez « Regarder » pour réessayer.'); } }, [lkRoom.state, hostTile?.video]);
+  /** Reprise automatique après une coupure complète, avec des attentes croissantes ; false = on laisse la main au spectateur. */
+  function scheduleRejoin() {
+    const delay = rejoinDelay(attempts.current); if (delay === null) return false;
+    if (rejoinTimer.current) clearTimeout(rejoinTimer.current);
+    rejoinTimer.current = setTimeout(() => { attempts.current += 1; void rewatch.current(true); }, delay);
+    return true;
+  }
+  useEffect(() => {
+    if (lkRoom.state === 'connected') { attempts.current = 0; setPlay(hostTile?.video || hostTile?.audio || dataMode==='max' ? 'playing' : 'connecting'); }
+    if (lkRoom.state === 'reconnecting') setPlay('connecting');
+    if (lkRoom.state === 'disconnected' && watchToken.current) {
+      void liveQuery.refetch();
+      if (shouldAutoRejoin(lkRoom.dropReason) && scheduleRejoin()) { setPlay('connecting'); setError(''); }
+      else { setPlay('error'); setError('Connexion au direct perdue. Touchez « Regarder » pour réessayer.'); }
+    }
+  }, [lkRoom.state, hostTile?.video, hostTile?.audio]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const staffQuery = useQuery({
     queryKey: ["my-staff-role", user?.id],
@@ -91,15 +110,17 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
   });
 
   function disconnect() {
+    if (rejoinTimer.current) { clearTimeout(rejoinTimer.current); rejoinTimer.current = null; }
     const token = watchToken.current;
     watchToken.current = null;
     if(token) void viewerPresence({data:{watchToken:token,leave:true}}).catch(()=>undefined);
     void lkRoom.disconnect();
   }
 
-  async function watch() {
+  async function watch(auto = false) {
     if(busy.current) return;
     busy.current = true;
+    if (!auto) attempts.current = 0;
     setError("");
     setPlay("connecting");
     try {
@@ -109,12 +130,17 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
       await lkRoom.connect(joined.url, joined.token);
     } catch (e) {
       disconnect();
+      // Réseau coupé ou serveur momentanément injoignable : nouvel essai seul. Direct terminé ou accès refusé : on s'arrête.
+      const fatal = e instanceof Error && /termin|refus|exclu|autoris/i.test(e.message);
+      if (!fatal && scheduleRejoin()) { setPlay("connecting"); return; }
       setPlay("error");
       setError(e instanceof Error ? e.message : "Lecture impossible.");
     } finally {
       busy.current = false;
     }
   }
+
+  const rewatch = useRef(watch); rewatch.current = watch;
 
   // Public playback: authentication is only required for participation.
   useEffect(() => {
@@ -201,7 +227,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
     <>
       <section className={"live-frame fixed inset-0 z-[60] overflow-hidden bg-background text-on-media" + (multi ? " live-stage-with-grid" : "")}>
         <div className="absolute inset-0" onClick={e=>{if((e.target as HTMLElement).closest('button,a,input'))return;const r=e.currentTarget.getBoundingClientRect();tapHeart((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100);}}>
-          <LiveStage experience={experience} tiles={lkRoom.tiles} hostId={initial.hostId}/>
+          <LiveStage experience={experience} tiles={lkRoom.tiles} hostId={initial.hostId} speakerId={lkRoom.speaker} levels={{ ...lkRoom.peerNet, ...(user ? { [user.id]: lkRoom.net } : {}) }}/>
         </div>
         <RoomAudio tiles={lkRoom.tiles} muted={muted} />
         <LiveHearts experience={experience}/>
@@ -237,7 +263,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
                 )}
                 <span className="min-w-0 leading-tight">
                   <span className="block max-w-[7.5rem] truncate text-sm font-semibold">{live.hostDisplayName}</span>
-                  <span className="block truncate text-[11px] opacity-80">{hostPerson?.followers.toLocaleString('fr-FR') ?? '…'} abonnés</span>
+                  <span className="block truncate text-[11px] opacity-80" aria-label={`${experience.data?.hearts ?? 0} J’aime reçus pendant ce direct`}>♥ {(experience.data?.hearts ?? 0).toLocaleString('fr-FR')} J’aime</span>
                 </span>
               </Link>
               {!isHost ? <FollowButton profileId={live.hostId} username={live.hostUsername} compact /> : <span className="w-2" />}
@@ -248,7 +274,7 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
             <span className={"live-chip " + (live.status === "live" ? "bg-live-red" : "")}>{live.status === "live" ? <span className="size-1.5 animate-pulse rounded-full bg-on-media" /> : null}{badge}{live.sourceKind === "prerecorded" ? " · PRÉENREGISTRÉ" : ""}</span>
-            <span className="live-chip">♥ {(experience.data?.hearts ?? 0).toLocaleString('fr-FR')}</span>
+            {play === "playing" && liveNetNotice(lkRoom.net) ? <span role="status" className="live-chip"><SignalLow className="size-3.5" />{liveNetNotice(lkRoom.net)}</span> : null}
             <span className="live-chip"><Eye className="size-3.5" />{live.totalViews.toLocaleString('fr-FR')} vues</span>
             {play === "playing" && muted ? (
               <button type="button" className="live-chip bg-primary py-1 text-primary-foreground" onClick={() => { setMuted(false); void lkRoom.startAudio(); }}>

@@ -12,7 +12,7 @@ type Arrival={id:string;name:string};
 export function LiveChat({streamId,overlay=false,onHeart,actions,arrivals}:{streamId:string;overlay?:boolean;onHeart?:()=>void;actions?:React.ReactNode;arrivals?:Arrival[]}) {
  const qc=useQueryClient(), read=useServerFn(liveComments), post=useServerFn(publicInteraction), moderate=useServerFn(moderatePublicComment), legacy=useServerFn(moderateLegacyLiveComment),exclude=useServerFn(liveModerationCommand);
  const [body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false); const scroll=useRef<HTMLDivElement>(null), atBottom=useRef(true);
- const key=['live-comments',streamId];const query=useQuery({queryKey:key,queryFn:()=>read({data:{streamId}}),refetchInterval:5000});
+ const key=['live-comments',streamId];const query=useQuery({queryKey:key,queryFn:()=>read({data:{streamId}}),refetchInterval:10000}); // les nouveaux commentaires sont annoncés par la salle du direct
  useEffect(()=>{if(atBottom.current&&scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[query.data,arrivals]);
  async function send(){if(!body.trim()||busy)return;setBusy(true);setError('');try{await post({data:{kind:'live',id:streamId,action:'comment',body:body.trim()}});setBody('');atBottom.current=true;await qc.invalidateQueries({queryKey:key});}catch(e){setError(e instanceof Error?e.message:'Commentaire non envoyé.');}finally{setBusy(false);}}
  async function remove(id:string,isLegacy:boolean){try{if(isLegacy)await legacy({data:{streamId,id}});else await moderate({data:{id}});await qc.invalidateQueries({queryKey:key});}catch(e){setError(e instanceof Error?e.message:'Modération impossible.');}}
