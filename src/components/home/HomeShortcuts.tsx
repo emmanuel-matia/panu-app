@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { Bot, Briefcase, CircleHelp, Clapperboard, GraduationCap, Grid2X2, Radio, ShoppingBag, Sparkles, Trophy, Tv } from "lucide-react";
+import { Bot, Briefcase, Clapperboard, GraduationCap, Grid2X2, Radio, ShoppingBag, Sparkles, Plus, ChevronDown, Trophy, Tv } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
 import { useSettings } from "@/hooks/useSettings";
 
 const EXTRA = {
@@ -10,24 +10,26 @@ const EXTRA = {
   marketplace: { to: "/marketplace", label: "PANU Market" },
   formations: { to: "/formations", label: "Formations" },
 } as const;
-const tile = "flex h-auto min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-surface px-0.5 py-1.5 text-foreground hover:bg-muted";
-const label = "max-w-full truncate text-[0.5625rem] leading-tight sm:text-xs";
-
-export function HomeShortcuts({ trending }: { trending: boolean }) {
-  void trending;
+/** Les anciens raccourcis restent accessibles dans un seul menu, sans changer leurs destinations. */
+export function HomeAccessMenu() {
   const { prefs } = useSettings();
   return (
-    <section aria-label="Accès rapides" className="border-y border-border bg-surface-gradient px-2 py-1.5">
-      <h2 className="sr-only">Accès rapides</h2>
-      <div className="grid grid-cols-6 gap-1">
-        <Button asChild className={tile}><Link to="/creer/video" search={{ mode: "ai" }}><Sparkles className="size-5 text-gold" /><span className={label}>Studio IA</span></Link></Button>
-        <Button asChild className={tile}><Link to="/sport"><Trophy className="size-5 text-gold" /><span className={label}>Sport</span></Link></Button>
-        <Button asChild className={tile}><Link to="/live"><Radio className="size-5 text-destructive" /><span className={label}>Live</span></Link></Button>
-        <Button disabled className={tile} title="PANU TV n’est pas encore disponible"><Tv className="size-5 text-electric" /><span className={label}>TV · bientôt</span></Button>
-        <Button disabled className={tile} title="Emploi n’est pas encore disponible"><Briefcase className="size-5 text-electric" /><span className={label}>Emploi · bientôt</span></Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button className={tile}><Grid2X2 className="size-5 text-accent" /><span className={label}>Plus</span></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-2rem)]">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button aria-label="+ Accès" className="h-9 shrink-0 gap-1 rounded-full bg-brand px-1.5 text-[0.6875rem] font-bold text-primary-foreground shadow-glow max-[359px]:h-8 max-[359px]:px-1.5 max-[359px]:text-[0.625rem]">
+          <Plus className="size-3.5" /><span>Accès</span><ChevronDown className="size-3" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-60 max-w-[calc(100vw-2rem)] rounded-2xl p-2">
+        <DropdownMenuLabel>Accès PANU</DropdownMenuLabel>
+        <DropdownMenuItem asChild><Link to="/creer/video" search={{ mode: "ai" }}><Sparkles />Studio IA</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild><Link to="/sport"><Trophy />Sport</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild><Link to="/live"><Radio />Live</Link></DropdownMenuItem>
+        <DropdownMenuItem disabled><Tv />TV · bientôt</DropdownMenuItem>
+        <DropdownMenuItem disabled><Briefcase />Emploi · bientôt</DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger><Grid2X2 />Plus</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="max-w-[calc(100vw-2rem)] rounded-xl">
             <DropdownMenuLabel>Les espaces PANU</DropdownMenuLabel>
             <DropdownMenuItem asChild><Link to="/assistant"><Bot /> Assistant IA</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/creer/montage"><Clapperboard /> Studio de montage</Link></DropdownMenuItem>
@@ -36,11 +38,10 @@ export function HomeShortcuts({ trending }: { trending: boolean }) {
             <DropdownMenuItem asChild><Link to="/decouvrir" search={{ categorie: "Afrique" }}>Afrique</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/decouvrir" search={{ categorie: "Business" }}>Business</Link></DropdownMenuItem>
             {prefs.tab_extras.filter(id => id === "messages" || id === "notifications").map(id => <DropdownMenuItem key={id} asChild><Link to={EXTRA[id].to}>{EXTRA[id].label}</Link></DropdownMenuItem>)}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled><CircleHelp /> PANU TV · Emploi : bientôt</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </section>
+
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

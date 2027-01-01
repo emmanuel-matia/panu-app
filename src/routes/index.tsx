@@ -4,11 +4,11 @@ import { z } from "zod";
 
 import { ActionButton } from "@/components/common/ActionButton";
 import { HomeHeader } from "@/components/home/HomeHeader";
-import { HomeShortcuts } from "@/components/home/HomeShortcuts";
+import { HomeComposer } from "@/components/home/HomeComposer";
 import { MagicBanner } from "@/components/home/MagicBanner";
 import { LiveNowRow } from "@/components/home/LiveNowRow";
 import { StoriesRow } from "@/components/home/StoriesRow";
-import { HomeSportBanner, HomeTrends } from "@/components/home/HomeEditorial";
+import { HomeTrends } from "@/components/home/HomeEditorial";
 import { AppShell } from "@/components/layout/AppShell";
 import { VideoPostList } from "@/components/video/VideoPostList";
 import { useAuth } from "@/hooks/useAuth";
@@ -53,14 +53,14 @@ function AccueilPage() {
   return (
     <AppShell title="PANU" header={<HomeHeader />}>
       <div className="snap-start scroll-mt-20">
+        <HomeComposer />
         <StoriesRow />
         <LiveNowRow />
-        <HomeShortcuts trending={trending} />
         <MagicBanner />
       </div>
       <VideoPostList
         social
-        interlude={<div className="py-1"><HomeTrends /><HomeSportBanner /></div>}
+        interlude={<div className="py-1"><HomeTrends /></div>}
         mode={trending ? "trending" : "recent"}
         emptyTitle={trending ? "Aucune tendance pour le moment" : "Aucun contenu pour le moment"}
         emptyDescription={

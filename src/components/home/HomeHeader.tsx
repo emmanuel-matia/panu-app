@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bell, Search, Sparkles } from "lucide-react";
+import { Bell, Search, Menu, User, Settings } from "lucide-react";
 
-import { CommunicationMenu } from "./CommunicationMenu";
+import { HomeAccessMenu } from "./HomeShortcuts";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Phone } from "lucide-react";
 import { ProfileAvatar, useAvatarUrl } from "@/components/profile/ProfileAvatar";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 
-/** En-tête de l'accueil : logo PANU, PANU MAGIC, recherche, communication, notifications, profil. */
+/** En-tête de l'accueil : menu, logo PANU, PANU IA, Accès et actions personnelles. */
 export function HomeHeader() {
   const { session, profile, loading } = useAuth();
   const avatar = useAvatarUrl(profile?.avatar_url);
@@ -24,33 +26,43 @@ export function HomeHeader() {
   const unread = unreadQuery.data ?? 0;
 
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-background/90 px-4 py-3 backdrop-blur-md max-[400px]:px-2">
-      <div className="mx-auto flex w-full max-w-2xl items-center gap-2 max-[400px]:gap-1">
+    <header className="sticky top-0 z-20 border-b border-border bg-background/90 px-2 py-2.5 backdrop-blur-md sm:px-4 max-[359px]:px-1">
+      <div className="mx-auto flex w-full max-w-2xl items-center gap-0.5 sm:gap-2 max-[359px]:gap-0">
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label="Menu PANU" className="flex size-8 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted max-[359px]:size-7">
+            <Menu className="size-6" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-60 rounded-2xl p-2">
+            <DropdownMenuLabel>Menu PANU</DropdownMenuLabel>
+            <DropdownMenuItem asChild><Link to={session ? "/profil" : "/connexion"}><User />Mon profil</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/parametres"><Settings />Paramètres et confidentialité</Link></DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="PANU — accueil">
-          <img src="/icons/icon-192.png" alt="" width="40" height="40" className="size-10 rounded-xl" />
-          <span className="font-display text-xl font-bold text-foreground max-[479px]:hidden">PANU</span>
+          <img src="/icons/icon-192.png" alt="" width="32" height="32" className="size-8 rounded-xl max-[359px]:size-7" />
         </Link>
         <Link
           to="/magic"
-          aria-label="PANU MAGIC — intelligence artificielle"
-          className="magic-button flex h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-[0.6875rem] font-extrabold tracking-wide whitespace-nowrap sm:px-3 sm:text-xs"
+          aria-label="PANU IA — intelligence artificielle"
+          className="flex h-8 shrink-0 items-center rounded-full px-1.5 text-[0.625rem] font-extrabold text-foreground sm:px-2 sm:text-xs max-[359px]:px-1"
         >
-          <Sparkles aria-hidden className="magic-twinkle size-3.5 shrink-0" strokeWidth={2.25} />
-          <span className="max-[359px]:hidden">PANU MAGIC</span>
+          <span>PANU <span className="rounded-md bg-brand px-1 py-0.5 text-primary-foreground">IA</span></span>
         </Link>
+        <HomeAccessMenu />
         <Link
           to="/decouvrir"
           aria-label="Rechercher"
-          className="flex h-10 min-w-10 flex-1 items-center justify-center gap-2 rounded-full border border-border bg-surface px-3 text-sm text-muted-foreground min-[480px]:justify-start"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted max-[359px]:size-7 ml-auto"
         >
-          <Search className="size-4 shrink-0" strokeWidth={1.75} />
-          <span className="truncate max-[479px]:hidden">Rechercher</span>
+          <Search className="size-5 shrink-0" strokeWidth={1.75} />
         </Link>
-        <CommunicationMenu />
+        <Link to="/communication" aria-label="Communication" className="flex size-8 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted max-[359px]:size-7">
+          <Phone className="size-5" strokeWidth={1.75} />
+        </Link>
         <Link
           to="/notifications"
           aria-label="Notifications"
-          className="relative flex size-10 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted"
+          className="relative flex size-8 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted max-[359px]:size-7"
         >
           <Bell className="size-5" strokeWidth={1.75} />
           {unread > 0 ? (
@@ -60,17 +72,14 @@ export function HomeHeader() {
           ) : null}
         </Link>
         {loading ? (
-          <span className="size-10 shrink-0 rounded-full border border-border" />
+          <span className="size-8 shrink-0 rounded-full border border-border" />
         ) : session ? (
-          <Link to="/profil" aria-label="Mon profil" className="shrink-0 rounded-full">
-            <ProfileAvatar url={avatar.data ?? null} alt={`Avatar de ${profile?.display_name ?? "mon profil"}`} size="sm" />
+          <Link to="/profil" aria-label="Mon profil" className="shrink-0 rounded-full max-[359px]:[&>div]:size-7">
+            <ProfileAvatar url={avatar.data ?? null} alt={`Avatar de ${profile?.display_name ?? "mon profil"}`} size="xs" />
           </Link>
         ) : (
-          <Link
-            to="/connexion"
-            className="shrink-0 rounded-full bg-electric px-3 py-2 text-xs font-semibold text-electric-foreground max-[380px]:px-2.5 max-[359px]:px-2 max-[359px]:text-[0.6875rem]"
-          >
-            Connexion
+          <Link to="/connexion" aria-label="Connexion" className="flex size-8 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted max-[359px]:size-7">
+            <User className="size-5" />
           </Link>
         )}
       </div>

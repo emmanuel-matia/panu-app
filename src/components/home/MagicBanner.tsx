@@ -26,14 +26,14 @@ export function MagicBanner() {
   };
 
   return (
-    <aside aria-label="PANU MAGIC" className="px-3 pt-2">
+    <aside aria-label="PANU IA" className="px-3 pt-2">
       <div className="relative overflow-hidden rounded-2xl border border-electric/40 bg-surface-gradient p-3.5 pr-11 shadow-glow">
         <span aria-hidden className="pointer-events-none absolute -top-10 -right-8 size-32 rounded-full bg-brand opacity-25 blur-2xl" />
         <button type="button" onClick={close} aria-label="Fermer ce message" className="absolute top-1.5 right-1.5 flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted">
           <X className="size-4" />
         </button>
         <p className="flex items-center gap-1.5 text-[0.625rem] font-extrabold tracking-widest text-accent uppercase">
-          <Sparkles aria-hidden className="size-3.5" /> PANU MAGIC
+          <Sparkles aria-hidden className="size-3.5" /> PANU IA
         </p>
         <h2 className="mt-1 text-base leading-snug font-extrabold text-foreground">Et si ton idée devenait une vidéo ? ✨</h2>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
