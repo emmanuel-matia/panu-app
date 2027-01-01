@@ -33,6 +33,7 @@ import { composeLiveCard, loadImage } from '@/lib/live-card';
 import { shareLink } from '@/lib/share-link';
 import { createRenderer, needsSegmentation, needsFace, coverCrop, DEFAULT_LOOK, canvasFilter, type FacePoint, type LiveLook } from '@/lib/live-effects';
 import { loadFaceTracker } from '@/lib/face-tracker';
+import { liveInterval, liveProbeSize } from '@/lib/fx-track-rules';
 import { BeautyPanel, EffectsPanel } from './LiveLookPanels';
 import { LiveReplayPanel } from './LiveReplayPanel';
 import { BrowserLiveRecorder, type LiveRecordingResult } from '@/lib/live-recording';
@@ -119,16 +120,24 @@ export function LiveStudio() {
   useEffect(() => {
     disposed.current = false; const c = canvas.current; if(!c)return; c.width = OUT_W; c.height = OUT_H;
     const draw = createRenderer(c); let raf = 0; let lastFrame = 0;
+    // Analyse du visage/corps sur une petite image et à une cadence limitée ; les effets sont dessinés à chaque image.
+    const probe = document.createElement('canvas'), pg = probe.getContext('2d');
+    let lastAnalysis = 0, interval = 80, face: FacePoint[] | null = null, hasMask = false;
     const loop = () => {
       const v = mode === 'camera' ? cam.current : source.current;
       const now = performance.now();
       if (v && !paused.current && now - lastFrame >= 1000 / fps.current) {
         lastFrame = now;
-        const seg = segmenter.current; let m: HTMLCanvasElement | null = null;
-        if (seg && needsSegmentation(look.current) && v.readyState >= 2) { mask.current ??= document.createElement('canvas'); try { if (segmentInto(seg, v, mask.current, performance.now())) m = mask.current; } catch { /* frame skipped */ } }
-        let face: FacePoint[] | null = null; const ft = tracker.current;
-        if (ft && needsFace(look.current) && v.readyState >= 2) { try { face = ft.detectForVideo(v, now).faceLandmarks[0] ?? null; } catch { /* frame skipped */ } if ((face !== null) !== faceSeen.current) { faceSeen.current = face !== null; setFaceFound(face !== null); } }
-        draw(v, look.current, { mask: m, image: bgImage.current, face });
+        const seg = segmenter.current, ft = tracker.current;
+        if (v.readyState >= 2 && now - lastAnalysis >= interval && pg && ((seg && needsSegmentation(look.current)) || (ft && needsFace(look.current)))) {
+          const started = performance.now(), size = liveProbeSize(v.videoWidth, v.videoHeight);
+          if (probe.width !== size.w || probe.height !== size.h) { probe.width = size.w; probe.height = size.h; }
+          pg.drawImage(v, 0, 0, size.w, size.h);
+          if (seg && needsSegmentation(look.current)) { mask.current ??= document.createElement('canvas'); try { hasMask = segmentInto(seg, probe, mask.current, now); } catch { /* garde le dernier masque */ } }
+          if (ft && needsFace(look.current)) { try { face = ft.detectForVideo(probe, now).faceLandmarks[0] ?? null; } catch { /* garde les derniers repères */ } if ((face !== null) !== faceSeen.current) { faceSeen.current = face !== null; setFaceFound(face !== null); } }
+          lastAnalysis = now; interval = Math.max(80, liveInterval(performance.now() - started));
+        }
+        draw(v, look.current, { mask: hasMask && needsSegmentation(look.current) ? mask.current : null, image: bgImage.current, face: needsFace(look.current) ? face : null });
       }
       raf = requestAnimationFrame(loop);
     };

@@ -15,7 +15,7 @@ export function loadSegmenter(): Promise<ImageSegmenter> {
   return pending;
 }
 /** Writes the person mask (alpha = confidence) into `out`; returns false when no mask was produced. */
-export function segmentInto(seg: ImageSegmenter, video: HTMLVideoElement, out: HTMLCanvasElement, ts: number) {
+export function segmentInto(seg: ImageSegmenter, video: HTMLVideoElement | HTMLCanvasElement, out: HTMLCanvasElement, ts: number) {
   let ok = false;
   seg.segmentForVideo(video, ts, (r) => {
     const m = r.confidenceMasks?.[0]; if (!m) return;

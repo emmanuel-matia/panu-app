@@ -42,6 +42,7 @@
 - Android: only package `site.panu.app`; Play Integrity rules too (`mobile/AGENTS.md`).
 - Video player, continuous feed, manual data mode and follow wording: rules in `src/components/video/AGENTS.md`
 - LIVE media: one LiveKit room per stream (`livekit.server.ts`); publish grants server-side only, spectators subscribe-only, gift animations sent by server after `gift_send` — why: no forged rights/gifts.
+- LIVE transmission rules: `src/components/live/AGENTS.md`.
 - Text posts are `posts.kind='text'` with `video_path` NULL (no generated image); titles are optional everywhere (empty string allowed, ≤100) — why: no fake media box, title never blocks publishing.
 - Calls/voice/presence: `private_calls`+LiveKit, voice in `direct_messages`, `list_direct_presence`, `communication:<id>` doorbell.
 - Universal access (offline worker, PANU Lite, offline queue, arrow keys): rules in `src/components/layout/AGENTS.md` — why: a second worker on scope `/` would silently replace push.

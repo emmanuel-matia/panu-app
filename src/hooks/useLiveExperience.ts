@@ -12,11 +12,12 @@ export function useLiveExperience(streamId: string | null) {
   const [hearts, setHearts] = useState<{ id: string; x: number; y: number }[]>([]);
   const [error, setError] = useState(''); const pending = useRef(0), inFlight = useRef(false);
   const retry = useRef<{ requestId: string; quantity: number } | null>(null);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const animate = useCallback((quantity: number, x = 88, y = 72) => {
     const items = Array.from({ length: Math.min(quantity, 12) }, () => ({ id: crypto.randomUUID(), x: Math.max(5, Math.min(95, x + Math.random() * 12 - 6)), y }));
     setHearts(current => [...current, ...items].slice(-40));
-    timers.current.push(setTimeout(() => setHearts(current => current.filter(h => !items.some(i => i.id === h.id))), 2600));
+    const timer = setTimeout(() => { timers.current.delete(timer); setHearts(current => current.filter(h => !items.some(i => i.id === h.id))); }, 2600);
+    timers.current.add(timer);
   }, []);
   const receive = useCallback((m: RoomMessage, from: string | undefined) => {
     if (from !== undefined || !streamId) return;

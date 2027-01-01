@@ -709,3 +709,10 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [x] Réglages « Sonnerie des appels » et « Son des messages », avec l'état réel du téléphone dans l'application Android.
 - [ ] Plusieurs qualités par vidéo (transcodage) : non construit.
 - [ ] Essais sur de vrais téléphones Android (téléchargements, sonneries) : attendent l'installation de la version 12 par le fondateur.
+
+# PANU LIVE — phase 1 : transmission (1 janvier 2027)
+- [x] Architecture LiveKit SFU conservée ; ajustement multicouche, image réduite puis son seul, remontée lente, priorité audio, reprise de signalisation et des connexions complètes, micro séparé de la caméra, effets analysés à 320 px et cadence limitée, démarrage sans attendre la miniature, moins de requêtes pendant le direct.
+- [x] Compteurs J'aime, spectateurs actuels et nouveaux abonnés séparés ; grille, intervenant et choix manuel au premier plan, sans double participant.
+- [x] Essais dans Chromium avec caméras/micros simulés et vrais flux LiveKit : hôte + 1 invité + spectateur ; hôte + 3 invités + spectateur ; réception et décodage audio/vidéo, signal audio non nul, TURN relay UDP, grille/focus/retour, cœur et nouveau suivi, changement de caméra sans remplacer le micro, adaptation sur qualité réseau forcée puis retour de l'image, reprise après fermeture de la signalisation sans rouvrir la caméra. Ces essais ne sont pas des essais sur des téléphones ni une vraie 2G.
+- [ ] Validation obligatoire sur plusieurs Android physiques, jusqu'à 10 invités, vrais réseaux 2G/3G/4G et coupure Internet complète : aucun téléphone physique ni émulation fidèle du trafic RTP n'est disponible ici. Écho acoustique et synchronisation labiale à mesurer sur ces appareils. La phase 1 n'est donc pas déclarée entièrement validée.
+- [ ] Relais TURN TCP/TLS et appel de groupe longue durée : non exercés. Replay après adaptation : non réessayé dans cette phase, système existant conservé.

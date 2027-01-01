@@ -25,6 +25,16 @@ export function useLivePanel(streamId: string | null, userId: string | undefined
   catch(e){setError(e instanceof Error?(/Permission|NotAllowed/i.test(e.name+e.message)?'Autorisez la caméra et le micro pour rejoindre le panel.':e.message):'Connexion au panel impossible.');await room.disableDevices();}
   finally{setPreparing(false);}
  }
+ const recovery = useRef(false);
+ // Après une nouvelle connexion complète du spectateur, l'invité accepté récupère ses appareils ;
+ // une simple reprise LiveKit garde déjà ses pistes et ne doit jamais rouvrir la caméra.
+ useEffect(()=>{
+  if(host||!connected||room?.state!=='connected'||mine?.status!=='connected'||recovery.current||preparing)return;
+  const own=room.tiles.find(t=>t.isLocal);
+  if(!own||own.audio||own.video||mine.muted||mine.cameraOff)return;
+  recovery.current=true;
+  void join().finally(()=>{recovery.current=false;});
+ },[room?.state,room?.tiles,host,connected,mine?.status,mine?.muted,mine?.cameraOff,preparing]); // eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{if(!q.data||host)return;if((!q.data.open||['removed','rejected','left','expired'].includes(mine?.status??''))&&connected)void release();},[q.data?.open,mine?.status]); // eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{if(!streamId||!connected)return;const t=setInterval(()=>void beat({data:{streamId}}).catch(e=>setError(e instanceof Error?e.message:'Présence perdue.')),10000);return()=>clearInterval(t);},[streamId,connected,beat]);
  useEffect(()=>{

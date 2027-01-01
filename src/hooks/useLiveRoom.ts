@@ -57,6 +57,7 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
   const refresh = useCallback(async () => {
     const r = room.current; if (!r) { setTiles([]); return; }
     const { Track } = await import('livekit-client');
+    if (room.current !== r) return;
     const tile = (p: Participant, isLocal: boolean): RoomTile => {
       const v = p.getTrackPublication(Track.Source.Camera), a = p.getTrackPublication(Track.Source.Microphone);
       return { identity: p.identity, name: p.name || 'Membre PANU', isLocal, video: v?.track && !v.isMuted ? v.track : null, audio: a?.track && !a.isMuted ? a.track : null, camOn: Boolean(v && !v.isMuted), micOn: Boolean(a && !a.isMuted) };
@@ -144,7 +145,9 @@ export function useLiveRoom(onMessage?: (m: RoomMessage, from: string | undefine
         msg.current?.(m, participant?.identity);
       } catch { /* ignore malformed */ }
     });
-    await r.connect(url, token, { autoSubscribe: true });
+    try { await r.connect(url, token, { autoSubscribe: true }); }
+    catch (e) { if (room.current === r) { room.current = null; await r.disconnect(!preserveTracks).catch(() => undefined); setDropReason(7); setState('disconnected'); } throw e; }
+    if (room.current !== r) { await r.disconnect(!preserveTracks).catch(() => undefined); throw new Error('Connexion annulée.'); }
     setState('connected'); setAudioBlocked(!r.canPlaybackAudio); await refresh();
     return r;
   }, [disconnect, refresh, preserveTracks]);

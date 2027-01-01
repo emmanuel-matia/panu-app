@@ -173,10 +173,10 @@ export function LiveViewer({ initial }: { initial: LiveSummary }) {
 
   useEffect(() => {
     const exit = () => { const token=watchToken.current; if(token) navigator.sendBeacon('/api/public/live-leave',token); };
-    const online = () => { if(active && !isHost && !busy.current) void watch(); };
+    const online = () => { if(active && !isHost && !busy.current && !['connected','reconnecting','connecting'].includes(lkRoom.state)) void watch(); };
     window.addEventListener('pagehide',exit); window.addEventListener('online',online);
     return () => {window.removeEventListener('pagehide',exit);window.removeEventListener('online',online);};
-  }, [active,isHost]);
+  }, [active,isHost,lkRoom.state]);
 
   // Le créateur a terminé : on coupe la lecture.
   useEffect(() => {
