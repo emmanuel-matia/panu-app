@@ -37,6 +37,11 @@ const LABEL: Record<string, string> = {
   live_invite: "vous invite à rejoindre son LIVE",
   new_post: "a publié du nouveau",
   contest_win: "vous a tiré au sort : vous gagnez son concours",
+  group_invite: "vous invite à rejoindre le groupe",
+  group_request: "demande à rejoindre le groupe",
+  group_accept: "a accepté votre demande pour le groupe",
+  group_post: "a publié dans le groupe",
+  group_role: "a modifié votre rôle dans le groupe",
 };
 
 function timeAgo(iso: string): string {
@@ -118,10 +123,12 @@ function NotificationsPage() {
                   avatar_url: n.actor_avatar_url,
                 }}
                 avatarUrl={n.actor_avatar_url ? (avatars[n.actor_avatar_url] ?? null) : null}
-                subtitle={`${gift ? `vous a envoyé ${gift.giftName}${gift.message ? ` · ${gift.message}` : ''}` : LABEL[n.type] ?? "activité"}${n.post_title ? ` « ${n.post_title} »` : ""} · ${timeAgo(n.created_at)}`}
+                subtitle={`${gift ? `vous a envoyé ${gift.giftName}${gift.message ? ` · ${gift.message}` : ''}` : LABEL[n.type] ?? "activité"}${n.group_name ? ` « ${n.group_name} »` : n.post_title ? ` « ${n.post_title} »` : ""} · ${timeAgo(n.created_at)}`}
                 action={
                   n.type==='live_invite' && n.live_id ? <Link to="/live/$streamId" params={{streamId:n.live_id}} className="shrink-0 text-xs font-semibold text-accent">Rejoindre</Link> : gift?.targetKind==='post' ? <Link to="/p/$postId" params={{postId:gift.targetId}} className="shrink-0 text-xs font-semibold text-accent">Voir</Link> : gift?.targetKind==='live' ? <Link to="/live/$streamId" params={{streamId:gift.targetId}} className="shrink-0 text-xs font-semibold text-accent">Direct</Link> : n.type==='gift' ? (
                     <Link to="/cadeaux" className="shrink-0 text-xs font-semibold text-accent">Cadeaux</Link>
+                  ) : n.group_id ? (
+                    <Link to="/communautes/$groupId" params={{ groupId: n.group_id }} className="shrink-0 text-xs font-semibold text-accent">{n.type === "group_invite" ? "Ouvrir" : "Voir"}</Link>
                   ) : n.post_id ? (
                     <Link to="/p/$postId" params={{ postId: n.post_id }} className="shrink-0 text-xs font-semibold text-accent">
                       Voir

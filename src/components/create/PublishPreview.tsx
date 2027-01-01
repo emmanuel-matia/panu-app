@@ -205,6 +205,7 @@ export function PublishPreview({ draftId }: { draftId: string | null }) {
       allow_comments: meta.allowComments,
       visibility: meta.visibility,
       ...(meta.options ?? {}),
+      ...(meta.groupId ? { group_id: meta.groupId } : {}),
     }).select("id").single();
     if (error || !data) {
       console.error(error);
@@ -297,7 +298,7 @@ export function PublishPreview({ draftId }: { draftId: string | null }) {
         {check?.ok && !check.mime ? <p className="mt-3 text-xs text-muted-foreground">Cette vidéo sera convertie automatiquement avant l'envoi. Gardez PANU à l'écran pendant la conversion.</p> : null}
 
         <div className="mt-4 divide-y divide-border/60 border-t border-border">
-          <Row testId="ligne-visibilite" icon={<LockOpen className="size-6" />} label={meta ? visibilityLabel(meta.visibility) : "Visibilité"} onClick={() => setPanel("visibility")} />
+          <Row testId="ligne-visibilite" icon={<LockOpen className="size-6" />} label={meta?.groupId ? "Visible dans votre groupe" : meta ? visibilityLabel(meta.visibility) : "Visibilité"} onClick={() => { if (!meta?.groupId) setPanel("visibility"); }} />
           <div className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)] items-center gap-4 py-3 text-muted-foreground">
             <Link2 className="size-6" />
             <span className="min-w-0"><span className="block text-base font-semibold">Lien</span><span className="block text-xs">Le lien de la publication est créé à la publication : vous pourrez alors le copier.</span></span>

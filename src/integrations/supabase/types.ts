@@ -1247,6 +1247,8 @@ export type Database = {
         Row: {
           created_at: string
           details: string | null
+          group_id: string | null
+          group_name: string | null
           handled_at: string | null
           handled_by: string | null
           id: string
@@ -1262,6 +1264,8 @@ export type Database = {
         Insert: {
           created_at?: string
           details?: string | null
+          group_id?: string | null
+          group_name?: string | null
           handled_at?: string | null
           handled_by?: string | null
           id?: string
@@ -1276,6 +1280,8 @@ export type Database = {
         Update: {
           created_at?: string
           details?: string | null
+          group_id?: string | null
+          group_name?: string | null
           handled_at?: string | null
           handled_by?: string | null
           id?: string
@@ -1288,6 +1294,13 @@ export type Database = {
           target_user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "content_reports_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "content_reports_handled_by_fkey"
             columns: ["handled_by"]
@@ -1944,6 +1957,9 @@ export type Database = {
           created_at: string
           created_by: string | null
           description: string
+          disabled_at: string | null
+          disabled_by_staff: boolean
+          disabled_reason: string | null
           id: string
           join_mode: string
           name: string
@@ -1958,6 +1974,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string
+          disabled_at?: string | null
+          disabled_by_staff?: boolean
+          disabled_reason?: string | null
           id?: string
           join_mode?: string
           name: string
@@ -1971,6 +1990,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string
+          disabled_at?: string | null
+          disabled_by_staff?: boolean
+          disabled_reason?: string | null
           id?: string
           join_mode?: string
           name?: string
@@ -6237,6 +6259,24 @@ export type Database = {
           username: string
         }[]
       }
+      admin_list_groups: {
+        Args: { _offset?: number; _q?: string }
+        Returns: {
+          category: string
+          created_at: string
+          disabled_at: string
+          disabled_by_staff: boolean
+          disabled_reason: string
+          id: string
+          members_count: number
+          name: string
+          open_reports: number
+          owner_id: string
+          owner_username: string
+          posts_count: number
+          privacy: string
+        }[]
+      }
       admin_list_moderation_flags: {
         Args: { _status?: string }
         Returns: {
@@ -6302,6 +6342,8 @@ export type Database = {
         Returns: {
           created_at: string
           details: string
+          group_id: string
+          group_name: string
           handled_at: string
           handled_by_username: string
           id: string
@@ -6387,6 +6429,10 @@ export type Database = {
       }
       admin_set_admin: {
         Args: { _grant: boolean; _target: string }
+        Returns: undefined
+      }
+      admin_set_group_disabled: {
+        Args: { _disabled: boolean; _group: string; _reason?: string }
         Returns: undefined
       }
       admin_set_permissions: {
@@ -6707,6 +6753,9 @@ export type Database = {
           cover_path: string
           created_at: string
           description: string
+          disabled: boolean
+          disabled_by_staff: boolean
+          disabled_reason: string
           id: string
           join_mode: string
           members_count: number
@@ -6714,6 +6763,7 @@ export type Database = {
           my_permissions: string[]
           my_role: string
           name: string
+          pending_requests: number
           privacy: string
           rules: string
         }[]
@@ -6858,6 +6908,10 @@ export type Database = {
         }
         Returns: string
       }
+      group_delete: {
+        Args: { _confirm_name: string; _group: string }
+        Returns: undefined
+      }
       group_image_ok: {
         Args: { _current: string; _path: string }
         Returns: boolean
@@ -6890,6 +6944,10 @@ export type Database = {
         Returns: undefined
       }
       group_role: { Args: { _group: string; _user: string }; Returns: string }
+      group_set_disabled: {
+        Args: { _disabled: boolean; _group: string }
+        Returns: undefined
+      }
       group_set_role: {
         Args: {
           _group: string
@@ -7114,6 +7172,7 @@ export type Database = {
           avatar_path: string
           category: string
           description: string
+          disabled: boolean
           id: string
           join_mode: string
           members_count: number

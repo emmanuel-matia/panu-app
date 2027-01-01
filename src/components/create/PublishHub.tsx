@@ -82,7 +82,7 @@ function audioSeconds(file: File): Promise<number> {
 }
 
 /** Écran unifié « Nouvelle publication » : modes, galerie des fichiers choisis et tiroir de publication. */
-export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draftId?: string; onMode: (mode: PublishMode) => void }) {
+export function PublishHub({ mode, draftId, group, onMode }: { mode: PublishMode; draftId?: string; /** Groupe dans lequel on publie. */ group?: { id: string; name: string }; onMode: (mode: PublishMode) => void }) {
   const { user, profile } = useAuth();
   const { settings, loading: settingsLoading } = useSettings();
   const dataMode = useDataMode();
@@ -172,7 +172,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
   const working = busy !== null;
   /** Sondage, article, concours et question n'existent qu'en publication texte. */
   const format: PostFormat = formatFits(mode, wanted) ? wanted : "standard";
-  const options = publishOptionsFor(mode, format, visibility);
+  const options = publishOptionsFor(mode, format, visibility, Boolean(group));
   const allowComments = comments ?? settings.prefs.default_allow_comments;
   const protectRights = protect ?? (mode === "vocal" ? true : !settings.default_allow_remix);
 
@@ -291,7 +291,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
     setError(null); setBusy("Préparation…");
     let stored: string | null = null;
     try {
-      const common = { author_id: user.id, source: "upload", caption: caption.trim() || null, visibility, allow_comments: allowComments, ...optionFields() };
+      const common = { author_id: user.id, source: "upload", caption: caption.trim() || null, visibility, allow_comments: allowComments, ...optionFields(), ...(group ? { group_id: group.id } : {}) };
       if (plan.type === "story") {
         if (first) await sendStory(first);
         if (user) await deleteDraft(user.id, draftRef.current).catch(() => undefined);
@@ -382,7 +382,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
     const kind = mode === "texte" ? "texte" : (first?.kind ?? (mode === "video" ? "video" : "image")) === "video" ? "video" : "photos";
     if (mode !== "texte" && !files.length) return null;
     if (mode === "texte" && !caption.trim() && !title.trim()) return null;
-    const meta = kind === "video" ? { meta: JSON.stringify({ visibility, allowComments, allowRemix: !protectRights, category: "", share: null, options: optionFields() }) } : {};
+    const meta = kind === "video" ? { meta: JSON.stringify({ visibility, allowComments, allowRemix: !protectRights, category: "", share: null, options: optionFields(), ...(group ? { groupId: group.id } : {}) }) } : {};
     return { id: draftRef.current, userId: user.id, kind, title: title.trim(), text: caption, files, updatedAt: Date.now(), ...meta };
   }
   async function saveAsDraft() {
@@ -410,9 +410,10 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
       <div className="flex flex-col items-center px-6 py-16 text-center">
         <CheckCircle2 className="size-14 text-accent" strokeWidth={1.5} />
         <h2 className="mt-5 text-lg font-semibold">{done === "story" ? "Votre story est en ligne" : done === "scheduled" ? "Votre publication est programmée" : "Votre publication est en ligne"}</h2>
-        <p className="mt-2 max-w-xs text-sm text-muted-foreground">{done === "story" ? "Elle reste visible 24 heures." : done === "scheduled" ? "Vous seul la voyez sur votre profil jusqu'à l'heure choisie ; elle sera ensuite mise en ligne automatiquement." : "Elle apparaît dans l'accueil PANU et sur votre profil, selon la visibilité choisie."}</p>
+        <p className="mt-2 max-w-xs text-sm text-muted-foreground">{done === "story" ? "Elle reste visible 24 heures." : done === "scheduled" ? "Vous seul la voyez sur votre profil jusqu'à l'heure choisie ; elle sera ensuite mise en ligne automatiquement." : group ? `Elle est visible dans le groupe « ${group.name} ».` : "Elle apparaît dans l'accueil PANU et sur votre profil, selon la visibilité choisie."}</p>
         <div className="mt-6 flex w-full max-w-xs flex-col gap-2">
-          <Link to="/"><ActionButton className="w-full">Voir dans l'accueil</ActionButton></Link>
+          {group && done !== "story" ? <Link to="/communautes/$groupId" params={{ groupId: group.id }}><ActionButton className="w-full">Voir dans le groupe</ActionButton></Link>
+            : <Link to="/"><ActionButton className="w-full">Voir dans l'accueil</ActionButton></Link>}
           <ActionButton variant="outline" onClick={reset}>Nouvelle publication</ActionButton>
         </div>
       </div>
@@ -451,6 +452,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
         <ProfileAvatar url={avatar.data ?? null} alt="Votre photo de profil" size="sm" />
         <div className="min-w-0">
           <p className="truncate text-base font-bold">{name}</p>
+          {group ? <p className="mt-1 inline-flex h-8 max-w-full items-center gap-1.5 rounded-full bg-primary/20 px-3 text-xs font-semibold"><Users className="size-3.5 shrink-0" /><span className="truncate">Groupe : {group.name}</span></p> : (
           <DropdownMenu>
             <DropdownMenuTrigger aria-label={`Visibilité : ${current?.label ?? "Public"}`} className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary/20 px-3 text-xs font-semibold">
               <VisibilityIcon className="size-3.5" /> {current?.label} <ChevronDown className="size-3.5" />
@@ -462,7 +464,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>)}
         </div>
       </section>
 
@@ -480,7 +482,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
       ) : null}
 
       <nav aria-label="Type de publication" className="-mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-1">
-        {MODES.map(({ value, label, icon: Icon }) => {
+        {MODES.filter(({ value }) => !group || (value !== "story" && value !== "musique")).map(({ value, label, icon: Icon }) => {
           const active = value === mode;
           return (
             <button key={value} type="button" aria-pressed={active} disabled={working || recording} onClick={() => onMode(value)}
@@ -590,8 +592,8 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
                     <DropdownMenu>
                       <DropdownMenuTrigger className={tile}>{body}</DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => onMode("story")}><CircleDashed className="size-4" /> Story</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => onMode("musique")}><Music className="size-4" /> Publier une musique</DropdownMenuItem>
+                        {group ? null : <DropdownMenuItem onSelect={() => onMode("story")}><CircleDashed className="size-4" /> Story</DropdownMenuItem>}
+                        {group ? null : <DropdownMenuItem onSelect={() => onMode("musique")}><Music className="size-4" /> Publier une musique</DropdownMenuItem>}
                         <DropdownMenuItem asChild><Link to="/creer/montage"><Scissors className="size-4" /> Studio de montage</Link></DropdownMenuItem>
                         <DropdownMenuItem asChild><Link to="/creer"><Clapperboard className="size-4" /> Centre de création</Link></DropdownMenuItem>
                         <DropdownMenuItem asChild><Link to="/creer/video" search={{ mode: "ai" }}><Video className="size-4" /> Studio IA</Link></DropdownMenuItem>

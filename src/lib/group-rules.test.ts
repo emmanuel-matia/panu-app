@@ -57,3 +57,32 @@ describe("groupes PANU", () => {
     expect(groupFormProblem({ name: "Groupe", description: "x".repeat(501), rules: "" })).not.toBeNull();
   });
 });
+
+import { canPostInGroup, groupTabs, ownerCanReactivate } from "./group-rules";
+import { publishOptionsFor } from "./publish-rules";
+
+describe("groupes actifs, désactivés et onglets", () => {
+  it("seul un membre publie, et jamais dans un groupe désactivé", () => {
+    expect(canPostInGroup("member", false)).toBe(true);
+    expect(canPostInGroup(null, false)).toBe(false);
+    expect(canPostInGroup("owner", true)).toBe(false);
+  });
+  it("le propriétaire réactive son groupe, sauf s'il a été désactivé par PANU", () => {
+    expect(ownerCanReactivate("owner", true, false)).toBe(true);
+    expect(ownerCanReactivate("owner", true, true)).toBe(false);
+    expect(ownerCanReactivate("admin", true, false)).toBe(false);
+  });
+  it("les onglets de gestion suivent les permissions", () => {
+    expect(groupTabs(null, [], false)).toEqual(["apropos"]);
+    expect(groupTabs("member", [], true)).toEqual(["fil", "apropos", "membres"]);
+    expect(groupTabs("moderator", [], true)).toEqual(["fil", "apropos", "membres", "demandes"]);
+    expect(groupTabs("admin", ["settings"], true)).toEqual(["fil", "apropos", "membres", "reglages"]);
+    expect(groupTabs("owner", [], true)).toEqual(["fil", "apropos", "membres", "demandes", "reglages"]);
+  });
+  it("dans un groupe, ni programmation ni alerte des abonnés", () => {
+    const options = publishOptionsFor("texte", "standard", "public", true);
+    expect(options).not.toContain("schedule");
+    expect(options).not.toContain("notify");
+    expect(publishOptionsFor("texte", "standard", "public")).toContain("schedule");
+  });
+});

@@ -24,6 +24,7 @@ import { VerificationsAdmin } from "@/features/verification/VerificationsAdmin";
 import { MarketAdmin } from "@/features/shop/MarketAdmin";
 import { GiftsAdmin } from "@/features/gifts/GiftsAdmin";
 import { CommentsPanel, ContentHistoryPanel, ContentPanel } from "@/components/admin/ContentPanel";
+import { GroupsAdminPanel } from "@/components/admin/GroupsAdminPanel";
 import { AccountsPanel } from "@/components/admin/AccountsPanel";
 import { AudiencePanel } from "@/components/admin/AudiencePanel";
 import { OwnerOverview } from "@/components/admin/OwnerOverview";
@@ -105,6 +106,7 @@ function AdminPage() {
       {current === "certifications" ? <VerificationsAdmin /> : null}
       {current === "administrateurs" ? <><AdminsPanel /><PermissionsPanel /></> : null}
       {current === "videos" ? <ContentPanel permissions={permissions.data ?? []} /> : null}
+      {current === "groupes" ? <GroupsAdminPanel canDisable={founder || (permissions.data ?? []).includes("content_hide")} /> : null}
       {current === "commentaires" ? <CommentsPanel /> : null}
       {current === "signalements" ? <><ModerationPanel /><ReportsPanel /></> : null}
       {current === "suppressions" ? <ContentHistoryPanel /> : null}

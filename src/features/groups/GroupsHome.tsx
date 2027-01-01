@@ -38,6 +38,7 @@ function GroupCard({ group }: { group: GroupSummary }) {
             <span>{group.category}</span>
           </span>
           {group.description ? <span className="mt-1 line-clamp-2 block text-sm text-foreground/85">{group.description}</span> : null}
+          {group.disabled ? <span className="mt-1 mr-1 inline-flex rounded-full bg-destructive/20 px-2 py-0.5 text-[0.6875rem] font-semibold text-foreground">Désactivé</span> : null}
           {group.myRole ? <span className="mt-1 inline-flex rounded-full bg-primary/20 px-2 py-0.5 text-[0.6875rem] font-semibold text-foreground">{roleLabel(group.myRole)}</span>
             : group.myPending === "invite" ? <span className="mt-1 inline-flex rounded-full bg-gold px-2 py-0.5 text-[0.6875rem] font-semibold text-gold-foreground">Vous êtes invité(e)</span>
             : group.myPending === "request" ? <span className="mt-1 inline-flex rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-semibold text-muted-foreground">Demande envoyée</span> : null}

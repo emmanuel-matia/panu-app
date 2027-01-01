@@ -74,3 +74,23 @@ export function transferNameMatches(typed: string, name: string): boolean {
 export function membersLabel(count: number): string {
   return `${count} membre${count > 1 ? "s" : ""}`;
 }
+
+/** Publier, inviter, rejoindre : seulement dans un groupe actif. Publier exige d'en être membre. */
+export function canPostInGroup(role: GroupRole | null, disabled: boolean): boolean {
+  return role !== null && !disabled;
+}
+
+/** Seul le propriétaire désactive, réactive ou supprime ; il ne réactive pas un groupe désactivé par PANU. */
+export function ownerCanReactivate(role: GroupRole | null, disabled: boolean, byStaff: boolean): boolean {
+  return role === "owner" && disabled && !byStaff;
+}
+
+export type GroupTab = "fil" | "apropos" | "membres" | "demandes" | "reglages";
+/** Onglets de l'espace du groupe selon les droits réels de la personne. */
+export function groupTabs(role: GroupRole | null, permissions: readonly string[], canView: boolean): GroupTab[] {
+  if (!canView && role === null) return ["apropos"];
+  const tabs: GroupTab[] = ["fil", "apropos", "membres"];
+  if (groupCan(role, permissions, "members")) tabs.push("demandes");
+  if (role === "owner" || groupCan(role, permissions, "settings")) tabs.push("reglages");
+  return tabs;
+}

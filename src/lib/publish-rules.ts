@@ -133,9 +133,10 @@ export function moodOf(caption: string): string {
 export type PublishOption = "label" | "comments" | "quiet" | "rights" | "expire" | "schedule" | "notify" | "question";
 
 /** Seuls les réglages réellement appliqués au type, au format et à la visibilité choisis sont proposés. */
-export function publishOptionsFor(mode: PublishMode, format: PostFormat = "standard", visibility: "public" | "followers" | "private" = "public"): PublishOption[] {
+export function publishOptionsFor(mode: PublishMode, format: PostFormat = "standard", visibility: "public" | "followers" | "private" = "public", inGroup = false): PublishOption[] {
   if (mode === "story" || mode === "musique") return [];
-  const shared = visibility !== "private";
+  // Dans un groupe : ni programmation ni alerte des abonnés (les membres du groupe sont prévenus).
+  const shared = visibility !== "private" && !inGroup;
   const options: PublishOption[] = ["label", "comments", "quiet"];
   if (mode === "video" || mode === "vocal") options.push("rights");
   // Un concours garde sa publication jusqu'au tirage au sort : pas d'autodestruction.

@@ -29,6 +29,8 @@ export function pushTitle(type: string): string {
     comment: 'PANU · Nouveau commentaire', mention: 'PANU · Mention', like: 'PANU · J’aime',
     gift: 'PANU · Cadeau reçu', referral: 'PANU · Parrainage',
     new_post: 'PANU · Nouvelle publication', contest_win: 'PANU · Concours gagné',
+    group_invite: 'PANU · Invitation à un groupe', group_request: 'PANU · Demande d’adhésion', group_accept: 'PANU · Demande acceptée',
+    group_post: 'PANU · Nouvelle publication du groupe', group_role: 'PANU · Rôle modifié',
   };
   return titles[type] ?? 'PANU · Nouvelle activité';
 }

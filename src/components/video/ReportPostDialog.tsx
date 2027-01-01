@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from "@/lib/admin-rules";
 
 /** Signalement d'une publication : enregistré dans la base, traité par l'équipe de modération. */
-export function ReportPostDialog({ postId, onClose }: { postId: string; onClose: () => void }) {
+export function ReportPostDialog({ postId, groupId, onClose }: { postId?: string; /** Signalement d'un groupe au lieu d'une publication. */ groupId?: string; onClose: () => void }) {
   const { user } = useAuth();
   const [reason, setReason] = useState<ReportReason>("spam");
   const [details, setDetails] = useState("");
@@ -19,13 +19,13 @@ export function ReportPostDialog({ postId, onClose }: { postId: string; onClose:
     setSending(true);
     const { error } = await supabase.from("content_reports").insert({
       reporter_id: user.id,
-      post_id: postId,
+      ...(groupId ? { group_id: groupId } : { post_id: postId ?? null }),
       reason,
       details: details.trim() || null,
     });
     setSending(false);
     if (error) {
-      toast.error(error.code === "23505" ? "Vous avez déjà signalé cette publication." : "Signalement impossible. Réessayez.");
+      toast.error(error.code === "23505" ? groupId ? "Vous avez déjà signalé ce groupe." : "Vous avez déjà signalé cette publication." : "Signalement impossible. Réessayez.");
       if (error.code === "23505") onClose();
       return;
     }
@@ -34,10 +34,10 @@ export function ReportPostDialog({ postId, onClose }: { postId: string; onClose:
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label="Signaler la publication">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label={groupId ? "Signaler le groupe" : "Signaler la publication"}>
       <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-t-3xl border border-border bg-surface p-4 sm:rounded-3xl">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-foreground">Signaler cette publication</h2>
+          <h2 className="text-base font-semibold text-foreground">{groupId ? "Signaler ce groupe" : "Signaler cette publication"}</h2>
           <button type="button" onClick={onClose} aria-label="Fermer" className="flex size-8 items-center justify-center rounded-full hover:bg-muted">
             <X className="size-4" />
           </button>

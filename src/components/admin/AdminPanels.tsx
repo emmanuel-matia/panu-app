@@ -152,6 +152,7 @@ type ReportRow = {
   id: string; status: string; reason: string; details: string | null; created_at: string; post_id: string | null;
   post_title: string | null; post_kind: string | null; reporter_username: string | null; target_user_id: string | null;
   target_username: string | null; handled_by_username: string | null; handled_at: string | null; resolution_note: string | null;
+  group_id: string | null; group_name: string | null;
 };
 
 export function ReportsPanel() {
@@ -199,10 +200,10 @@ export function ReportsPanel() {
         <ul className="space-y-2">
           {(q.data ?? []).map((r) => (
             <li key={r.id} className={card}>
-              <p className="text-sm font-semibold text-foreground">{r.post_title ?? "Publication supprimée"}</p>
+              <p className="text-sm font-semibold text-foreground">{r.group_name ? `Groupe « ${r.group_name} »` : (r.post_title ?? "Publication supprimée")}</p>
               <p className="text-xs text-muted-foreground">
                 {reasonLabel(r.reason)} · signalé par @{r.reporter_username ?? "?"}
-                {r.target_username ? ` · auteur @${r.target_username}` : ""} · {dateFmt(r.created_at)}
+                {r.target_username ? ` · ${r.group_name ? "propriétaire" : "auteur"} @${r.target_username}` : ""} · {dateFmt(r.created_at)}
               </p>
               {r.details ? <p className="mt-1 text-sm text-surface-foreground">« {r.details} »</p> : null}
               {r.status !== "open" ? (
@@ -215,6 +216,8 @@ export function ReportsPanel() {
                   {r.post_id ? (
                     <Link to="/p/$postId" params={{ postId: r.post_id }} className={btn}>Voir</Link>
                   ) : null}
+                  {r.group_id ? <Link to="/communautes/$groupId" params={{ groupId: r.group_id }} className={btn}>Voir le groupe</Link> : null}
+                  {r.group_id ? <Link to="/admin" search={{ onglet: "groupes" }} className={btn}>Gérer dans Groupes</Link> : null}
                   {r.post_id ? (
                     <button type="button" disabled={removePost.isPending} className={`${btn} text-destructive`}
                       onClick={() => { if (window.confirm("Supprimer cette publication ?")) removePost.mutate(r.post_id!); }}>

@@ -57,7 +57,7 @@ export function accountStatusLabel(value: string): string {
 /** Rubriques de l'espace d'administration. */
 export type AdminTab =
   | "apercu" | "audience" | "utilisateurs" | "certifications" | "administrateurs"
-  | "videos" | "commentaires" | "signalements" | "suppressions"
+  | "videos" | "groupes" | "commentaires" | "signalements" | "suppressions"
   | "cadeaux" | "coins" | "passerelle" | "tresorerie" | "paiements" | "abonnements"
   | "market" | "ia" | "assistant" | "integrite" | "notifications" | "modeles" | "partage" | "journal";
 
@@ -76,6 +76,7 @@ export const ADMIN_GROUPS: { title: string; tabs: { id: AdminTab; label: string;
   ] },
   { title: "Gestion des contenus", tabs: [
     { id: "videos", label: "Vidéos et publications", access: "content_view" },
+    { id: "groupes", label: "Groupes", access: "content_view" },
     { id: "commentaires", label: "Commentaires", access: "comments_manage" },
     { id: "signalements", label: "Signalements", access: "reports_review" },
     { id: "suppressions", label: "Suppressions et masquages", access: "content_view" },
@@ -129,6 +130,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   post_removed: "Publication supprimée",
   post_hidden: "Publication masquée",
   post_restored: "Publication restaurée",
+  group_disabled: "Groupe désactivé",
+  group_restored: "Groupe réactivé",
   comment_removed: "Commentaire supprimé",
   user_suspended: "Compte suspendu",
   user_reactivated: "Compte réactivé",

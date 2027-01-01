@@ -8,12 +8,16 @@ import { AVATAR_THUMB_PX, createViewerServerClient, signStoragePaths } from "./s
 
 export type GroupSummary = {
   id: string; name: string; description: string; category: string; privacy: "public" | "private"; joinMode: "open" | "approval";
-  avatarUrl: string | null; membersCount: number; myRole: GroupRole | null; myPending: "request" | "invite" | null;
+  avatarUrl: string | null; membersCount: number; myRole: GroupRole | null; myPending: "request" | "invite" | null; disabled: boolean;
 };
 export type GroupDetail = GroupSummary & {
   rules: string; avatarPath: string | null; coverPath: string | null; coverUrl: string | null; createdAt: string; myPermissions: string[];
   /** Faux : groupe privé vu par une personne qui n'en est pas membre. */
   canView: boolean;
+  /** Désactivé par l'équipe PANU : le propriétaire ne peut pas le réactiver lui-même. */
+  disabledByStaff: boolean; disabledReason: string | null;
+  /** Demandes d'adhésion en attente, pour qui gère les membres. */
+  pendingRequests: number;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,7 +37,7 @@ export const fetchGroups = createServerFn({ method: "GET" })
     return (rows ?? []).map((row) => ({
       id: row.id, name: row.name, description: row.description, category: row.category, privacy: privacy(row.privacy), joinMode: joinMode(row.join_mode),
       avatarUrl: row.avatar_path ? (avatars.get(row.avatar_path) ?? null) : null, membersCount: row.members_count,
-      myRole: parseGroupRole(row.my_role), myPending: pending(row.my_pending),
+      myRole: parseGroupRole(row.my_role), myPending: pending(row.my_pending), disabled: Boolean(row.disabled),
     }));
   });
 
@@ -52,6 +56,7 @@ export const fetchGroup = createServerFn({ method: "GET" })
       avatarPath: row.avatar_path, coverPath: row.cover_path,
       avatarUrl: row.avatar_path ? (images.get(row.avatar_path) ?? null) : null, coverUrl: row.cover_path ? (images.get(row.cover_path) ?? null) : null,
       createdAt: row.created_at, membersCount: row.members_count, myRole: parseGroupRole(row.my_role), myPermissions: row.my_permissions ?? [], myPending: pending(row.my_pending), canView: Boolean(row.can_view),
+      disabled: Boolean(row.disabled), disabledByStaff: Boolean(row.disabled_by_staff), disabledReason: row.disabled_reason ?? null, pendingRequests: row.pending_requests ?? 0,
     };
   });
 

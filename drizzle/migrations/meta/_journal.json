@@ -827,6 +827,13 @@
       "when": 1798809898845,
       "tag": "0117_community_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798823645877,
+      "tag": "0118_groups_activation",
+      "breakpoints": true
     }
   ]
 }
