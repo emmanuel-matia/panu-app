@@ -4150,6 +4150,40 @@ export type Database = {
           },
         ]
       }
+      post_contest_entries: {
+        Row: {
+          created_at: string
+          post_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_contest_entries_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_contest_entries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       post_likes: {
         Row: {
           created_at: string
@@ -4177,6 +4211,59 @@ export type Database = {
           },
           {
             foreignKeyName: "post_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      post_media_purge: {
+        Row: {
+          path: string
+          queued_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          path: string
+          queued_at?: string
+        }
+        Update: {
+          path?: string
+          queued_at?: string
+        }
+        Relationships: []
+      }
+      post_poll_votes: {
+        Row: {
+          created_at: string
+          option: number
+          post_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          option: number
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          option?: number
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_poll_votes_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_poll_votes_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -4337,19 +4424,32 @@ export type Database = {
           allow_comments: boolean
           allow_remix: boolean
           author_id: string
+          body: string | null
           caption: string | null
           category: string | null
+          contest_ends_at: string | null
+          contest_prize: string | null
+          contest_winner_id: string | null
           cover_path: string | null
           created_at: string
+          expires_at: string | null
+          followers_notified_at: string | null
+          format: string
           hidden_at: string | null
           hidden_by: string | null
           hidden_reason: string | null
           id: string
           kind: string
+          label: string | null
           media_duration: number | null
+          notify_followers: boolean
           overlay_text: string | null
+          poll_options: string[] | null
           premium_only: boolean
+          quiet: boolean
           remix_of: string | null
+          scheduled_for: string | null
+          scheduled_visibility: string | null
           source: string
           title: string
           trim_end: number | null
@@ -4363,19 +4463,32 @@ export type Database = {
           allow_comments?: boolean
           allow_remix?: boolean
           author_id: string
+          body?: string | null
           caption?: string | null
           category?: string | null
+          contest_ends_at?: string | null
+          contest_prize?: string | null
+          contest_winner_id?: string | null
           cover_path?: string | null
           created_at?: string
+          expires_at?: string | null
+          followers_notified_at?: string | null
+          format?: string
           hidden_at?: string | null
           hidden_by?: string | null
           hidden_reason?: string | null
           id?: string
           kind?: string
+          label?: string | null
           media_duration?: number | null
+          notify_followers?: boolean
           overlay_text?: string | null
+          poll_options?: string[] | null
           premium_only?: boolean
+          quiet?: boolean
           remix_of?: string | null
+          scheduled_for?: string | null
+          scheduled_visibility?: string | null
           source?: string
           title?: string
           trim_end?: number | null
@@ -4388,19 +4501,32 @@ export type Database = {
           allow_comments?: boolean
           allow_remix?: boolean
           author_id?: string
+          body?: string | null
           caption?: string | null
           category?: string | null
+          contest_ends_at?: string | null
+          contest_prize?: string | null
+          contest_winner_id?: string | null
           cover_path?: string | null
           created_at?: string
+          expires_at?: string | null
+          followers_notified_at?: string | null
+          format?: string
           hidden_at?: string | null
           hidden_by?: string | null
           hidden_reason?: string | null
           id?: string
           kind?: string
+          label?: string | null
           media_duration?: number | null
+          notify_followers?: boolean
           overlay_text?: string | null
+          poll_options?: string[] | null
           premium_only?: boolean
+          quiet?: boolean
           remix_of?: string | null
+          scheduled_for?: string | null
+          scheduled_visibility?: string | null
           source?: string
           title?: string
           trim_end?: number | null
@@ -4413,6 +4539,13 @@ export type Database = {
           {
             foreignKeyName: "posts_author_id_fkey"
             columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_contest_winner_id_fkey"
+            columns: ["contest_winner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -6380,6 +6513,8 @@ export type Database = {
         Args: { _connected: boolean; _id: string; _user: string }
         Returns: undefined
       }
+      contest_draw: { Args: { _post: string }; Returns: string }
+      contest_join: { Args: { _post: string }; Returns: undefined }
       creator_contents: {
         Args: { _kind: string; _limit?: number }
         Returns: Json
@@ -7243,6 +7378,33 @@ export type Database = {
         }
         Returns: undefined
       }
+      poll_vote: {
+        Args: { _option: number; _post: string }
+        Returns: undefined
+      }
+      post_article: { Args: { _id: string }; Returns: string }
+      post_due: { Args: { _id: string }; Returns: undefined }
+      post_extras: {
+        Args: { _ids: string[] }
+        Returns: {
+          contest_ends_at: string
+          contest_entries: number
+          contest_joined: boolean
+          contest_prize: string
+          contest_winner_username: string
+          counts_hidden: boolean
+          expires_at: string
+          format: string
+          label: string
+          poll_counts: number[]
+          poll_my_vote: number
+          poll_options: string[]
+          post_id: string
+          quiet: boolean
+          scheduled_for: string
+          scheduled_visibility: string
+        }[]
+      }
       post_premium: {
         Args: { _ids: string[] }
         Returns: {
@@ -7262,6 +7424,7 @@ export type Database = {
           unique_viewers: number
         }[]
       }
+      posts_notify_followers: { Args: { _post: string }; Returns: undefined }
       push_notification: {
         Args: { _actor: string; _post: string; _type: string; _user: string }
         Returns: undefined

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { feedHasMore, mixFeedLists, VIDEO_FEED_PAGE } from "./feed-rules";
+import type { PostExtras } from "./post-extras";
 import { mapPostRows, withPublicEngagement, type PostRow } from "./posts.server";
 import { createViewerServerClient, AVATAR_THUMB_PX, signStoragePaths } from "./supabase-public.server";
 
@@ -49,6 +50,8 @@ export type FeedPost = {
   likedByMe: boolean;
   savedByMe: boolean;
   score: number;
+  /** Format et options (sondage, article, concours, étiquette, programmation…) ; absent si la base ne répond pas. */
+  extras?: PostExtras;
 };
 
 /** @deprecated conservé pour compatibilité : toutes les publications sont des FeedPost. */

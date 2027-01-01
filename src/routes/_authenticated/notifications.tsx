@@ -35,6 +35,8 @@ const LABEL: Record<string, string> = {
   referral: "s'est inscrit(e) avec votre invitation",
   gift: "vous a envoyé un cadeau",
   live_invite: "vous invite à rejoindre son LIVE",
+  new_post: "a publié du nouveau",
+  contest_win: "vous a tiré au sort : vous gagnez son concours",
 };
 
 function timeAgo(iso: string): string {

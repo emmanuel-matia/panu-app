@@ -58,6 +58,7 @@ import { toast } from "sonner";
 import { publicInteraction } from "@/lib/public-interactions.functions";
 import { isReplay,newViewVisit } from "@/lib/view-rules";
 import { isLiveReplay, LIVE_REPLAY_BADGE } from "@/lib/live-replay-rules";
+import { PostExtrasView } from './PostExtrasView';
 import { recordPostConsultation } from '@/lib/post-views.functions';
 import { PostViews } from './PostViews';
 import { useDataMode } from "@/hooks/useDataMode";
@@ -196,6 +197,7 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
   }, [post.likedByMe, post.likesCount, post.savedByMe, post.savesCount]);
 
   const isOwner = user?.id === post.authorId;
+  const countsHidden = Boolean(post.extras?.countsHidden);
   const isImage = post.kind === "image";
   const isText = post.kind === "text";
   const preview = previewProp && post.kind === "video";
@@ -650,7 +652,7 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
                   <span className="truncate">@{post.authorUsername} ·</span>
                 )}
                 <span className="shrink-0">{timeAgo(post.createdAt)}</span>
-                {isVideo ? <span className="flex shrink-0 items-center gap-1">· <PostViews total={views} compact /></span> : null}
+                {isVideo && !countsHidden ? <span className="flex shrink-0 items-center gap-1">· <PostViews total={views} compact /></span> : null}
               </span>
             </span>
           </Link>
@@ -746,6 +748,7 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
               {expanded ? "Moins" : "Plus"}
             </button>
           ) : null}
+          <PostExtrasView post={post} />
           {post.remixOf ? (
             <Link to="/p/$postId" params={{ postId: post.remixOf }} className="flex items-center gap-1 text-xs font-medium text-foreground/85 underline decoration-foreground/40">
               <Repeat2 className="size-3.5 shrink-0" />
@@ -768,10 +771,10 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
               <ProfileAvatar url={post.authorAvatarUrl} alt="Mon avatar" size="sm" />
             </Link>
           ) : null}
-          {isVideo ? null : <span className="max-w-36 rounded-md bg-media-scrim px-2 py-1 text-on-media"><PostViews total={views}/></span>}
+          {isVideo || countsHidden ? null : <span className="max-w-36 rounded-md bg-media-scrim px-2 py-1 text-on-media"><PostViews total={views}/></span>}
           <RailButton
             icon={Heart}
-            label={prefs.show_reaction_counts ? compactCount(likes) : "J'aime"}
+            label={prefs.show_reaction_counts && !countsHidden ? compactCount(likes) : "J'aime"}
             ariaLabel={liked ? "Retirer le j'aime" : "J'aime"}
             active={liked}
             activeClass="text-destructive"

@@ -105,8 +105,9 @@ function PostThumb({ post, wide = false }: { post: FeedPost; wide?: boolean }) {
         <div className="absolute inset-x-0 bottom-0 space-y-0.5 p-2">
           <p className="line-clamp-2 text-xs leading-tight font-semibold text-foreground">{post.title}</p>
           <p className="flex items-center gap-2 text-[0.625rem] text-muted-foreground">
+            {post.extras?.countsHidden ? <span>Mode calme</span> : <>
             <span className="flex items-center gap-0.5"><Heart className="size-3" /> {compactCount(post.likesCount)}</span>
-            <span className="flex items-center gap-0.5"><Eye className="size-3" /> {compactCount(post.viewsCount)}</span>
+            <span className="flex items-center gap-0.5"><Eye className="size-3" /> {compactCount(post.viewsCount)}</span></>}
           </p>
         </div>
       </div>

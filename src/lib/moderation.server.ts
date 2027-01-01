@@ -12,11 +12,11 @@ type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseA
 async function loadContent(db: Admin, kind: ModerationKind, id: string): Promise<Content | null> {
   const join = (...parts: (string | null | undefined)[]) => parts.filter((p): p is string => Boolean(p && p.trim())).join("\n");
   if (kind === "post") {
-    const { data } = await db.from("posts").select("id,author_id,kind,title,caption,overlay_text,video_path,cover_path").eq("id", id).maybeSingle();
+    const { data } = await db.from("posts").select("id,author_id,kind,title,caption,overlay_text,video_path,cover_path,body,poll_options,contest_prize").eq("id", id).maybeSingle();
     if (!data) return null;
     // A video is represented by its cover image: the analysis service does not read video files.
     const path = data.cover_path ?? (data.kind === "image" ? data.video_path : null);
-    return { text: join(data.title, data.caption, data.overlay_text), image: path && isOwnedPath(path, data.author_id) ? { bucket: "videos", path } : null, postId: data.id };
+    return { text: join(data.title, data.caption, data.overlay_text, data.contest_prize, data.poll_options?.join("\n"), data.body?.slice(0, 6000)), image: path && isOwnedPath(path, data.author_id) ? { bucket: "videos", path } : null, postId: data.id };
   }
   if (kind === "comment") {
     const { data } = await db.from("post_comments").select("body,post_id").eq("id", id).maybeSingle();

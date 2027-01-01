@@ -806,6 +806,20 @@
       "when": 1798413470987,
       "tag": "0114_posts_source_studio",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1798809012485,
+      "tag": "0115_post_formats_and_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1798809142315,
+      "tag": "0116_quiet_mode_hides_counters",
+      "breakpoints": true
     }
   ]
 }

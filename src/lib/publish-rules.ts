@@ -1,5 +1,6 @@
 /** Règles de l'écran universel « Créer une publication » (`/creer/publier`), sans dépendance navigateur. */
 import { resolveMime, validateImageFile, validateStoryFile } from "./media-rules";
+import type { PostFormat } from "./post-extras";
 import { resolveVideoMime, validateVideoFile, VIDEO_CAPTION_MAX } from "./video-rules";
 
 export const PUBLISH_MODES = ["texte", "photo", "video", "story", "vocal", "musique"] as const;
@@ -129,18 +130,30 @@ export function moodOf(caption: string): string {
   return /(\S+ Se sent [^\n]*)/u.exec(caption)?.[1]?.trim() ?? "";
 }
 
-export type PublishOption = "comments" | "rights";
+export type PublishOption = "label" | "comments" | "quiet" | "rights" | "expire" | "schedule" | "notify" | "question";
 
-/** Seuls les réglages réellement appliqués au type choisi sont proposés. */
-export function publishOptionsFor(mode: PublishMode): PublishOption[] {
+/** Seuls les réglages réellement appliqués au type, au format et à la visibilité choisis sont proposés. */
+export function publishOptionsFor(mode: PublishMode, format: PostFormat = "standard", visibility: "public" | "followers" | "private" = "public"): PublishOption[] {
   if (mode === "story" || mode === "musique") return [];
-  return mode === "video" || mode === "vocal" ? ["comments", "rights"] : ["comments"];
+  const shared = visibility !== "private";
+  const options: PublishOption[] = ["label", "comments", "quiet"];
+  if (mode === "video" || mode === "vocal") options.push("rights");
+  // Un concours garde sa publication jusqu'au tirage au sort : pas d'autodestruction.
+  if (format !== "contest") options.push("expire");
+  if (shared) options.push("schedule", "notify");
+  if (mode === "texte" && (format === "standard" || format === "question")) options.push("question");
+  return options;
 }
 
-/** Outils de « Ajouter à votre publication » ; `soon` = pas encore ouvert, jamais simulé. */
+/** Sondage, article, concours et question sont des publications texte. */
+export function formatFits(mode: PublishMode, format: PostFormat): boolean {
+  return format === "standard" || mode === "texte";
+}
+
+/** Outils de « Ajouter à votre publication » ; tous ouverts. */
 export const PUBLISH_TOOLS = [
   { id: "photos", label: "Photos" }, { id: "video", label: "Vidéo" }, { id: "camera", label: "Caméra" }, { id: "vocal", label: "Vocal" },
-  { id: "sondage", label: "Sondage", soon: true }, { id: "identifier", label: "Identifier une personne" }, { id: "humeur", label: "Humeur" }, { id: "lieu", label: "Lieu" },
-  { id: "article", label: "Article", soon: true }, { id: "live", label: "En direct (PANU LIVE)" }, { id: "concours", label: "Concours", soon: true }, { id: "plus", label: "Plus" },
+  { id: "sondage", label: "Sondage" }, { id: "identifier", label: "Identifier une personne" }, { id: "humeur", label: "Humeur" }, { id: "lieu", label: "Lieu" },
+  { id: "article", label: "Article" }, { id: "live", label: "En direct (PANU LIVE)" }, { id: "concours", label: "Concours" }, { id: "plus", label: "Plus" },
 ] as const;
 export type PublishToolId = (typeof PUBLISH_TOOLS)[number]["id"];

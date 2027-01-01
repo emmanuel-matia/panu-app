@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Camera, Check, CheckCircle2, ChevronDown, ChevronUp, CircleDashed, Clapperboard, FileText, Globe, Image as ImageIcon, Loader2, Lock, MapPin, MessageCircle, Mic, MoreHorizontal, Music, Plus, PlusCircle, Save, Scissors, Send, ShieldCheck, SlidersHorizontal, Smile, Square, Trash2, Trophy, Type, User, Users, Video, X, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, CalendarClock, Camera, Check, CheckCircle2, ChevronDown, ChevronUp, CircleDashed, Clapperboard, FileText, EyeOff, Globe, HelpCircle, Hourglass, Image as ImageIcon, Loader2, Lock, MapPin, MessageCircle, Mic, MoreHorizontal, Music, Plus, PlusCircle, Save, Scissors, Send, ShieldCheck, SlidersHorizontal, Smile, Square, Tag, Trash2, Trophy, Type, User, Users, Video, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { ActionButton } from "@/components/common/ActionButton";
@@ -19,8 +19,9 @@ import { heavyUploadBlocked, uploadImageTarget } from "@/lib/data-saver-rules";
 import { compressImage } from "@/lib/image-compress";
 import { mediaStoragePath, STORY_TEXT_MAX, validateAudioFile } from "@/lib/media-rules";
 import { renderMusicClip } from "@/lib/music-clip";
+import { ARTICLE_MAX, articleProblem, cleanPollOptions, contestProblem, POLL_MAX, POLL_MIN, POLL_OPTION_MAX, pollProblem, POST_LABELS, PRIZE_MAX, scheduleProblem, type PostFormat, type PostLabel, type PostOptionFields } from "@/lib/post-extras";
 import type { Visibility } from "@/lib/prefs";
-import { captionProblem, clipSeconds, formatClock, HUB_CLIP_MAX_SECONDS, HUB_MAX_ITEMS, hubMediaKind, modeAccepts, MOODS, moodOf, PLACE_MAX, placeOf, PUBLISH_TOOLS, publishOptionsFor, publishPlan, validateHubFile, VOICE_MAX_SECONDS, withMention, withMood, withPlace, type HubMediaKind, type PublishMode, type PublishToolId } from "@/lib/publish-rules";
+import { captionProblem, clipSeconds, formatClock, HUB_CLIP_MAX_SECONDS, HUB_MAX_ITEMS, formatFits, hubMediaKind, modeAccepts, MOODS, moodOf, PLACE_MAX, placeOf, PUBLISH_TOOLS, publishOptionsFor, publishPlan, validateHubFile, VOICE_MAX_SECONDS, withMention, withMood, withPlace, type HubMediaKind, type PublishMode, type PublishToolId } from "@/lib/publish-rules";
 import { silentAudio } from "@/lib/silent-audio";
 import { cn } from "@/lib/utils";
 import { resolveVideoMime, VIDEO_CAPTION_MAX, VIDEO_TITLE_MAX, videoStoragePath } from "@/lib/video-rules";
@@ -31,6 +32,9 @@ type Item = { id: string; file: File; kind: HubMediaKind; url: string };
 type Sound = { file: File; seconds: number };
 type Voice = { file: File; seconds: number; url: string };
 type Panel = "place" | "tag" | "mood" | null;
+const FORMAT_TOOL: Partial<Record<PublishToolId, PostFormat>> = { sondage: "poll", article: "article", concours: "contest" };
+/** Valeur d'un champ date-heure local, lue dans le fuseau du téléphone. */
+const localDate = (value: string) => (value ? new Date(value) : null);
 
 const MODES: { value: PublishMode; label: string; icon: LucideIcon }[] = [
   { value: "texte", label: "Texte", icon: Type },
@@ -64,6 +68,7 @@ const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime,video/ogg,.mp4,.mov,.
 const chip = "inline-flex h-9 max-w-full shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-3 text-xs font-medium text-foreground";
 const field = "w-full rounded-xl border border-border bg-background px-3.5 py-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden";
 const card = "rounded-2xl border border-border bg-surface";
+const optionRow = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3";
 
 function audioSeconds(file: File): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -110,7 +115,18 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<"post" | "story" | null>(null);
+  const [done, setDone] = useState<"post" | "story" | "scheduled" | null>(null);
+  const [wanted, setWanted] = useState<PostFormat>("standard");
+  const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
+  const [body, setBody] = useState("");
+  const [prize, setPrize] = useState("");
+  const [contestEnd, setContestEnd] = useState("");
+  const [label, setLabel] = useState<PostLabel | null>(null);
+  const [quiet, setQuiet] = useState(false);
+  const [expire, setExpire] = useState(false);
+  const [scheduled, setScheduled] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState("");
+  const [notify, setNotify] = useState(false);
 
   const people = useMemberSearch(panel === "tag" ? tagQuery : "", user?.id);
 
@@ -140,7 +156,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftId, user?.id]);
-  useEffect(() => { setError(null); }, [mode, caption, title, items, sound, voice]);
+  useEffect(() => { setError(null); }, [mode, caption, title, items, sound, voice, wanted, pollOptions, body, prize, contestEnd, scheduled, scheduleAt]);
 
   function makeItem(file: File, kind: HubMediaKind): Item {
     const url = URL.createObjectURL(file);
@@ -154,7 +170,9 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
   const usesGallery = mode === "video" || mode === "photo" || mode === "story";
   const plan = publishPlan(mode, chosen.map((item) => item.kind), mode === "vocal" ? Boolean(voice) : Boolean(sound));
   const working = busy !== null;
-  const options = publishOptionsFor(mode);
+  /** Sondage, article, concours et question n'existent qu'en publication texte. */
+  const format: PostFormat = formatFits(mode, wanted) ? wanted : "standard";
+  const options = publishOptionsFor(mode, format, visibility);
   const allowComments = comments ?? settings.prefs.default_allow_comments;
   const protectRights = protect ?? (mode === "vocal" ? true : !settings.default_allow_remix);
 
@@ -264,19 +282,28 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
   async function publish() {
     if (!user || working) return;
     if ("error" in plan) { setError(plan.error); return; }
-    const problem = captionProblem(mode, caption);
+    const now = Date.now();
+    const problem = (format === "article" ? articleProblem(title, body) : captionProblem(mode, caption))
+      ?? (format === "poll" ? pollProblem(pollOptions) : format === "contest" ? contestProblem(prize, localDate(contestEnd), now) : null)
+      ?? (options.includes("schedule") && scheduled ? scheduleProblem(localDate(scheduleAt), now) : null);
     if (problem) { setError(problem); return; }
+    const later = options.includes("schedule") && scheduled ? localDate(scheduleAt) : null;
     setError(null); setBusy("Préparation…");
     let stored: string | null = null;
     try {
-      const common = { author_id: user.id, source: "upload", caption: caption.trim() || null, visibility, allow_comments: allowComments };
+      const common = { author_id: user.id, source: "upload", caption: caption.trim() || null, visibility, allow_comments: allowComments, ...optionFields() };
       if (plan.type === "story") {
         if (first) await sendStory(first);
         if (user) await deleteDraft(user.id, draftRef.current).catch(() => undefined);
         setDone("story"); return;
       }
       if (plan.type === "text") {
-        const insert = await supabase.from("posts").insert({ ...common, kind: "text", title: title.trim(), caption: caption.trim(), video_path: null });
+        const end = localDate(contestEnd);
+        const shape = format === "poll" ? { poll_options: cleanPollOptions(pollOptions) }
+          : format === "article" ? { body: body.trim() }
+          : format === "contest" && end ? { contest_prize: prize.trim(), contest_ends_at: end.toISOString() } : {};
+        const text = format === "article" ? (caption.trim() || body.trim().slice(0, 200)) : caption.trim();
+        const insert = await supabase.from("posts").insert({ ...common, kind: "text", format, ...shape, title: title.trim(), caption: text, video_path: null });
         if (insert.error) throw new Error("Publication non enregistrée. Réessayez.");
       } else if (plan.type === "voice" && voice) {
         const mime = voice.file.type.split(";")[0] || "audio/webm";
@@ -330,11 +357,23 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
       stored = null;
       await queryClient.invalidateQueries({ queryKey: ["posts"] });
       await deleteDraft(user.id, draftRef.current).catch(() => undefined);
-      setDone("post");
+      setDone(later ? "scheduled" : "post");
     } catch (e) {
       if (stored) await supabase.storage.from("videos").remove([stored]);
       setError(e instanceof Error ? e.message : "Publication impossible.");
     } finally { setBusy(null); }
+  }
+
+  /** Réglages réellement proposés pour ce type, dans le format de la base. */
+  function optionFields(): PostOptionFields {
+    const later = options.includes("schedule") && scheduled ? localDate(scheduleAt) : null;
+    return {
+      ...(options.includes("label") && label ? { label } : {}),
+      ...(options.includes("quiet") && quiet ? { quiet: true } : {}),
+      ...(options.includes("notify") && notify ? { notify_followers: true } : {}),
+      ...(options.includes("expire") && expire ? { expires_at: new Date(Date.now() + 86_400_000).toISOString() } : {}),
+      ...(later ? { scheduled_for: later.toISOString() } : {}),
+    };
   }
 
   function currentDraft(): CreationDraft | null {
@@ -343,14 +382,14 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
     const kind = mode === "texte" ? "texte" : (first?.kind ?? (mode === "video" ? "video" : "image")) === "video" ? "video" : "photos";
     if (mode !== "texte" && !files.length) return null;
     if (mode === "texte" && !caption.trim() && !title.trim()) return null;
-    const meta = kind === "video" ? { meta: JSON.stringify({ visibility, allowComments, allowRemix: !protectRights, category: "", share: null }) } : {};
+    const meta = kind === "video" ? { meta: JSON.stringify({ visibility, allowComments, allowRemix: !protectRights, category: "", share: null, options: optionFields() }) } : {};
     return { id: draftRef.current, userId: user.id, kind, title: title.trim(), text: caption, files, updatedAt: Date.now(), ...meta };
   }
   async function saveAsDraft() {
     if (mode === "vocal") { setError("Un vocal ne se garde pas en brouillon : publiez-le ou enregistrez-le de nouveau plus tard."); return; }
     const draft = currentDraft();
     if (!draft) { setError(mode === "texte" ? "Écrivez quelque chose avant d'enregistrer un brouillon." : "Choisissez un média avant d'enregistrer un brouillon."); return; }
-    try { await saveDraft(draft); setError(null); toast.success(sound ? "Brouillon enregistré sur cet appareil. Le son devra être ajouté à nouveau." : "Brouillon enregistré sur cet appareil."); }
+    try { await saveDraft(draft); setError(null); toast.success(format === "poll" || format === "contest" || format === "article" ? "Texte enregistré en brouillon. Le sondage, l'article ou le concours devra être complété à nouveau." : sound ? "Brouillon enregistré sur cet appareil. Le son devra être ajouté à nouveau." : "Brouillon enregistré sur cet appareil."); }
     catch (e) { setError(e instanceof Error ? e.message : "Brouillon non enregistré."); }
   }
   async function openEditor() {
@@ -363,14 +402,15 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
     dropUrls(items); dropVoice();
     draftRef.current = crypto.randomUUID();
     setItems([]); setDurations({}); setTitle(""); setCaption(""); setSound(null); setError(null); setDone(null);
+    setWanted("standard"); setPollOptions(["", ""]); setBody(""); setPrize(""); setContestEnd(""); setLabel(null); setQuiet(false); setExpire(false); setScheduled(false); setScheduleAt(""); setNotify(false);
   }
 
   if (done) {
     return (
       <div className="flex flex-col items-center px-6 py-16 text-center">
         <CheckCircle2 className="size-14 text-accent" strokeWidth={1.5} />
-        <h2 className="mt-5 text-lg font-semibold">{done === "story" ? "Votre story est en ligne" : "Votre publication est en ligne"}</h2>
-        <p className="mt-2 max-w-xs text-sm text-muted-foreground">{done === "story" ? "Elle reste visible 24 heures." : "Elle apparaît dans l'accueil PANU et sur votre profil, selon la visibilité choisie."}</p>
+        <h2 className="mt-5 text-lg font-semibold">{done === "story" ? "Votre story est en ligne" : done === "scheduled" ? "Votre publication est programmée" : "Votre publication est en ligne"}</h2>
+        <p className="mt-2 max-w-xs text-sm text-muted-foreground">{done === "story" ? "Elle reste visible 24 heures." : done === "scheduled" ? "Vous seul la voyez sur votre profil jusqu'à l'heure choisie ; elle sera ensuite mise en ligne automatiquement." : "Elle apparaît dans l'accueil PANU et sur votre profil, selon la visibilité choisie."}</p>
         <div className="mt-6 flex w-full max-w-xs flex-col gap-2">
           <Link to="/"><ActionButton className="w-full">Voir dans l'accueil</ActionButton></Link>
           <ActionButton variant="outline" onClick={reset}>Nouvelle publication</ActionButton>
@@ -386,7 +426,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
   const VisibilityIcon = current?.icon ?? Globe;
   const barVisible = mode !== "musique";
   const captionMax = mode === "story" ? STORY_TEXT_MAX : VIDEO_CAPTION_MAX;
-  const primaryLabel = mode === "story" ? "Publier la story" : plan && "type" in plan && plan.type === "video" ? "Continuer vers l'aperçu" : "Publier maintenant";
+  const primaryLabel = mode === "story" ? "Publier la story" : options.includes("schedule") && scheduled && !(plan && "type" in plan && plan.type === "video") ? "Programmer la publication" : plan && "type" in plan && plan.type === "video" ? "Continuer vers l'aperçu" : "Publier maintenant";
 
   function runTool(id: PublishToolId) {
     if (id === "photos") photoPicker.current?.click();
@@ -397,7 +437,12 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
     else if (id === "humeur") setPanel(panel === "mood" ? null : "mood");
     else if (id === "lieu") setPanel(panel === "place" ? null : "place");
     else if (id === "live") void navigate({ to: "/studio-live" });
-    else if (id !== "plus") toast.info(`${PUBLISH_TOOLS.find((tool) => tool.id === id)?.label ?? "Cet outil"} n'est pas encore ouvert sur PANU.`);
+    else {
+      const next = FORMAT_TOOL[id];
+      if (!next) return;
+      if (mode !== "texte") onMode("texte");
+      setWanted(format === next && mode === "texte" ? "standard" : next);
+    }
   }
 
   return (
@@ -424,11 +469,11 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
       {mode !== "musique" ? (
         <section aria-label="Votre message" className={cn(card, "mt-3 px-3.5 py-3")}>
           {mode === "texte" ? (
-            <input value={title} maxLength={VIDEO_TITLE_MAX} onChange={(event) => setTitle(event.target.value)} placeholder="Titre (facultatif)" aria-label="Titre (facultatif)"
+            <input value={title} maxLength={VIDEO_TITLE_MAX} onChange={(event) => setTitle(event.target.value)} placeholder={format === "article" ? "Titre de l'article" : "Titre (facultatif)"} aria-label={format === "article" ? "Titre de l'article" : "Titre (facultatif)"}
               className="mb-1 w-full bg-transparent text-sm font-semibold text-foreground outline-hidden placeholder:text-muted-foreground" />
           ) : null}
           <textarea value={caption} maxLength={captionMax} rows={mode === "texte" ? 4 : 2} onChange={(event) => setCaption(event.target.value)}
-            placeholder={mode === "story" ? "Texte sur la story (facultatif)" : name ? `Quoi de neuf, ${name} ?` : "Quoi de neuf ?"} aria-label="Quoi de neuf ?"
+            placeholder={mode === "story" ? "Texte sur la story (facultatif)" : format === "poll" ? "Posez votre question" : format === "article" ? "Résumé (facultatif)" : format === "contest" ? "Présentez votre concours et ses règles" : format === "question" ? "Posez votre question à la communauté" : name ? `Quoi de neuf, ${name} ?` : "Quoi de neuf ?"} aria-label="Quoi de neuf ?"
             className="w-full resize-none bg-transparent text-base text-foreground outline-hidden placeholder:text-muted-foreground" />
           <p className="text-right text-[0.6875rem] text-muted-foreground">{caption.length} / {captionMax}</p>
         </section>
@@ -535,8 +580,8 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
           <ul className="mt-2 grid grid-cols-4 gap-2">
             {PUBLISH_TOOLS.map((tool) => {
               const { icon: Icon, tone } = TOOL_LOOK[tool.id];
-              const soon = "soon" in tool;
-              const active = (tool.id === "lieu" && (panel === "place" || Boolean(place))) || (tool.id === "humeur" && (panel === "mood" || Boolean(mood))) || (tool.id === "identifier" && panel === "tag") || (tool.id === "vocal" && mode === "vocal");
+              const soon = false;
+              const active = (tool.id === "lieu" && (panel === "place" || Boolean(place))) || (tool.id === "humeur" && (panel === "mood" || Boolean(mood))) || (tool.id === "identifier" && panel === "tag") || (tool.id === "vocal" && mode === "vocal") || (FORMAT_TOOL[tool.id] !== undefined && FORMAT_TOOL[tool.id] === format);
               const tile = cn(card, "relative flex h-20 w-full flex-col items-center justify-center gap-1 px-1 text-center text-[0.6875rem] leading-tight font-semibold", active && "border-primary bg-primary/15", soon && "opacity-60");
               const body = <><Icon className={cn("size-6", tone)} strokeWidth={1.75} /><span>{tool.label}</span>{soon ? <span className="absolute top-1 right-1 rounded-full bg-muted px-1.5 text-[0.5625rem] font-medium text-muted-foreground">Bientôt</span> : null}</>;
               return (
@@ -560,6 +605,37 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
               );
             })}
           </ul>
+
+          {format === "poll" ? (
+            <section aria-label="Sondage" className={cn(card, "mt-2 space-y-2 p-3")}>
+              <p className="text-sm font-semibold">Choix du sondage</p>
+              {pollOptions.map((option, index) => (
+                <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                  <input value={option} maxLength={POLL_OPTION_MAX} onChange={(event) => setPollOptions(pollOptions.map((row, at) => (at === index ? event.target.value : row)))} placeholder={`Choix ${index + 1}`} aria-label={`Choix ${index + 1}`} className={field} />
+                  {pollOptions.length > POLL_MIN ? <button type="button" aria-label={`Retirer le choix ${index + 1}`} onClick={() => setPollOptions(pollOptions.filter((_, at) => at !== index))} className="flex size-10 items-center justify-center rounded-full border border-border"><X className="size-4" /></button> : <span />}
+                </div>
+              ))}
+              {pollOptions.length < POLL_MAX ? <button type="button" onClick={() => setPollOptions([...pollOptions, ""])} className={chip}><Plus className="size-3.5" /> Ajouter un choix</button> : null}
+              <p className="text-xs text-muted-foreground">De {POLL_MIN} à {POLL_MAX} choix. Chaque membre vote une fois et peut changer d'avis ; votre question s'écrit dans « Quoi de neuf ? ».</p>
+            </section>
+          ) : null}
+          {format === "article" ? (
+            <section aria-label="Article" className={cn(card, "mt-2 p-3")}>
+              <textarea value={body} maxLength={ARTICLE_MAX} rows={10} onChange={(event) => setBody(event.target.value)} placeholder="Écrivez votre article…" aria-label="Texte de l'article" className="w-full resize-y bg-transparent text-[0.9375rem] leading-relaxed text-foreground outline-hidden placeholder:text-muted-foreground" />
+              <p className="text-right text-[0.6875rem] text-muted-foreground">{body.length} / {ARTICLE_MAX}</p>
+            </section>
+          ) : null}
+          {format === "contest" ? (
+            <section aria-label="Concours" className={cn(card, "mt-2 space-y-2 p-3")}>
+              <label className="block text-sm font-semibold">Lot à gagner
+                <input value={prize} maxLength={PRIZE_MAX} onChange={(event) => setPrize(event.target.value)} placeholder="Ex : un téléphone, 10 000 FC de crédit" className={cn(field, "mt-1 font-normal")} />
+              </label>
+              <label className="block text-sm font-semibold">Fin du concours
+                <input type="datetime-local" value={contestEnd} onChange={(event) => setContestEnd(event.target.value)} className={cn(field, "mt-1 font-normal")} />
+              </label>
+              <p className="text-xs text-muted-foreground">Les membres participent d'un appui. À la fin, vous tirez au sort le gagnant depuis la publication : PANU le prévient, la remise du lot vous revient.</p>
+            </section>
+          ) : null}
 
           {panel === "place" ? (
             <input autoFocus value={place} maxLength={PLACE_MAX} onChange={(event) => setCaption(withPlace(caption, event.target.value))} placeholder="Ex : Kinshasa, Gombe" aria-label="Lieu" className={cn(field, "mt-2")} />
@@ -597,6 +673,17 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
             </button>
             {optionsOpen ? (
               <div className="space-y-3 border-t border-border py-3">
+                {options.includes("label") ? (
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+                    <Tag className="size-5 text-primary" />
+                    <div className="min-w-0">
+                      <span className="block text-sm font-semibold">Étiquette</span>
+                      <div role="group" aria-label="Étiquette" className="mt-1 flex flex-wrap gap-2">
+                        {POST_LABELS.map((item) => <button key={item.id} type="button" aria-pressed={label === item.id} onClick={() => setLabel(label === item.id ? null : item.id)} className={cn(chip, label === item.id && "border-primary bg-primary/15")}>{item.label}</button>)}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
                 {options.includes("comments") ? (
                   <label className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
                     <MessageCircle className="size-5 text-electric" />
@@ -611,8 +698,45 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
                     <Switch checked={protectRights} onCheckedChange={setProtect} aria-label="Protéger votre contenu" />
                   </label>
                 ) : null}
+                {options.includes("quiet") ? (
+                  <label className={optionRow}>
+                    <EyeOff className="size-5 text-electric" />
+                    <span className="min-w-0"><span className="block text-sm font-semibold">Mode calme</span><span className="block text-xs text-muted-foreground">Masquer aux autres le nombre de J'aime et de vues</span></span>
+                    <Switch checked={quiet} onCheckedChange={setQuiet} aria-label="Mode calme" />
+                  </label>
+                ) : null}
+                {options.includes("expire") ? (
+                  <label className={optionRow}>
+                    <Hourglass className="size-5 text-gold" />
+                    <span className="min-w-0"><span className="block text-sm font-semibold">Autodestruction 24 h</span><span className="block text-xs text-muted-foreground">La publication est supprimée 24 heures après sa mise en ligne</span></span>
+                    <Switch checked={expire} onCheckedChange={setExpire} aria-label="Autodestruction après 24 heures" />
+                  </label>
+                ) : null}
+                {options.includes("schedule") ? (
+                  <div>
+                    <label className={optionRow}>
+                      <CalendarClock className="size-5 text-electric" />
+                      <span className="min-w-0"><span className="block text-sm font-semibold">Programmer</span><span className="block text-xs text-muted-foreground">Mettre en ligne plus tard, automatiquement</span></span>
+                      <Switch checked={scheduled} onCheckedChange={setScheduled} aria-label="Programmer la publication" />
+                    </label>
+                    {scheduled ? <input type="datetime-local" value={scheduleAt} onChange={(event) => setScheduleAt(event.target.value)} aria-label="Date et heure de publication" className={cn(field, "mt-2")} /> : null}
+                  </div>
+                ) : null}
+                {options.includes("notify") ? (
+                  <label className={optionRow}>
+                    <Bell className="size-5 text-gold" />
+                    <span className="min-w-0"><span className="block text-sm font-semibold">Prévenir mes abonnés</span><span className="block text-xs text-muted-foreground">Une notification à la mise en ligne · 3 fois par 24 h au plus</span></span>
+                    <Switch checked={notify} onCheckedChange={setNotify} aria-label="Prévenir mes abonnés" />
+                  </label>
+                ) : null}
+                {options.includes("question") ? (
+                  <label className={optionRow}>
+                    <HelpCircle className="size-5 text-primary" />
+                    <span className="min-w-0"><span className="block text-sm font-semibold">Post question</span><span className="block text-xs text-muted-foreground">Publier comme une question ; les réponses arrivent en commentaires</span></span>
+                    <Switch checked={format === "question"} onCheckedChange={(on) => setWanted(on ? "question" : "standard")} aria-label="Publier sous forme de question" />
+                  </label>
+                ) : null}
                 {mode === "story" ? <p className="text-sm text-muted-foreground">Une story disparaît toute seule après 24 heures.</p> : null}
-                <p className="text-xs text-muted-foreground">Bientôt : étiquette Réel / IA / Classique, mode calme, autodestruction 24 h des publications, programmation, notification des abonnés et publication-question.</p>
               </div>
             ) : null}
           </section>

@@ -50,7 +50,7 @@ export function HomeTrends() {
       {query.data?.length ? <div className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
         {query.data.slice(0, 8).map((post) => <Link key={post.id} to="/p/$postId" params={{ postId: post.id }} className="relative aspect-[3/4] w-36 shrink-0 overflow-hidden rounded-xl border border-border bg-surface sm:w-40">
           <PostImage post={post} /><div className="absolute inset-0 bg-gradient-to-t from-media-scrim to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 space-y-1 p-3 text-on-media"><span className="flex items-center gap-1 text-xs font-semibold"><Play className="size-3" /> {compactCount(post.viewsCount)} vues</span><p className="line-clamp-2 text-sm font-bold">{post.title}</p></div>
+          <div className="absolute inset-x-0 bottom-0 space-y-1 p-3 text-on-media">{post.extras?.countsHidden ? null : <span className="flex items-center gap-1 text-xs font-semibold"><Play className="size-3" /> {compactCount(post.viewsCount)} vues</span>}<p className="line-clamp-2 text-sm font-bold">{post.title}</p></div>
         </Link>)}
       </div> : <p role={query.isError ? "alert" : undefined} className="px-4 text-sm text-muted-foreground">{query.isError ? "Impossible de charger les tendances." : query.isPending ? "Chargement des tendances…" : "Aucune tendance pour le moment."}</p>}
     </section>

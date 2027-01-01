@@ -28,6 +28,7 @@ export function pushTitle(type: string): string {
     live_started: 'PANU · Direct en cours', follow: 'PANU · Nouvel abonné',
     comment: 'PANU · Nouveau commentaire', mention: 'PANU · Mention', like: 'PANU · J’aime',
     gift: 'PANU · Cadeau reçu', referral: 'PANU · Parrainage',
+    new_post: 'PANU · Nouvelle publication', contest_win: 'PANU · Concours gagné',
   };
   return titles[type] ?? 'PANU · Nouvelle activité';
 }

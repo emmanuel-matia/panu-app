@@ -204,6 +204,7 @@ export function PublishPreview({ draftId }: { draftId: string | null }) {
       allow_remix: meta.allowRemix,
       allow_comments: meta.allowComments,
       visibility: meta.visibility,
+      ...(meta.options ?? {}),
     }).select("id").single();
     if (error || !data) {
       console.error(error);

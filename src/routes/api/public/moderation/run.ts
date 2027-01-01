@@ -6,6 +6,9 @@ export const Route = createFileRoute('/api/public/moderation/run')({
     const { authenticateCronRequest } = await import('@/integrations/supabase/cron-auth');
     const denied = await authenticateCronRequest(request);
     if (denied) return denied;
+    // Same hourly ring: delete the files of self-destructed posts (no second scheduled job).
+    try { const { purgeExpiredPostMedia } = await import('@/lib/post-purge.server'); await purgeExpiredPostMedia(); }
+    catch (error) { console.error('Post media purge failed', error instanceof Error ? error.message : 'Error'); }
     try {
       const { processModerationQueue } = await import('@/lib/moderation.server');
       return Response.json(await processModerationQueue(40));

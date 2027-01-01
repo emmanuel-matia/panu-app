@@ -116,13 +116,16 @@ describe("écran unifié de publication", () => {
 
   it("ne propose que les réglages appliqués au type choisi", () => {
     expect(publishOptionsFor("story")).toEqual([]);
-    expect(publishOptionsFor("texte")).toEqual(["comments"]);
-    expect(publishOptionsFor("video")).toEqual(["comments", "rights"]);
-    expect(publishOptionsFor("vocal")).toEqual(["comments", "rights"]);
+    expect(publishOptionsFor("texte")).toEqual(["label", "comments", "quiet", "expire", "schedule", "notify", "question"]);
+    expect(publishOptionsFor("texte", "poll")).not.toContain("question");
+    expect(publishOptionsFor("texte", "contest")).not.toContain("expire");
+    expect(publishOptionsFor("photo", "standard", "private")).toEqual(["label", "comments", "quiet", "expire"]);
+    expect(publishOptionsFor("video")).toContain("rights");
+    expect(publishOptionsFor("vocal")).toContain("rights");
   });
 
   it("signale Sondage, Article et Concours comme non ouverts", () => {
     expect(PUBLISH_TOOLS).toHaveLength(12);
-    expect(PUBLISH_TOOLS.filter((tool) => "soon" in tool).map((tool) => tool.id)).toEqual(["sondage", "article", "concours"]);
+    expect(PUBLISH_TOOLS.filter((tool) => "soon" in tool).map((tool) => tool.id)).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import type { Database } from "@/integrations/supabase/types";
 
+import { extrasFromRow, hideQuietCounts } from "./post-extras";
 import { premiumState } from "./plan-rules";
 import type { FeedPost } from "./posts.functions";
 import { AVATAR_THUMB_PX, signStoragePaths,createViewerServerClient } from "./supabase-public.server";
@@ -19,6 +20,9 @@ export async function mapPostRows(rows: PostRow[]): Promise<FeedPost[]> {
   if(premiumError)throw new Error('Publications indisponibles pour le moment.');
   const premium=(id:string)=>premiumState(id,premiumRows??[]);
   const open=rows.filter(r=>!premium(r.id).locked);
+  // Format et options : lecture complémentaire, jamais bloquante pour le fil.
+  const {data:extraRows}=await createViewerServerClient().rpc('post_extras',{_ids:rows.map(r=>r.id)});
+  const extras=new Map((extraRows??[]).map(e=>[e.post_id,extrasFromRow(e)]));
   const [media, avatars] = await Promise.all([
     signStoragePaths(
       "videos",
@@ -71,7 +75,8 @@ export async function mapPostRows(rows: PostRow[]): Promise<FeedPost[]> {
     likedByMe: Boolean(r.liked_by_me),
     savedByMe: Boolean(r.saved_by_me),
     score: Number(r.score),
-  }));
+    ...(extras.has(r.id)?{extras:extras.get(r.id)!}:{}),
+  })).map(hideQuietCounts);
 }
 
 
@@ -82,7 +87,7 @@ export async function withPublicEngagement(posts: FeedPost[]): Promise<FeedPost[
     posts.map(async (p) => {
       const extra = await engagementRows("post", p.id);
       const n = (a: string) => extra.filter((r) => r.action === a).length;
-      return { ...p, likesCount: p.likesCount + n("like"), commentsCount: p.commentsCount + n("comment"), sharesCount: p.sharesCount + n("share") };
+      return hideQuietCounts({ ...p, likesCount: p.likesCount + n("like"), commentsCount: p.commentsCount + n("comment"), sharesCount: p.sharesCount + n("share") });
     }),
   );
 }

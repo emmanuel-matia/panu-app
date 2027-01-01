@@ -1,3 +1,4 @@
+import { parsePostOptionFields, type PostOptionFields } from "./post-extras";
 /** Règles de l'écran « Aperçu » : dernière étape commune à la caméra et au Studio avant la publication d'une vidéo. */
 import type { Visibility } from "./prefs";
 import { facebookShareUrl, messengerShareUrl, whatsappShareUrl } from "./share-targets";
@@ -71,7 +72,7 @@ export function startHashtag(caption: string): string {
 }
 
 /** Réglages gardés avec le brouillon d'une vidéo terminée. */
-export type PreviewMeta = { visibility: Visibility; allowComments: boolean; allowRemix: boolean; category: string; share: ShareTargetId | null };
+export type PreviewMeta = { visibility: Visibility; allowComments: boolean; allowRemix: boolean; category: string; share: ShareTargetId | null; /** Réglages choisis dans « Créer une publication » (étiquette, mode calme, programmation…). */ options?: PostOptionFields };
 
 export function parsePreviewMeta(raw: string | undefined, defaults: PreviewMeta): PreviewMeta {
   if (!raw) return defaults;
@@ -83,6 +84,7 @@ export function parsePreviewMeta(raw: string | undefined, defaults: PreviewMeta)
       allowRemix: typeof v["allowRemix"] === "boolean" ? v["allowRemix"] : defaults.allowRemix,
       category: typeof v["category"] === "string" ? v["category"].slice(0, 30) : defaults.category,
       share: isShareTarget(v["share"]) ? v["share"] : null,
+      ...(Object.keys(parsePostOptionFields(v["options"], Date.now())).length ? { options: parsePostOptionFields(v["options"], Date.now()) } : {}),
     };
   } catch {
     return defaults;
