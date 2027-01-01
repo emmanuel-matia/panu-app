@@ -18,6 +18,13 @@
     <!-- Répertoire : lu seulement après accord, pour retrouver les contacts déjà sur PANU -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!-- Galerie du Studio PANU (montage vidéo) : photos et vidéos du téléphone, lues seulement après accord.
+         Android 13+ : photos et vidéos uniquement ; Android 14+ : accès partiel possible ; Android 8 à 12 : lecture du stockage. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
     <!-- Enregistrement des téléchargements : nécessaire seulement jusqu'à Android 9 ; Android 10+ n'en a pas besoin -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 

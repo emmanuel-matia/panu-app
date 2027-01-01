@@ -7,7 +7,7 @@ export type NativePermission = 'granted' | 'denied' | 'prompt';
 type NativeShell = {
   pushStatus(): Promise<{ available: boolean; permission: NativePermission; fullScreen?: boolean; /** Vrai si Android ne restreint pas PANU en arrière-plan ; absent avant le code 10. */ battery?: boolean }>;
   /** Absent des versions antérieures au code 5 : toujours appeler avec `.catch`. */
-  openSettings(options: { target: 'notifications' | 'fullScreen' | 'battery' | 'calls' | 'messages' }): Promise<void>;
+  openSettings(options: { target: 'notifications' | 'fullScreen' | 'battery' | 'calls' | 'messages' | 'app' }): Promise<void>;
   requestPush(options: { request: boolean }): Promise<{ available: boolean; permission: NativePermission; token?: string }>;
   deleteToken(): Promise<void>;
   callState(options: { callId: string; ringing: boolean; active: boolean }): Promise<{ notified?: boolean } | undefined>;

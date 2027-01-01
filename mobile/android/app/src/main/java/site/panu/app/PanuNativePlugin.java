@@ -89,6 +89,12 @@ public class PanuNativePlugin extends Plugin {
             try { c.startActivity(ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(); return; }
             catch (RuntimeException e) { /* repli : réglages de notification de PANU ci-dessous */ }
         }
+        if ("app".equals(target)) {
+            // Fiche Android de PANU : autorisations (photos et vidéos, caméra, micro…).
+            try { c.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(); }
+            catch (RuntimeException e) { call.reject("Réglages indisponibles"); }
+            return;
+        }
         Intent i = "battery".equals(target) ? new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             : "fullScreen".equals(target) && Build.VERSION.SDK_INT >= 34
             ? new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)

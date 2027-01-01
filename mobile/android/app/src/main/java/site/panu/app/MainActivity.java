@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PanuNativePlugin.class);
         registerPlugin(PanuBillingPlugin.class);
         registerPlugin(PanuIntegrityPlugin.class);
+        registerPlugin(PanuGalleryPlugin.class);
         // Téléphones : affichage vertical. Tablettes et grands écrans (600 dp et plus) : les deux orientations.
         if (getResources().getConfiguration().smallestScreenWidthDp < 600) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         super.onCreate(savedInstanceState);
