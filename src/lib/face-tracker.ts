@@ -7,7 +7,9 @@ export function loadFaceTracker(): Promise<FaceLandmarker> {
   pending ??= (async () => {
     const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
     const files = await FilesetResolver.forVisionTasks(WASM);
-    return FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate: "GPU" }, runningMode: "VIDEO", numFaces: 1 });
+    const make = (delegate: "GPU" | "CPU") => FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numFaces: 1 });
+    // Certains téléphones refusent le calcul sur la puce graphique : le processeur prend alors le relais.
+    return make("GPU").catch(() => make("CPU"));
   })();
   pending.catch(() => { pending = null; });
   return pending;

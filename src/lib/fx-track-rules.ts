@@ -64,3 +64,16 @@ export function bodyMarks(data: ArrayLike<number>, w: number, h: number, W: numb
     shoulder: { x: ((sr[0] + sr[1] + 1) / 2) * sx, y: shoulderRow * sy, w: (sr[1] - sr[0] + 1) * sx },
   };
 }
+
+/** Caméra en direct : délai (ms) avant de refaire une analyse qui a coûté `cost` ms. L'analyse n'occupe ainsi jamais
+ * plus d'un tiers du temps, et les repères ne datent jamais de plus d'un quart de seconde. */
+export function liveInterval(cost: number): number {
+  if (!Number.isFinite(cost) || cost <= 0) return 0;
+  return Math.min(250, cost * 3);
+}
+/** Taille de l'image réduite analysée en direct (grand côté de 320 px au plus, proportions gardées). */
+export function liveProbeSize(W: number, H: number): { w: number; h: number } {
+  if (!(W > 0 && H > 0)) return { w: 1, h: 1 };
+  const k = Math.min(1, 320 / Math.max(W, H));
+  return { w: Math.max(1, Math.round(W * k)), h: Math.max(1, Math.round(H * k)) };
+}

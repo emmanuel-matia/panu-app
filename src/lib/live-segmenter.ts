@@ -7,7 +7,9 @@ export function loadSegmenter(): Promise<ImageSegmenter> {
   pending ??= (async () => {
     const { ImageSegmenter, FilesetResolver } = await import("@mediapipe/tasks-vision");
     const files = await FilesetResolver.forVisionTasks(WASM);
-    return ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate: "GPU" }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
+    const make = (delegate: "GPU" | "CPU") => ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
+    // Certains téléphones refusent le calcul sur la puce graphique : le processeur prend alors le relais.
+    return make("GPU").catch(() => make("CPU"));
   })();
   pending.catch(() => { pending = null; });
   return pending;

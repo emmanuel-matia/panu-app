@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Camera, ChevronDown, Grid3x3, Image as ImageIcon, LayoutGrid, Mic, MicOff, Music, Pause, Play, ScrollText, Sparkles, Square, SwitchCamera, Timer, Type, Video, Wand2, X, Zap, ZapOff, ZoomIn } from "lucide-react";
+import { Camera, ChevronDown, Grid3x3, Image as ImageIcon, LayoutGrid, Loader2, Mic, MicOff, Music, Pause, Play, ScrollText, Sparkles, Square, SwitchCamera, Timer, Type, Video, Wand2, X, Zap, ZapOff, ZoomIn } from "lucide-react";
 import { saveWithNotice } from "@/lib/download-file";
 import { ActionButton } from "@/components/common/ActionButton";
 import { resolveMime, validateImageFile } from "@/lib/media-rules";
@@ -9,7 +9,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { saveDraft } from "@/lib/create-drafts";
 import { CAMERA_EFFECTS, cameraFrameSize, cameraFileExtension, recordingCanStop, captureLimitSeconds, chromaAlpha, facePose, toCanvas, EFFECT_CATEGORIES, effectsFor, cameraVideoConstraints, cameraFit, zoomCrop, quickFxIds, prompterSpeed, LAYOUT_FX, DIGITAL_ZOOM_MAX, type CameraEffect, type CaptureMode, type EffectCategory } from "@/lib/camera-effects-rules";
 
-import { loadFaceTracker } from "@/lib/face-tracker";
 import { FX_BY_ID, fxNeeds, STUDIO_FAV_KEY } from "@/lib/fx-library";
 import { drawFx } from "@/lib/fx-render";
 import { fxTracker } from "@/lib/fx-tracker";
@@ -18,7 +17,8 @@ import { loadFxDemo, paintFxThumb } from "@/lib/fx-demo";
 import { validateSoundDuration } from "@/lib/sound-rules";
 import { SoundLibrary, type PickedSound } from "./sound/SoundLibrary";
 import { FxLibrary } from "./studio/FxLibrary";
-import type { FaceLandmarker, NormalizedLandmark } from "@mediapipe/tasks-vision";
+import { useDataMode } from "@/hooks/useDataMode";
+import type { NormalizedLandmark } from "@mediapipe/tasks-vision";
 
 const LIPS = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146];
 function drawFace(ctx: CanvasRenderingContext2D, kind: string, lm: NormalizedLandmark[], w: number, h: number, mirrored: boolean) {
@@ -121,16 +121,28 @@ export function CameraStudio() {
   const [result, setResult] = useState<{ blob: Blob; url: string; kind: "image" | "video" } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const effectRef = useRef(effect); effectRef.current = effect;
-  const tracker = useRef<FaceLandmarker | null>(null); const lastFace = useRef<NormalizedLandmark[] | null>(null);
+  const lastFace = useRef<NormalizedLandmark[] | null>(null);
   const [faceState, setFaceState] = useState<"off" | "loading" | "ready" | "error">("off");
   useEffect(() => {
-    if (effect?.kind !== "face" || tracker.current) return;
-    setFaceState("loading");
-    loadFaceTracker().then((t) => { tracker.current = t; setFaceState("ready"); }).catch(() => setFaceState("error"));
+    if (effect?.kind !== "face") return;
+    const needs = { corps: false, visage: true };
+    if (fxTracker.ready(needs)) { setFaceState("ready"); return; }
+    let on = true; setFaceState("loading");
+    void fxTracker.ensure(needs).then((ok) => { if (on) setFaceState(ok ? "ready" : "error"); });
+    return () => { on = false; };
   }, [effect]);
+  // Les modèles de suivi se chargent dès que la caméra tourne, pour qu'un effet s'applique au premier toucher
+  // (sauf en économie de données, où ils ne se chargent qu'à la demande).
+  const { lite } = useDataMode();
+  useEffect(() => {
+    if (!ready || lite) return;
+    const id = setTimeout(() => { void fxTracker.ensure({ corps: true, visage: false }).then(() => fxTracker.ensure({ corps: false, visage: true })); }, 1200);
+    return () => clearTimeout(id);
+  }, [ready, lite]);
+  useEffect(() => { fxTracker.resetLive(); }, [facing]);
   // Bibliothèque d'effets PANU (la même que celle du Studio de montage), dessinée en direct sur l'image de la caméra.
   const [fx, setFx] = useState<string | null>(null); const [fxAmount, setFxAmount] = useState(1);
-  const [fxState, setFxState] = useState<"pret" | "chargement" | "erreur">("pret"); const [fxSeen, setFxSeen] = useState(true);
+  const [fxState, setFxState] = useState<"pret" | "chargement">("pret"); const [fxSeen, setFxSeen] = useState(true);
   const [tab, setTab] = useState<"bibliotheque" | "camera">("bibliotheque");
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
   const fxRef = useRef<{ id: string; amount: number } | null>(null); fxRef.current = fx ? { id: fx, amount: fxAmount } : null;
@@ -140,12 +152,17 @@ export function CameraStudio() {
     try { const raw: unknown = JSON.parse(localStorage.getItem(STUDIO_FAV_KEY) ?? "[]"); if (Array.isArray(raw)) setFavorites(new Set(raw.filter((v): v is string => typeof v === "string"))); } catch { /* favoris illisibles */ }
   }, []);
   useEffect(() => {
-    fxMiss.current = 0; setFxSeen(true);
+    fxMiss.current = 0; setFxSeen(true); fxTracker.resetLive();
     const needs = fxNeeds(fx ? [fx] : []);
     if (!needs.corps && !needs.visage) { setFxState("pret"); return; }
     if (fxTracker.ready(needs)) { setFxState("pret"); return; }
     let on = true; setFxState("chargement");
-    void fxTracker.ensure(needs).then((ok) => { if (on) setFxState(ok ? "pret" : "erreur"); });
+    void fxTracker.ensure(needs).then((ok) => {
+      if (!on) return;
+      if (ok) { setFxState("pret"); return; }
+      // Jamais de nom d'effet affiché sans l'effet : s'il ne peut pas se charger, il est retiré et le membre est prévenu.
+      setFxState("pret"); setFx(null); setNotice("Cet effet n’a pas pu se charger (connexion ou appareil). Réessayez dans un instant.");
+    });
     return () => { on = false; };
   }, [fx]);
   function toggleFavorite(id: string) {
@@ -288,23 +305,28 @@ export function CameraStudio() {
       if (v && c && v.videoWidth) {
         const size = cameraFrameSize(v.videoWidth, v.videoHeight);
         if (c.width !== size.width || c.height !== size.height) { c.width = size.width; c.height = size.height; }
-        const ctx = c.getContext("2d", { willReadFrequently: true }); const e = effectRef.current;
+        const ctx = c.getContext("2d"); const e = effectRef.current;
         const nextFit = cameraFit(c.width, c.height, c.clientWidth, c.clientHeight); if (nextFit !== fitRef.current) { fitRef.current = nextFit; setFit(nextFit); }
         if (ctx) {
           ctx.save(); if (facing === "user") { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
           const crop = zoomCrop(v.videoWidth, v.videoHeight, digital.current);
           ctx.filter = e?.filter ?? "none"; ctx.drawImage(v, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, c.width, c.height); ctx.restore(); ctx.filter = "none";
           if (e?.kind === "chroma") {
-            const frame = ctx.getImageData(0, 0, c.width, c.height); const d = frame.data; const { similarity: s, smoothness: m } = chromaRef.current;
-            for (let i = 0; i < d.length; i += 4) d[i + 3] = chromaAlpha(d[i] ?? 0, d[i + 1] ?? 0, d[i + 2] ?? 0, s, m);
-            work.current ??= document.createElement("canvas"); const wk = work.current; wk.width = c.width; wk.height = c.height;
-            wk.getContext("2d")?.putImageData(frame, 0, 0);
-            ctx.clearRect(0, 0, c.width, c.height);
-            if (bgImage.current) ctx.drawImage(bgImage.current, 0, 0, c.width, c.height); else { ctx.fillStyle = "#111"; ctx.fillRect(0, 0, c.width, c.height); }
-            ctx.drawImage(wk, 0, 0);
+            // La lecture des pixels se fait sur une toile à part : l'aperçu lui-même reste dessiné par la puce graphique.
+            work.current ??= document.createElement("canvas"); const wk = work.current; if (wk.width !== c.width || wk.height !== c.height) { wk.width = c.width; wk.height = c.height; }
+            const wctx = wk.getContext("2d", { willReadFrequently: true });
+            if (wctx) {
+              wctx.globalCompositeOperation = "copy"; wctx.drawImage(c, 0, 0);
+              const frame = wctx.getImageData(0, 0, c.width, c.height); const d = frame.data; const { similarity: s, smoothness: m } = chromaRef.current;
+              for (let i = 0; i < d.length; i += 4) d[i + 3] = chromaAlpha(d[i] ?? 0, d[i + 1] ?? 0, d[i + 2] ?? 0, s, m);
+              wctx.putImageData(frame, 0, 0);
+              ctx.clearRect(0, 0, c.width, c.height);
+              if (bgImage.current) ctx.drawImage(bgImage.current, 0, 0, c.width, c.height); else { ctx.fillStyle = "#111"; ctx.fillRect(0, 0, c.width, c.height); }
+              ctx.drawImage(wk, 0, 0);
+            }
           }
-          if (e?.face && tracker.current) {
-            try { const r = tracker.current.detectForVideo(v, performance.now()); lastFace.current = r.faceLandmarks[0] ?? null; } catch { lastFace.current = null; }
+          if (e?.face) {
+            lastFace.current = fxTracker.liveLandmarks(v);
             if (lastFace.current) drawFace(ctx, e.face, lastFace.current, c.width, c.height, facing === "user");
           }
           if (e?.particle) drawParticles(ctx, particles.current, GLYPH[e.particle] ?? "✦", c.width, c.height);
@@ -312,7 +334,7 @@ export function CameraStudio() {
           const lib = fxRef.current; const def = lib ? FX_BY_ID.get(lib.id) : undefined;
           if (lib && def) {
             const needs = fxNeeds([lib.id]);
-            const track = (needs.corps || needs.visage) && fxTracker.ready(needs) ? fxTracker.track(ctx, needs) : null;
+            const track = (needs.corps || needs.visage) && fxTracker.ready(needs) ? fxTracker.trackLive(ctx, needs) : null;
             const shown = drawFx(ctx, lib.id, t / 1000, c.width, c.height, lib.amount, track, def.needs);
             // Le rappel « placez-vous dans le cadre » n'apparaît qu'après une demi-seconde sans personne, pour ne pas clignoter.
             if (shown) { if (fxMiss.current >= 15) setFxSeen(true); fxMiss.current = 0; } else if (++fxMiss.current === 15) setFxSeen(false);
@@ -492,14 +514,14 @@ export function CameraStudio() {
       {fxDef && !panel && !recording ? (
         <div className="absolute inset-x-0 top-[4.25rem] flex justify-center px-20" data-testid="effet-camera">
           <span className="flex max-w-full items-center gap-1 rounded-full bg-media-scrim py-1 pr-1 pl-3 text-xs font-semibold backdrop-blur-sm">
-            <Sparkles className="size-3.5 shrink-0" /><span className="truncate">{fxDef.label}</span>
+            {fxState === "chargement" ? <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin" /> : <Sparkles className="size-3.5 shrink-0" />}<span className="truncate" role={fxState === "chargement" ? "status" : undefined}>{fxState === "chargement" ? `Chargement de ${fxDef.label}…` : fxDef.label}</span>
             <button type="button" aria-label="Retirer l’effet" onClick={() => setFx(null)} className="flex size-7 shrink-0 items-center justify-center rounded-full"><X className="size-4" /></button>
           </span>
         </div>
       ) : null}
-      {fxDef && (fxState !== "pret" || !fxSeen) ? (
-        <p role={fxState === "erreur" ? "alert" : "status"} className="absolute top-[45%] right-24 left-6 rounded-lg bg-media-scrim px-3 py-2 text-center text-xs backdrop-blur-sm">
-          {fxState === "chargement" ? "Chargement du suivi sur l’appareil…" : fxState === "erreur" ? "Suivi indisponible sur cet appareil ou sans connexion : cet effet ne peut pas s’afficher." : fxDef.needs === "visage" ? "Placez votre visage dans le cadre pour voir l’effet." : "Placez-vous dans le cadre pour voir l’effet."}
+      {fxDef && fxState === "pret" && !fxSeen ? (
+        <p role="status" className="absolute top-[45%] right-24 left-6 rounded-lg bg-media-scrim px-3 py-2 text-center text-xs backdrop-blur-sm">
+          {fxDef.needs === "visage" ? "Placez votre visage dans le cadre pour voir l’effet." : "Placez-vous dans le cadre pour voir l’effet."}
         </p>
       ) : null}
       {panel ? (
