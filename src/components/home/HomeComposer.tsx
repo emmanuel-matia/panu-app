@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CircleDashed, Clapperboard, FilePlus2, Image, Plus, Type, Video } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { groupStories, StoryViewer } from "./StoriesRow";
 import { ProfileAvatar, useAvatarUrl } from "@/components/profile/ProfileAvatar";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
 import { listStories } from "@/lib/stories.functions";
 
@@ -44,20 +43,9 @@ export function HomeComposer() {
       <Link to="/creer/publier" search={{ mode: "texte" }} className="flex h-11 min-w-0 items-center rounded-full border border-border bg-surface px-4 text-sm text-foreground hover:bg-muted sm:text-base">
         <span className="truncate">Quoi de neuf ?</span>
       </Link>
-      <DropdownMenu>
-        <DropdownMenuTrigger aria-label="Ouvrir le menu de création" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-electric text-electric-foreground shadow-glow active:scale-95">
-          <Plus className="size-7" strokeWidth={2.5} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-2">
-          <DropdownMenuLabel>Créer sur PANU</DropdownMenuLabel>
-          <DropdownMenuItem asChild><Link to="/creer/publier"><FilePlus2 />Publier un contenu</Link></DropdownMenuItem>
-          <DropdownMenuItem asChild><Link to="/creer/publier" search={{ mode: "video" }}><Video />Publier une vidéo</Link></DropdownMenuItem>
-          <DropdownMenuItem asChild><Link to="/creer/video"><Clapperboard />Créer un relais</Link></DropdownMenuItem>
-          <DropdownMenuItem asChild><Link to="/creer/publier" search={{ mode: "photo" }}><Image />Publier une photo</Link></DropdownMenuItem>
-          <DropdownMenuItem asChild><Link to="/creer/publier" search={{ mode: "texte" }}><Type />Publier un texte</Link></DropdownMenuItem>
-          <DropdownMenuItem asChild><Link to="/creer/publier" search={{ mode: "story" }}><CircleDashed />Créer une story</Link></DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Link to={user ? "/creer/publier" : "/connexion"} aria-label="Créer une publication" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-electric text-electric-foreground shadow-glow active:scale-95">
+        <Plus className="size-7" strokeWidth={2.5} />
+      </Link>
       {viewStory && mine ? <StoryViewer groups={[mine]} startGroup={0} myId={user?.id} onClose={() => setViewStory(false)} /> : null}
     </section>
   );

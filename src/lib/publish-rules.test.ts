@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { captionProblem, clipSeconds, formatClock, hubMediaKind, modeAccepts, nextSelection, parsePublishMode, placeOf, publishPlan, validateHubFile, withMention, withPlace } from "./publish-rules";
+import { MOODS, moodOf, PUBLISH_TOOLS, publishOptionsFor, withMood, captionProblem, clipSeconds, formatClock, hubMediaKind, modeAccepts, nextSelection, parsePublishMode, placeOf, publishPlan, validateHubFile, withMention, withPlace } from "./publish-rules";
 
 const MB = 1024 * 1024;
 
 describe("écran unifié de publication", () => {
-  it("ouvre le mode Vidéo quand le mode demandé est inconnu", () => {
+  it("ouvre le mode Texte quand le mode demandé est inconnu", () => {
     expect(parsePublishMode("story")).toBe("story");
-    expect(parsePublishMode("live")).toBe("video");
-    expect(parsePublishMode(undefined)).toBe("video");
+    expect(parsePublishMode("live")).toBe("texte");
+    expect(parsePublishMode(undefined)).toBe("texte");
   });
 
   it("garde les limites existantes : 200 Mo vidéo, 15 Mo photo, 30 Mo story", () => {
@@ -97,5 +97,32 @@ describe("écran unifié de publication", () => {
     expect(captionProblem("photo", "")).toBeNull();
     expect(captionProblem("photo", "a".repeat(500))).toBeNull();
     expect(captionProblem("photo", "a".repeat(501))).not.toBeNull();
+  });
+
+  it("publie un vocal seulement une fois enregistré", () => {
+    expect(publishPlan("vocal", [], false)).toHaveProperty("error");
+    expect(publishPlan("vocal", [], true)).toEqual({ type: "voice" });
+  });
+
+  it("garde une seule humeur, placée avant le lieu", () => {
+    const happy = MOODS[0];
+    const sad = MOODS[7];
+    const first = withMood(withPlace("Bonjour", "Kinshasa"), happy);
+    expect(first).toBe("Bonjour\n😊 Se sent heureux\n📍 Kinshasa");
+    expect(withMood(first, sad)).toBe("Bonjour\n😢 Se sent triste\n📍 Kinshasa");
+    expect(moodOf(first)).toBe("😊 Se sent heureux");
+    expect(withMood(first, null)).toBe("Bonjour\n📍 Kinshasa");
+  });
+
+  it("ne propose que les réglages appliqués au type choisi", () => {
+    expect(publishOptionsFor("story")).toEqual([]);
+    expect(publishOptionsFor("texte")).toEqual(["comments"]);
+    expect(publishOptionsFor("video")).toEqual(["comments", "rights"]);
+    expect(publishOptionsFor("vocal")).toEqual(["comments", "rights"]);
+  });
+
+  it("signale Sondage, Article et Concours comme non ouverts", () => {
+    expect(PUBLISH_TOOLS).toHaveLength(12);
+    expect(PUBLISH_TOOLS.filter((tool) => "soon" in tool).map((tool) => tool.id)).toEqual(["sondage", "article", "concours"]);
   });
 });

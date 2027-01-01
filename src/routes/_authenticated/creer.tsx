@@ -120,10 +120,7 @@ function CreerPage() {
             <DropdownMenu>
               <DropdownMenuTrigger aria-label="Plus d'options" className={iconButton}><MoreVertical className="size-6" /></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild><Link to="/creer/publier" search={{ mode: "video" }}><Video className="size-4" /> Publier une vidéo</Link></DropdownMenuItem>
-                <DropdownMenuItem asChild><Link to="/creer/publier" search={{ mode: "photo" }}><ImageIcon className="size-4" /> Publier des photos</Link></DropdownMenuItem>
-                <DropdownMenuItem asChild><Link to="/creer/publier" search={{ mode: "texte" }}><Type className="size-4" /> Publier un texte</Link></DropdownMenuItem>
-                <DropdownMenuItem asChild><Link to="/creer/publier" search={{ mode: "story" }}><CirclePlus className="size-4" /> Ajouter une story</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/creer/publier"><CirclePlus className="size-4" /> Créer une publication</Link></DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild><Link to="/studio-live"><Radio className="size-4" /> Démarrer un LIVE</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/modeles"><Store className="size-4" /> Marketplace Créateurs</Link></DropdownMenuItem>

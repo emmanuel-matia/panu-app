@@ -1,8 +1,8 @@
-/** Règles de l'écran unifié « Nouvelle publication » (`/creer/publier`), sans dépendance navigateur. */
+/** Règles de l'écran universel « Créer une publication » (`/creer/publier`), sans dépendance navigateur. */
 import { resolveMime, validateImageFile, validateStoryFile } from "./media-rules";
 import { resolveVideoMime, validateVideoFile, VIDEO_CAPTION_MAX } from "./video-rules";
 
-export const PUBLISH_MODES = ["video", "story", "photo", "texte", "musique"] as const;
+export const PUBLISH_MODES = ["texte", "photo", "video", "story", "vocal", "musique"] as const;
 export type PublishMode = (typeof PUBLISH_MODES)[number];
 export type HubMediaKind = "image" | "video";
 type FileLike = { type: string; size: number; name?: string };
@@ -14,7 +14,7 @@ export const HUB_CLIP_MAX_SECONDS = 60;
 export const PLACE_MAX = 60;
 
 export function parsePublishMode(value: unknown): PublishMode {
-  return (PUBLISH_MODES as readonly unknown[]).includes(value) ? (value as PublishMode) : "video";
+  return (PUBLISH_MODES as readonly unknown[]).includes(value) ? (value as PublishMode) : "texte";
 }
 
 export function hubMediaKind(file: { type: string; name?: string }): HubMediaKind | null {
@@ -46,12 +46,13 @@ export function nextSelection(current: string[], id: string, multi: boolean): st
   return current.length >= HUB_MAX_ITEMS ? current : [...current, id];
 }
 
-export type PublishPlan = { type: "text" | "image" | "video" | "clip" | "story" } | { error: string };
+export type PublishPlan = { type: "text" | "image" | "video" | "clip" | "story" | "voice" } | { error: string };
 
 /** Ce que « Publier » doit produire : aucun média pour un texte, un montage dès qu'il faut assembler. */
 export function publishPlan(mode: PublishMode, kinds: HubMediaKind[], hasSound: boolean): PublishPlan {
   if (mode === "musique") return { error: "Utilisez le bouton « Importer et publier le son »." };
   if (mode === "texte") return { type: "text" };
+  if (mode === "vocal") return hasSound ? { type: "voice" } : { error: "Enregistrez d'abord votre vocal." };
   if (kinds.some((kind) => !modeAccepts(mode, kind))) return { error: "Ce média ne correspond pas au mode choisi." };
   if (mode === "story") {
     if (kinds.length === 0) return { error: "Choisissez une photo ou une vidéo." };
@@ -106,3 +107,40 @@ export function captionProblem(mode: PublishMode, caption: string): string | nul
   if (mode === "texte" && !caption.trim()) return "Écrivez votre publication.";
   return caption.trim().length > VIDEO_CAPTION_MAX ? `La légende ne peut pas dépasser ${VIDEO_CAPTION_MAX} caractères.` : null;
 }
+
+/** Durée maximale d'un vocal publié. */
+export const VOICE_MAX_SECONDS = 180;
+
+export const MOODS = [
+  { emoji: "😊", label: "heureux" }, { emoji: "🥰", label: "amoureux" }, { emoji: "😎", label: "confiant" }, { emoji: "🙏", label: "reconnaissant" },
+  { emoji: "🎉", label: "en fête" }, { emoji: "💪", label: "motivé" }, { emoji: "😴", label: "fatigué" }, { emoji: "😢", label: "triste" },
+] as const;
+const MOOD_LINE = /\n?\S+ Se sent [^\n]*/gu;
+
+/** L'humeur est une ligne « 😊 Se sent … » de la légende : une seule, placée avant le lieu. */
+export function withMood(caption: string, mood: { emoji: string; label: string } | null): string {
+  const place = placeOf(caption);
+  const base = withPlace(caption, "").replace(MOOD_LINE, "").trim();
+  const line = mood ? `${mood.emoji} Se sent ${mood.label}` : "";
+  return withPlace([base, line].filter(Boolean).join("\n"), place);
+}
+
+export function moodOf(caption: string): string {
+  return /(\S+ Se sent [^\n]*)/u.exec(caption)?.[1]?.trim() ?? "";
+}
+
+export type PublishOption = "comments" | "rights";
+
+/** Seuls les réglages réellement appliqués au type choisi sont proposés. */
+export function publishOptionsFor(mode: PublishMode): PublishOption[] {
+  if (mode === "story" || mode === "musique") return [];
+  return mode === "video" || mode === "vocal" ? ["comments", "rights"] : ["comments"];
+}
+
+/** Outils de « Ajouter à votre publication » ; `soon` = pas encore ouvert, jamais simulé. */
+export const PUBLISH_TOOLS = [
+  { id: "photos", label: "Photos" }, { id: "video", label: "Vidéo" }, { id: "camera", label: "Caméra" }, { id: "vocal", label: "Vocal" },
+  { id: "sondage", label: "Sondage", soon: true }, { id: "identifier", label: "Identifier une personne" }, { id: "humeur", label: "Humeur" }, { id: "lieu", label: "Lieu" },
+  { id: "article", label: "Article", soon: true }, { id: "live", label: "En direct (PANU LIVE)" }, { id: "concours", label: "Concours", soon: true }, { id: "plus", label: "Plus" },
+] as const;
+export type PublishToolId = (typeof PUBLISH_TOOLS)[number]["id"];

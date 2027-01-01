@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Camera, Check, CheckCircle2, ChevronDown, CircleDashed, Image as ImageIcon, Images, Loader2, MapPin, Music, Plus, Scissors, Trash2, Type, User, Video, X } from "lucide-react";
+import { BarChart3, Camera, Check, CheckCircle2, ChevronDown, ChevronUp, CircleDashed, Clapperboard, FileText, Globe, Image as ImageIcon, Loader2, Lock, MapPin, MessageCircle, Mic, MoreHorizontal, Music, Plus, PlusCircle, Save, Scissors, Send, ShieldCheck, SlidersHorizontal, Smile, Square, Trash2, Trophy, Type, User, Users, Video, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { ActionButton } from "@/components/common/ActionButton";
 import { SoundPublisher } from "@/components/create/SoundPublisher";
 import { ProfileAvatar, useAvatarUrl } from "@/components/profile/ProfileAvatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
 import { HubAvatar, useMemberSearch } from "@/features/communication/ContactPicker";
 import { useAuth } from "@/hooks/useAuth";
 import { useDataMode } from "@/hooks/useDataMode";
@@ -19,7 +20,7 @@ import { compressImage } from "@/lib/image-compress";
 import { mediaStoragePath, STORY_TEXT_MAX, validateAudioFile } from "@/lib/media-rules";
 import { renderMusicClip } from "@/lib/music-clip";
 import type { Visibility } from "@/lib/prefs";
-import { captionProblem, clipSeconds, formatClock, HUB_CLIP_MAX_SECONDS, HUB_MAX_ITEMS, hubMediaKind, modeAccepts, nextSelection, PLACE_MAX, placeOf, publishPlan, validateHubFile, withMention, withPlace, type HubMediaKind, type PublishMode } from "@/lib/publish-rules";
+import { captionProblem, clipSeconds, formatClock, HUB_CLIP_MAX_SECONDS, HUB_MAX_ITEMS, hubMediaKind, modeAccepts, MOODS, moodOf, PLACE_MAX, placeOf, PUBLISH_TOOLS, publishOptionsFor, publishPlan, validateHubFile, VOICE_MAX_SECONDS, withMention, withMood, withPlace, type HubMediaKind, type PublishMode, type PublishToolId } from "@/lib/publish-rules";
 import { silentAudio } from "@/lib/silent-audio";
 import { cn } from "@/lib/utils";
 import { resolveVideoMime, VIDEO_CAPTION_MAX, VIDEO_TITLE_MAX, videoStoragePath } from "@/lib/video-rules";
@@ -28,28 +29,41 @@ import { uploadVideoWithProgress } from "@/lib/video-upload";
 
 type Item = { id: string; file: File; kind: HubMediaKind; url: string };
 type Sound = { file: File; seconds: number };
+type Voice = { file: File; seconds: number; url: string };
+type Panel = "place" | "tag" | "mood" | null;
 
-const MODES: { value: PublishMode; label: string; icon: typeof Video }[] = [
+const MODES: { value: PublishMode; label: string; icon: LucideIcon }[] = [
+  { value: "texte", label: "Texte", icon: Type },
+  { value: "photo", label: "Photos", icon: ImageIcon },
   { value: "video", label: "Vidéo / Reel", icon: Video },
   { value: "story", label: "Story", icon: CircleDashed },
-  { value: "photo", label: "Photo", icon: ImageIcon },
-  { value: "texte", label: "Texte", icon: Type },
+  { value: "vocal", label: "Vocal", icon: Mic },
   { value: "musique", label: "Musique", icon: Music },
 ];
-const VISIBILITY: { value: Visibility; label: string }[] = [
-  { value: "public", label: "Public" },
-  { value: "followers", label: "Abonnés uniquement" },
-  { value: "private", label: "Moi uniquement" },
+const VISIBILITY: { value: Visibility; label: string; icon: LucideIcon }[] = [
+  { value: "public", label: "Public", icon: Globe },
+  { value: "followers", label: "Abonnés", icon: Users },
+  { value: "private", label: "Privé", icon: Lock },
 ];
-const ACCEPT: Record<PublishMode, string> = {
-  video: "video/mp4,video/webm,video/quicktime,video/ogg,.mp4,.mov,.webm,.m4v",
-  photo: "image/jpeg,image/png,image/webp,image/gif",
-  story: "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime",
-  texte: "",
-  musique: "",
+const TOOL_LOOK: Record<PublishToolId, { icon: LucideIcon; tone: string }> = {
+  photos: { icon: ImageIcon, tone: "text-electric" },
+  video: { icon: Video, tone: "text-destructive" },
+  camera: { icon: Camera, tone: "text-electric" },
+  vocal: { icon: Mic, tone: "text-primary" },
+  sondage: { icon: BarChart3, tone: "text-gold" },
+  identifier: { icon: User, tone: "text-electric" },
+  humeur: { icon: Smile, tone: "text-gold" },
+  lieu: { icon: MapPin, tone: "text-destructive" },
+  article: { icon: FileText, tone: "text-primary" },
+  live: { icon: Clapperboard, tone: "text-electric" },
+  concours: { icon: Trophy, tone: "text-gold" },
+  plus: { icon: MoreHorizontal, tone: "text-electric" },
 };
+const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
+const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime,video/ogg,.mp4,.mov,.webm,.m4v";
 const chip = "inline-flex h-9 max-w-full shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-3 text-xs font-medium text-foreground";
 const field = "w-full rounded-xl border border-border bg-background px-3.5 py-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden";
+const card = "rounded-2xl border border-border bg-surface";
 
 function audioSeconds(file: File): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -70,24 +84,30 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const avatar = useAvatarUrl(profile?.avatar_url);
-  const picker = useRef<HTMLInputElement>(null);
+  const photoPicker = useRef<HTMLInputElement>(null);
+  const videoPicker = useRef<HTMLInputElement>(null);
   const soundPicker = useRef<HTMLInputElement>(null);
-  const captionField = useRef<HTMLTextAreaElement>(null);
   const urls = useRef(new Set<string>());
   const draftRef = useRef(draftId ?? crypto.randomUUID());
+  const recorder = useRef<MediaRecorder | null>(null);
+  const micStream = useRef<MediaStream | null>(null);
+  const recStart = useRef(0);
 
   const [items, setItems] = useState<Item[]>([]);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [multi, setMulti] = useState(false);
   const [durations, setDurations] = useState<Record<string, number>>({});
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [sound, setSound] = useState<Sound | null>(null);
+  const [voice, setVoice] = useState<Voice | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [visibility, setVisibility] = useState<Visibility>("public");
   const [visibilityTouched, setVisibilityTouched] = useState(false);
-  const [panel, setPanel] = useState<"place" | "tag" | null>(null);
+  const [comments, setComments] = useState<boolean | null>(null);
+  const [protect, setProtect] = useState<boolean | null>(null);
+  const [panel, setPanel] = useState<Panel>(null);
   const [tagQuery, setTagQuery] = useState("");
-  const [open, setOpen] = useState(true);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<"post" | "story" | null>(null);
@@ -99,7 +119,11 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
   }, [settingsLoading, settings.prefs.default_post_visibility, visibilityTouched]);
   useEffect(() => {
     const all = urls.current;
-    return () => { all.forEach((url) => URL.revokeObjectURL(url)); all.clear(); };
+    return () => {
+      all.forEach((url) => URL.revokeObjectURL(url)); all.clear();
+      if (recorder.current && recorder.current.state !== "inactive") { recorder.current.onstop = null; recorder.current.stop(); }
+      micStream.current?.getTracks().forEach((track) => track.stop());
+    };
   }, []);
   // `?draft=` : reprend un brouillon de l'appareil (photos, texte ou vidéo).
   useEffect(() => {
@@ -110,14 +134,13 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
       if (cancelled || !draft || draft.kind === "montage") return;
       setTitle(draft.title); setCaption(draft.text);
       const loaded = draft.files.flatMap((file) => { const kind = hubMediaKind(file); return kind ? [makeItem(file, kind)] : []; });
-      setItems(loaded); setSelected(loaded.map((item) => item.id)); setMulti(loaded.length > 1);
+      setItems(loaded);
       onMode(draft.kind === "texte" ? "texte" : draft.kind === "video" ? "video" : "photo");
     }).catch((e: unknown) => setError(e instanceof Error ? e.message : "Brouillon illisible."));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftId, user?.id]);
-  useEffect(() => { setError(null); setPanel(null); }, [mode]);
-  useEffect(() => { setError(null); }, [caption, title, selected, sound]);
+  useEffect(() => { setError(null); }, [mode, caption, title, items, sound, voice]);
 
   function makeItem(file: File, kind: HubMediaKind): Item {
     const url = URL.createObjectURL(file);
@@ -126,32 +149,76 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
   }
 
   const visible = items.filter((item) => modeAccepts(mode, item.kind));
-  const single = mode !== "photo" || !multi;
-  const chosenIds = selected.filter((id) => visible.some((item) => item.id === id));
-  const chosen = (single ? chosenIds.slice(-1) : chosenIds).flatMap((id) => { const item = visible.find((row) => row.id === id); return item ? [item] : []; });
+  const chosen = mode === "photo" ? visible : visible.slice(-1);
   const first = chosen[0];
   const usesGallery = mode === "video" || mode === "photo" || mode === "story";
-  const plan = publishPlan(mode, chosen.map((item) => item.kind), Boolean(sound));
+  const plan = publishPlan(mode, chosen.map((item) => item.kind), mode === "vocal" ? Boolean(voice) : Boolean(sound));
   const working = busy !== null;
+  const options = publishOptionsFor(mode);
+  const allowComments = comments ?? settings.prefs.default_allow_comments;
+  const protectRights = protect ?? (mode === "vocal" ? true : !settings.default_allow_remix);
 
-  function addFiles(event: ChangeEvent<HTMLInputElement>) {
+  function dropUrls(rows: Item[]) { rows.forEach((item) => { URL.revokeObjectURL(item.url); urls.current.delete(item.url); }); }
+
+  function addFiles(target: HubMediaKind, event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
     if (!files.length) return;
-    const problem = files.map((file) => validateHubFile(mode, file)).find(Boolean);
+    const next: PublishMode = mode === "story" ? "story" : target === "image" ? "photo" : "video";
+    const problem = files.map((file) => validateHubFile(next, file)).find(Boolean);
     if (problem) { setError(problem); return; }
-    if (items.length + files.length > HUB_MAX_ITEMS) { setError(`La galerie garde ${HUB_MAX_ITEMS} médias au maximum. Retirez-en avant d'en ajouter.`); return; }
+    const kept = next === "photo" ? items.filter((item) => item.kind === "image") : [];
+    if (kept.length + files.length > HUB_MAX_ITEMS) { setError(`Une publication garde ${HUB_MAX_ITEMS} photos au maximum. Retirez-en avant d'en ajouter.`); return; }
     const added = files.flatMap((file) => { const kind = hubMediaKind(file); return kind ? [makeItem(file, kind)] : []; });
+    const rows = next === "photo" ? [...kept, ...added] : added.slice(-1);
+    dropUrls([...items, ...added].filter((item) => !rows.includes(item)));
     setError(null);
-    setItems((current) => [...current, ...added]);
-    setSelected((current) => (single ? added.slice(-1).map((item) => item.id) : [...current, ...added.map((item) => item.id)].slice(0, HUB_MAX_ITEMS)));
+    setItems(rows);
+    if (next !== mode) onMode(next);
   }
   function removeItem(id: string) {
-    const item = items.find((row) => row.id === id);
-    if (item) { URL.revokeObjectURL(item.url); urls.current.delete(item.url); }
+    dropUrls(items.filter((row) => row.id === id));
     setItems((current) => current.filter((row) => row.id !== id));
-    setSelected((current) => current.filter((row) => row !== id));
   }
+  function dropVoice() { if (voice) URL.revokeObjectURL(voice.url); setVoice(null); setElapsed(0); }
+  async function startVoice() {
+    try {
+      setError(null);
+      if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error("L'enregistrement n'est pas disponible sur ce navigateur.");
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStream.current = stream;
+      const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((type) => MediaRecorder.isTypeSupported(type));
+      const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+      recorder.current = rec;
+      const chunks: BlobPart[] = [];
+      rec.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        setRecording(false);
+        const type = rec.mimeType.split(";")[0] || "audio/webm";
+        const seconds = (Date.now() - recStart.current) / 1000;
+        const file = new File(chunks, `vocal.${type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm"}`, { type });
+        const problem = seconds < 1 ? "Vocal trop court : enregistrez au moins une seconde." : validateAudioFile(file);
+        if (problem) { setError(problem); return; }
+        setVoice({ file, seconds, url: URL.createObjectURL(file) });
+      };
+      dropVoice();
+      recStart.current = Date.now();
+      rec.start();
+      setRecording(true);
+    } catch (e) {
+      setError(e instanceof Error && e.name !== "NotAllowedError" ? e.message : "Autorisez le microphone pour enregistrer un vocal.");
+    }
+  }
+  useEffect(() => {
+    if (!recording) return;
+    const timer = window.setInterval(() => {
+      const seconds = (Date.now() - recStart.current) / 1000;
+      setElapsed(seconds);
+      if (seconds >= VOICE_MAX_SECONDS && recorder.current?.state === "recording") recorder.current.stop();
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [recording]);
   async function addSound(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -202,7 +269,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
     setError(null); setBusy("Préparation…");
     let stored: string | null = null;
     try {
-      const common = { author_id: user.id, source: "upload", caption: caption.trim() || null, visibility, allow_comments: settings.prefs.default_allow_comments };
+      const common = { author_id: user.id, source: "upload", caption: caption.trim() || null, visibility, allow_comments: allowComments };
       if (plan.type === "story") {
         if (first) await sendStory(first);
         if (user) await deleteDraft(user.id, draftRef.current).catch(() => undefined);
@@ -210,6 +277,14 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
       }
       if (plan.type === "text") {
         const insert = await supabase.from("posts").insert({ ...common, kind: "text", title: title.trim(), caption: caption.trim(), video_path: null });
+        if (insert.error) throw new Error("Publication non enregistrée. Réessayez.");
+      } else if (plan.type === "voice" && voice) {
+        const mime = voice.file.type.split(";")[0] || "audio/webm";
+        setBusy("Envoi du vocal…");
+        stored = mediaStoragePath(user.id, "audio", mime, Date.now());
+        const upload = await supabase.storage.from("videos").upload(stored, voice.file, { contentType: mime, upsert: false });
+        if (upload.error) { stored = null; throw new Error("Envoi impossible. Réessayez."); }
+        const insert = await supabase.from("posts").insert({ ...common, kind: "audio", title: "Vocal", video_path: stored, category: "Vocal", allow_remix: !protectRights, media_duration: Number(voice.seconds.toFixed(2)) });
         if (insert.error) throw new Error("Publication non enregistrée. Réessayez.");
       } else if (plan.type === "image" && first) {
         const file = await compressImage(first.file, uploadImageTarget(dataMode.mode));
@@ -247,7 +322,7 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
         const preview = URL.createObjectURL(result.blob);
         const cover = await uploadVideoThumbnail(user.id, preview, 0).catch(() => null);
         URL.revokeObjectURL(preview);
-        const insert = await supabase.from("posts").insert({ ...common, kind: "video", title: "", video_path: stored, cover_path: cover, allow_remix: settings.default_allow_remix, media_duration: Math.round(length) });
+        const insert = await supabase.from("posts").insert({ ...common, kind: "video", title: "", video_path: stored, cover_path: cover, allow_remix: !protectRights, media_duration: Math.round(length) });
         if (insert.error) throw new Error("Publication non enregistrée. Réessayez.");
       } else {
         throw new Error("Choisissez un média à publier.");
@@ -268,9 +343,11 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
     const kind = mode === "texte" ? "texte" : (first?.kind ?? (mode === "video" ? "video" : "image")) === "video" ? "video" : "photos";
     if (mode !== "texte" && !files.length) return null;
     if (mode === "texte" && !caption.trim() && !title.trim()) return null;
-    return { id: draftRef.current, userId: user.id, kind, title: title.trim(), text: caption, files, updatedAt: Date.now() };
+    const meta = kind === "video" ? { meta: JSON.stringify({ visibility, allowComments, allowRemix: !protectRights, category: "", share: null }) } : {};
+    return { id: draftRef.current, userId: user.id, kind, title: title.trim(), text: caption, files, updatedAt: Date.now(), ...meta };
   }
   async function saveAsDraft() {
+    if (mode === "vocal") { setError("Un vocal ne se garde pas en brouillon : publiez-le ou enregistrez-le de nouveau plus tard."); return; }
     const draft = currentDraft();
     if (!draft) { setError(mode === "texte" ? "Écrivez quelque chose avant d'enregistrer un brouillon." : "Choisissez un média avant d'enregistrer un brouillon."); return; }
     try { await saveDraft(draft); setError(null); toast.success(sound ? "Brouillon enregistré sur cet appareil. Le son devra être ajouté à nouveau." : "Brouillon enregistré sur cet appareil."); }
@@ -283,9 +360,9 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
     catch (e) { setError(e instanceof Error ? e.message : "Ouverture du montage impossible."); }
   }
   function reset() {
-    items.forEach((item) => { URL.revokeObjectURL(item.url); urls.current.delete(item.url); });
+    dropUrls(items); dropVoice();
     draftRef.current = crypto.randomUUID();
-    setItems([]); setSelected([]); setDurations({}); setTitle(""); setCaption(""); setSound(null); setError(null); setDone(null);
+    setItems([]); setDurations({}); setTitle(""); setCaption(""); setSound(null); setError(null); setDone(null);
   }
 
   if (done) {
@@ -303,205 +380,260 @@ export function PublishHub({ mode, draftId, onMode }: { mode: PublishMode; draft
   }
 
   const place = placeOf(caption);
-  const primaryLabel = mode === "story" ? "Publier la story" : "Suivant / Publier";
-  const drawerVisible = mode !== "musique";
+  const mood = moodOf(caption);
+  const name = profile?.display_name?.trim() || profile?.username || "";
+  const current = VISIBILITY.find((option) => option.value === visibility) ?? VISIBILITY[0];
+  const VisibilityIcon = current?.icon ?? Globe;
+  const barVisible = mode !== "musique";
+  const captionMax = mode === "story" ? STORY_TEXT_MAX : VIDEO_CAPTION_MAX;
+  const primaryLabel = mode === "story" ? "Publier la story" : plan && "type" in plan && plan.type === "video" ? "Continuer vers l'aperçu" : "Publier maintenant";
+
+  function runTool(id: PublishToolId) {
+    if (id === "photos") photoPicker.current?.click();
+    else if (id === "video") videoPicker.current?.click();
+    else if (id === "camera") void navigate({ to: "/creer/camera" });
+    else if (id === "vocal") onMode("vocal");
+    else if (id === "identifier") setPanel(panel === "tag" ? null : "tag");
+    else if (id === "humeur") setPanel(panel === "mood" ? null : "mood");
+    else if (id === "lieu") setPanel(panel === "place" ? null : "place");
+    else if (id === "live") void navigate({ to: "/studio-live" });
+    else if (id !== "plus") toast.info(`${PUBLISH_TOOLS.find((tool) => tool.id === id)?.label ?? "Cet outil"} n'est pas encore ouvert sur PANU.`);
+  }
 
   return (
-    <div className={cn("px-3 pt-3", drawerVisible ? (open ? "pb-84" : "pb-32") : "pb-4")}>
-      <nav aria-label="Type de publication" className="-mx-3 flex gap-2 overflow-x-auto px-3 pt-1.5 pb-2">
+    <div className={cn("mx-auto w-full max-w-2xl px-3 pt-3", barVisible ? "pb-44" : "pb-6")}>
+      <section aria-label="Auteur et visibilité" className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+        <ProfileAvatar url={avatar.data ?? null} alt="Votre photo de profil" size="sm" />
+        <div className="min-w-0">
+          <p className="truncate text-base font-bold">{name}</p>
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label={`Visibilité : ${current?.label ?? "Public"}`} className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary/20 px-3 text-xs font-semibold">
+              <VisibilityIcon className="size-3.5" /> {current?.label} <ChevronDown className="size-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {VISIBILITY.map(({ value, label, icon: Icon }) => (
+                <DropdownMenuItem key={value} onSelect={() => { setVisibilityTouched(true); setVisibility(value); }}>
+                  <Icon className="size-4" /> {label} {value === visibility ? <Check className="ml-auto size-4" /> : null}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </section>
+
+      {mode !== "musique" ? (
+        <section aria-label="Votre message" className={cn(card, "mt-3 px-3.5 py-3")}>
+          {mode === "texte" ? (
+            <input value={title} maxLength={VIDEO_TITLE_MAX} onChange={(event) => setTitle(event.target.value)} placeholder="Titre (facultatif)" aria-label="Titre (facultatif)"
+              className="mb-1 w-full bg-transparent text-sm font-semibold text-foreground outline-hidden placeholder:text-muted-foreground" />
+          ) : null}
+          <textarea value={caption} maxLength={captionMax} rows={mode === "texte" ? 4 : 2} onChange={(event) => setCaption(event.target.value)}
+            placeholder={mode === "story" ? "Texte sur la story (facultatif)" : name ? `Quoi de neuf, ${name} ?` : "Quoi de neuf ?"} aria-label="Quoi de neuf ?"
+            className="w-full resize-none bg-transparent text-base text-foreground outline-hidden placeholder:text-muted-foreground" />
+          <p className="text-right text-[0.6875rem] text-muted-foreground">{caption.length} / {captionMax}</p>
+        </section>
+      ) : null}
+
+      <nav aria-label="Type de publication" className="-mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-1">
         {MODES.map(({ value, label, icon: Icon }) => {
           const active = value === mode;
           return (
-            <button key={value} type="button" aria-pressed={active} disabled={working} onClick={() => onMode(value)}
-              className={cn("relative flex h-16 min-w-[4.75rem] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-3 text-xs font-medium whitespace-nowrap transition-colors",
-                active ? "border-primary bg-primary/15 text-foreground ring-2 ring-primary/40" : "border-border bg-surface text-muted-foreground")}>
-              <Icon className="size-5" strokeWidth={1.75} />
-              {label}
-              {active ? <span aria-hidden className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-background bg-electric" /> : null}
+            <button key={value} type="button" aria-pressed={active} disabled={working || recording} onClick={() => onMode(value)}
+              className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors",
+                active ? "border-primary bg-primary/20 text-foreground" : "border-border bg-surface text-muted-foreground")}>
+              <Icon className="size-4" strokeWidth={1.75} /> {label}
             </button>
           );
         })}
+        <Link to="/studio-live" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-sm font-medium whitespace-nowrap text-muted-foreground">
+          <Clapperboard className="size-4" strokeWidth={1.75} /> PANU LIVE
+        </Link>
       </nav>
 
       {usesGallery ? (
-        <section aria-label="Galerie" className="mt-2">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-            <DropdownMenu>
-              <DropdownMenuTrigger className="flex min-w-0 items-center gap-1 justify-self-start text-base font-bold">
-                <span className="truncate">Galerie</span> <ChevronDown className="size-4 shrink-0" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuItem onSelect={() => picker.current?.click()}>Fichiers de l'appareil</DropdownMenuItem>
-                <DropdownMenuItem asChild><Link to="/creer" search={{ vue: "projets" }}>Mes brouillons</Link></DropdownMenuItem>
-                <DropdownMenuItem asChild><Link to="/creer/video" search={{ mode: "ai" }}>Créations du Studio IA</Link></DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <div className="flex gap-2">
-              {mode === "video" && first ? (
-                <button type="button" disabled={working} onClick={() => void openEditor()} className={chip}><Scissors className="size-3.5" /> Découper</button>
-              ) : null}
-              {mode === "photo" ? (
-                <button type="button" aria-pressed={multi} onClick={() => { setMulti(!multi); if (multi) setSelected((current) => current.slice(-1)); }}
-                  className={cn(chip, multi && "border-primary bg-primary/15")}>
-                  <Images className="size-3.5" /> Sélection multiple
-                </button>
-              ) : null}
-            </div>
-          </div>
-          <ul className="mt-3 grid grid-cols-3 gap-1.5">
-            <li>
-              <Link to="/creer/camera" className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-gradient text-xs font-medium">
-                <Camera className="size-6" strokeWidth={1.75} /> Caméra
-              </Link>
-            </li>
-            {visible.map((item, index) => {
-              const order = chosen.findIndex((row) => row.id === item.id);
-              const picked = order >= 0;
+        <section aria-label="Médias" className="mt-3">
+          <ul className="grid grid-cols-4 gap-1.5">
+            {chosen.map((item, index) => {
               const seconds = durations[item.id];
               return (
-                <li key={item.id} className="relative">
-                  <button type="button" aria-pressed={picked} aria-label={`${item.kind === "video" ? "Vidéo" : "Photo"} ${index + 1}`} onClick={() => setSelected((current) => nextSelection(single ? current.slice(-1) : current, item.id, !single))}
-                    className={cn("relative block aspect-square w-full overflow-hidden rounded-xl bg-muted", picked && "ring-3 ring-primary")}>
-                    {item.kind === "image" ? (
-                      <img src={item.url} alt="" className="size-full object-cover" />
-                    ) : (
-                      <video src={`${item.url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover"
-                        onLoadedMetadata={(event) => { const value = event.currentTarget.duration; if (Number.isFinite(value) && value > 0) setDurations((current) => ({ ...current, [item.id]: value })); }}
-                        onDurationChange={(event) => { const value = event.currentTarget.duration; if (Number.isFinite(value) && value > 0) setDurations((current) => (current[item.id] === value ? current : { ...current, [item.id]: value })); }} />
-                    )}
-                    {seconds ? <span className="absolute right-1.5 bottom-1.5 rounded-md bg-background/75 px-1.5 py-0.5 text-[0.6875rem] font-semibold">{formatClock(seconds)}</span> : null}
-                    {picked ? (
-                      <span className="absolute top-1.5 left-1.5 flex size-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                        {single ? <Check className="size-3.5" strokeWidth={3} /> : order + 1}
-                      </span>
-                    ) : null}
-                  </button>
-                  <button type="button" aria-label={`Retirer ${item.kind === "video" ? "la vidéo" : "la photo"} ${index + 1}`} disabled={working} onClick={() => removeItem(item.id)}
-                    className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-background/75 text-foreground">
+                <li key={item.id} className="relative aspect-square overflow-hidden rounded-xl bg-muted">
+                  {item.kind === "image" ? (
+                    <img src={item.url} alt={`Photo ${index + 1}`} className="size-full object-cover" />
+                  ) : (
+                    <video src={`${item.url}#t=0.1`} muted playsInline preload="metadata" aria-label="Vidéo choisie" className="size-full object-cover"
+                      onLoadedMetadata={(event) => { const value = event.currentTarget.duration; if (Number.isFinite(value) && value > 0) setDurations((rows) => ({ ...rows, [item.id]: value })); }}
+                      onDurationChange={(event) => { const value = event.currentTarget.duration; if (Number.isFinite(value) && value > 0) setDurations((rows) => (rows[item.id] === value ? rows : { ...rows, [item.id]: value })); }} />
+                  )}
+                  {seconds ? <span className="absolute bottom-1 left-1 rounded-md bg-background/75 px-1.5 py-0.5 text-[0.6875rem] font-semibold">{formatClock(seconds)}</span> : null}
+                  <button type="button" aria-label={`Retirer ${item.kind === "video" ? "la vidéo" : `la photo ${index + 1}`}`} disabled={working} onClick={() => removeItem(item.id)}
+                    className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full bg-background/75 text-foreground">
                     <Trash2 className="size-3.5" />
                   </button>
                 </li>
               );
             })}
-            <li>
-              <button type="button" disabled={working} onClick={() => picker.current?.click()} className="flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-xs font-medium text-muted-foreground">
-                <Plus className="size-6" strokeWidth={1.75} /> {mode === "video" ? "Ajouter une vidéo" : mode === "photo" ? "Ajouter des photos" : "Ajouter"}
-              </button>
-            </li>
+            {mode !== "video" ? (
+              <li>
+                <button type="button" disabled={working} onClick={() => photoPicker.current?.click()} className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border text-[0.6875rem] font-medium text-muted-foreground">
+                  <Plus className="size-5" strokeWidth={1.75} /> Photo
+                </button>
+              </li>
+            ) : null}
+            {mode !== "photo" ? (
+              <li>
+                <button type="button" disabled={working} onClick={() => videoPicker.current?.click()} className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border text-[0.6875rem] font-medium text-muted-foreground">
+                  <Plus className="size-5" strokeWidth={1.75} /> Vidéo
+                </button>
+              </li>
+            ) : null}
           </ul>
-          <p className="mt-3 text-xs text-muted-foreground">
-            {visible.length === 0
-              ? "Les photos et vidéos que vous choisissez sur votre appareil s'affichent ici. "
-              : ""}
-            {mode === "video" ? "MP4, WebM ou MOV · 200 Mo maximum." : mode === "photo" ? "JPG, PNG, WebP ou GIF · 15 Mo par photo. Plusieurs photos ou une photo avec un son deviennent un montage vidéo." : "Photo ou vidéo · 30 Mo maximum · visible 24 h."}
+          {mode !== "story" && first ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {sound ? (
+                <span className={cn(chip, "border-primary bg-primary/15")}>
+                  <Music className="size-3.5 shrink-0" /> <span className="max-w-32 truncate">{sound.file.name}</span>
+                  <button type="button" aria-label="Retirer le son" onClick={() => setSound(null)}><X className="size-3.5" /></button>
+                </span>
+              ) : (
+                <button type="button" disabled={working} onClick={() => soundPicker.current?.click()} className={chip}><Music className="size-3.5" /> Ajouter un son</button>
+              )}
+              {mode === "video" ? <button type="button" disabled={working} onClick={() => void openEditor()} className={chip}><Scissors className="size-3.5" /> Découper</button> : null}
+              {chosen.length === 1 ? <button type="button" disabled={working} onClick={() => void addToStory()} className={chip}><CircleDashed className="size-3.5" /> Ajouter aussi à ma story</button> : null}
+            </div>
+          ) : null}
+          <p className="mt-2 text-xs text-muted-foreground">
+            {mode === "video" ? "MP4, WebM ou MOV · 200 Mo maximum." : mode === "photo" ? "Jusqu'à 10 photos · 15 Mo chacune. Plusieurs photos ou une photo avec un son deviennent un montage vidéo." : "Une photo ou une vidéo · 30 Mo maximum · disparaît après 24 h."}
           </p>
-          <input ref={picker} type="file" accept={ACCEPT[mode]} multiple={mode === "photo" && multi} className="hidden" onChange={addFiles} />
         </section>
       ) : null}
 
-      {mode === "texte" ? (
-        <section aria-label="Publication textuelle" className="mt-2 space-y-3">
-          <input value={title} maxLength={VIDEO_TITLE_MAX} onChange={(event) => setTitle(event.target.value)} placeholder="Titre (facultatif)" aria-label="Titre (facultatif)" className={cn(field, "font-semibold")} />
-          <textarea value={caption} maxLength={VIDEO_CAPTION_MAX} rows={8} onChange={(event) => setCaption(event.target.value)} placeholder="Quoi de neuf ?…" aria-label="Votre publication" className={cn(field, "resize-none")} />
-          <p className="flex justify-between text-xs text-muted-foreground"><span>Publié tel quel, sans image.</span><span>{caption.length} / {VIDEO_CAPTION_MAX}</span></p>
-        </section>
-      ) : null}
-
-      {mode === "musique" ? <div className="mt-2"><SoundPublisher /></div> : null}
-
-      {drawerVisible ? (
-        <div className="fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30">
-          <section aria-label="Publier" className="mx-auto w-full max-w-2xl rounded-t-3xl border border-b-0 border-border bg-surface px-4 pb-3 shadow-lg">
-            <button type="button" aria-expanded={open} aria-label={open ? "Réduire le panneau de publication" : "Ouvrir le panneau de publication"} onClick={() => setOpen(!open)} className="flex h-6 w-full items-center justify-center">
-              <span className="h-1 w-10 rounded-full bg-muted-foreground/50" />
+      {mode === "vocal" ? (
+        <section aria-label="Vocal" className={cn(card, "mt-3 flex flex-wrap items-center gap-3 p-3")}>
+          {recording ? (
+            <button type="button" onClick={() => recorder.current?.stop()} className="inline-flex h-11 items-center gap-2 rounded-full bg-destructive px-4 text-sm font-semibold text-destructive-foreground">
+              <Square className="size-4" /> Arrêter · {formatClock(elapsed)}
             </button>
-            {open ? (
-              <div className="max-h-[46dvh] space-y-3 overflow-y-auto pb-3">
-                {mode !== "texte" ? (
-                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
-                    <span className="[&>*]:size-11"><ProfileAvatar url={avatar.data ?? null} alt="Votre photo de profil" size="sm" /></span>
-                    <label className="block min-w-0">
-                      <span className="block text-sm font-semibold">{mode === "story" ? "Texte sur la story" : "Légende"}</span>
-                      <textarea ref={captionField} value={caption} rows={2} maxLength={mode === "story" ? STORY_TEXT_MAX : VIDEO_CAPTION_MAX} onChange={(event) => setCaption(event.target.value)}
-                        placeholder={mode === "story" ? "Facultatif" : "Quoi de neuf ?…"} className="mt-0.5 w-full resize-none bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground" />
-                    </label>
-                  </div>
-                ) : null}
-                {mode !== "story" ? (
-                  <div className="flex flex-wrap gap-2">
-                    {mode !== "texte" ? (
-                      sound ? (
-                        <span className={cn(chip, "border-primary bg-primary/15")}>
-                          <Music className="size-3.5 shrink-0" /> <span className="max-w-32 truncate">{sound.file.name}</span>
-                          <button type="button" aria-label="Retirer le son" onClick={() => setSound(null)}><X className="size-3.5" /></button>
-                        </span>
-                      ) : (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger className={chip}><Music className="size-3.5" /> Ajouter un son</DropdownMenuTrigger>
-                          <DropdownMenuContent align="start">
-                            <DropdownMenuItem onSelect={() => soundPicker.current?.click()}>Mes fichiers</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => toast.info("La Bibliothèque PANU ouvrira après vérification des droits des musiques. Utilisez un fichier dont vous détenez les droits.")}>Bibliothèque PANU</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => onMode("musique")}>Importer et publier un son</DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      )
-                    ) : null}
-                    <button type="button" aria-expanded={panel === "tag"} onClick={() => setPanel(panel === "tag" ? null : "tag")} className={cn(chip, panel === "tag" && "border-primary bg-primary/15")}><User className="size-3.5" /> Identifier</button>
-                    <button type="button" aria-expanded={panel === "place"} onClick={() => setPanel(panel === "place" ? null : "place")} className={cn(chip, (panel === "place" || place) && "border-primary bg-primary/15")}>
-                      <MapPin className="size-3.5 shrink-0" /> <span className="max-w-28 truncate">{place || "Lieu"}</span>
-                    </button>
+          ) : voice ? (
+            <>
+              <audio controls src={voice.url} className="h-10 min-w-0 flex-1" />
+              <button type="button" aria-label="Supprimer le vocal" disabled={working} onClick={dropVoice} className="flex size-10 items-center justify-center rounded-full border border-border"><Trash2 className="size-4" /></button>
+            </>
+          ) : (
+            <button type="button" onClick={() => void startVoice()} className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+              <Mic className="size-4" /> Enregistrer un vocal
+            </button>
+          )}
+          <p className="w-full text-xs text-muted-foreground">{formatClock(VOICE_MAX_SECONDS)} maximum. Le vocal est publié comme une publication audio.</p>
+        </section>
+      ) : null}
+
+      {mode === "musique" ? <div className="mt-3"><SoundPublisher /></div> : null}
+
+      {mode !== "musique" ? (
+        <>
+          <h2 className="mt-5 flex items-center gap-2 text-base font-bold"><PlusCircle className="size-5 text-electric" /> Ajouter à votre publication</h2>
+          <ul className="mt-2 grid grid-cols-4 gap-2">
+            {PUBLISH_TOOLS.map((tool) => {
+              const { icon: Icon, tone } = TOOL_LOOK[tool.id];
+              const soon = "soon" in tool;
+              const active = (tool.id === "lieu" && (panel === "place" || Boolean(place))) || (tool.id === "humeur" && (panel === "mood" || Boolean(mood))) || (tool.id === "identifier" && panel === "tag") || (tool.id === "vocal" && mode === "vocal");
+              const tile = cn(card, "relative flex h-20 w-full flex-col items-center justify-center gap-1 px-1 text-center text-[0.6875rem] leading-tight font-semibold", active && "border-primary bg-primary/15", soon && "opacity-60");
+              const body = <><Icon className={cn("size-6", tone)} strokeWidth={1.75} /><span>{tool.label}</span>{soon ? <span className="absolute top-1 right-1 rounded-full bg-muted px-1.5 text-[0.5625rem] font-medium text-muted-foreground">Bientôt</span> : null}</>;
+              return (
+                <li key={tool.id}>
+                  {tool.id === "plus" ? (
                     <DropdownMenu>
-                      <DropdownMenuTrigger className={chip}>Visibilité : {VISIBILITY.find((option) => option.value === visibility)?.label ?? "Public"} <ChevronDown className="size-3.5" /></DropdownMenuTrigger>
-                      <DropdownMenuContent align="start">
-                        {VISIBILITY.map((option) => (
-                          <DropdownMenuItem key={option.value} onSelect={() => { setVisibilityTouched(true); setVisibility(option.value); }}>
-                            {option.label} {option.value === visibility ? <Check className="ml-auto size-4" /> : null}
-                          </DropdownMenuItem>
-                        ))}
+                      <DropdownMenuTrigger className={tile}>{body}</DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => onMode("story")}><CircleDashed className="size-4" /> Story</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => onMode("musique")}><Music className="size-4" /> Publier une musique</DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/creer/montage"><Scissors className="size-4" /> Studio de montage</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/creer"><Clapperboard className="size-4" /> Centre de création</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/creer/video" search={{ mode: "ai" }}><Video className="size-4" /> Studio IA</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/modeles"><ImageIcon className="size-4" /> Modèles</Link></DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                  </div>
+                  ) : (
+                    <button type="button" disabled={working || recording} aria-disabled={soon || undefined} aria-pressed={soon ? undefined : active} onClick={() => runTool(tool.id)} className={tile}>{body}</button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          {panel === "place" ? (
+            <input autoFocus value={place} maxLength={PLACE_MAX} onChange={(event) => setCaption(withPlace(caption, event.target.value))} placeholder="Ex : Kinshasa, Gombe" aria-label="Lieu" className={cn(field, "mt-2")} />
+          ) : null}
+          {panel === "mood" ? (
+            <div role="group" aria-label="Humeur" className="mt-2 flex flex-wrap gap-2">
+              {MOODS.map((item) => {
+                const picked = mood === `${item.emoji} Se sent ${item.label}`;
+                return <button key={item.label} type="button" aria-pressed={picked} onClick={() => setCaption(withMood(caption, picked ? null : item))} className={cn(chip, picked && "border-primary bg-primary/15")}>{item.emoji} {item.label}</button>;
+              })}
+            </div>
+          ) : null}
+          {panel === "tag" ? (
+            <div className="mt-2">
+              <input autoFocus value={tagQuery} onChange={(event) => setTagQuery(event.target.value)} placeholder="Nom ou identifiant d'un membre" aria-label="Rechercher un membre à identifier" className={field} />
+              {people.isFetching ? <p className="mt-2 text-xs text-muted-foreground">Recherche…</p> : null}
+              {people.isError ? <p role="alert" className="mt-2 text-xs text-destructive">Recherche indisponible pour le moment.</p> : null}
+              {people.data && people.data.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">Aucun membre trouvé.</p> : null}
+              <ul className="mt-1 max-h-40 overflow-y-auto">
+                {(people.data ?? []).map((person) => (
+                  <li key={person.id}>
+                    <button type="button" onClick={() => { setCaption(withMention(caption, person.username)); setTagQuery(""); setPanel(null); }} className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl px-1 py-1.5 text-left hover:bg-muted">
+                      <HubAvatar url={person.avatarUrl} className="size-9" />
+                      <span className="min-w-0"><span className="block truncate text-sm font-semibold">{person.displayName}</span><span className="block truncate text-xs text-muted-foreground">@{person.username}</span></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <section className={cn(card, "mt-4 px-3.5")}>
+            <button type="button" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(!optionsOpen)} className="grid h-12 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 text-left text-base font-bold">
+              <SlidersHorizontal className="size-5 text-electric" /> Options de publication {optionsOpen ? <ChevronUp className="size-5" /> : <ChevronDown className="size-5" />}
+            </button>
+            {optionsOpen ? (
+              <div className="space-y-3 border-t border-border py-3">
+                {options.includes("comments") ? (
+                  <label className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+                    <MessageCircle className="size-5 text-electric" />
+                    <span className="min-w-0"><span className="block text-sm font-semibold">Commentaires</span><span className="block text-xs text-muted-foreground">Autoriser les réponses</span></span>
+                    <Switch checked={allowComments} onCheckedChange={setComments} aria-label="Autoriser les commentaires" />
+                  </label>
                 ) : null}
-                {panel === "place" ? (
-                  <input autoFocus value={place} maxLength={PLACE_MAX} onChange={(event) => setCaption(withPlace(caption, event.target.value))} placeholder="Ex : Kinshasa, Gombe" aria-label="Lieu" className={field} />
+                {options.includes("rights") ? (
+                  <label className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+                    <ShieldCheck className="size-5 text-success" />
+                    <span className="min-w-0"><span className="block text-sm font-semibold">Droits d'auteur</span><span className="block text-xs text-muted-foreground">Interdire les remix et la réutilisation du son</span></span>
+                    <Switch checked={protectRights} onCheckedChange={setProtect} aria-label="Protéger votre contenu" />
+                  </label>
                 ) : null}
-                {panel === "tag" ? (
-                  <div>
-                    <input autoFocus value={tagQuery} onChange={(event) => setTagQuery(event.target.value)} placeholder="Nom ou identifiant d'un membre" aria-label="Rechercher un membre à identifier" className={field} />
-                    {people.isFetching ? <p className="mt-2 text-xs text-muted-foreground">Recherche…</p> : null}
-                    {people.isError ? <p role="alert" className="mt-2 text-xs text-destructive">Recherche indisponible pour le moment.</p> : null}
-                    {people.data && people.data.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">Aucun membre trouvé.</p> : null}
-                    <ul className="mt-1 max-h-40 overflow-y-auto">
-                      {(people.data ?? []).map((person) => (
-                        <li key={person.id}>
-                          <button type="button" onClick={() => { setCaption(withMention(caption, person.username)); setTagQuery(""); setPanel(null); }} className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl px-1 py-1.5 text-left hover:bg-muted">
-                            <HubAvatar url={person.avatarUrl} className="size-9" />
-                            <span className="min-w-0"><span className="block truncate text-sm font-semibold">{person.displayName}</span><span className="block truncate text-xs text-muted-foreground">@{person.username}</span></span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-            {error ? <p role="alert" className="mb-2 text-sm text-destructive">{error}</p> : null}
-            {busy ? <p role="status" className="mb-2 text-xs text-muted-foreground">{busy}</p> : null}
-            <ActionButton className="h-12 w-full gap-2 rounded-xl text-base" disabled={working} onClick={() => void publish()}>
-              {working ? <Loader2 className="size-4 animate-spin" /> : null}
-              {working ? "Publication…" : primaryLabel}
-              {working ? null : <ArrowRight className="size-5" />}
-            </ActionButton>
-            {open ? (
-              <div className={cn("mt-2 grid gap-2", mode === "video" || mode === "photo" ? "grid-cols-2" : "grid-cols-1")}>
-                {mode === "video" || mode === "photo" ? (
-                  <ActionButton variant="outline" className="rounded-xl px-2 text-xs sm:text-sm" disabled={working || chosen.length !== 1} onClick={() => void addToStory()}>Ajouter à la story</ActionButton>
-                ) : null}
-                <ActionButton variant="outline" className="rounded-xl px-2 text-xs sm:text-sm" disabled={working} onClick={() => void saveAsDraft()}>Enregistrer en brouillon</ActionButton>
+                {mode === "story" ? <p className="text-sm text-muted-foreground">Une story disparaît toute seule après 24 heures.</p> : null}
+                <p className="text-xs text-muted-foreground">Bientôt : étiquette Réel / IA / Classique, mode calme, autodestruction 24 h des publications, programmation, notification des abonnés et publication-question.</p>
               </div>
             ) : null}
           </section>
-          <input ref={soundPicker} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg" className="hidden" onChange={(event) => void addSound(event)} />
+        </>
+      ) : null}
+
+      <input ref={photoPicker} type="file" accept={PHOTO_ACCEPT} multiple={mode !== "story"} className="hidden" onChange={(event) => addFiles("image", event)} />
+      <input ref={videoPicker} type="file" accept={VIDEO_ACCEPT} className="hidden" onChange={(event) => addFiles("video", event)} />
+      <input ref={soundPicker} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg" className="hidden" onChange={(event) => void addSound(event)} />
+
+      {barVisible ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-md">
+          <div className="mx-auto w-full max-w-2xl">
+            {error ? <p role="alert" className="mb-2 text-sm text-destructive">{error}</p> : null}
+            {busy ? <p role="status" className="mb-2 text-xs text-muted-foreground">{busy}</p> : null}
+            <ActionButton className="h-12 w-full gap-2 rounded-xl text-base" disabled={working || recording} onClick={() => void publish()}>
+              {working ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-5" />}
+              {working ? "Publication…" : primaryLabel}
+            </ActionButton>
+            <ActionButton variant="outline" className="mt-2 h-10 w-full gap-2 rounded-xl text-sm" disabled={working || recording} onClick={() => void saveAsDraft()}><Save className="size-4" /> Enregistrer en brouillon</ActionButton>
+          </div>
         </div>
       ) : null}
     </div>

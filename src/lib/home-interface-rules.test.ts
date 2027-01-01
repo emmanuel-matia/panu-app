@@ -13,7 +13,7 @@ const post = (id: string, title: string, category: string): FeedPost => ({
 
 describe("official home rules", () => {
   it("keeps exactly six existing destinations in the requested order", () => {
-    expect(HOME_DESTINATIONS.map((item) => item.to)).toEqual(["/", "/decouvrir", "/modeles", "/creer", "/live", "/profil"]);
+    expect(HOME_DESTINATIONS.map((item) => item.to)).toEqual(["/", "/decouvrir", "/modeles", "/creer/publier", "/live", "/profil"]);
   });
   it("never fabricates a sports publication", () => {
     expect(featuredSport([])).toBeNull();

@@ -106,7 +106,7 @@ export const ASSISTANT_CONTEXT_INFO: Record<AssistantContext, { label: string; h
 /** Pages où le bouton flottant ne s'affiche pas : connexion, plein écran (direct, caméra, montage) et l'assistant lui-même. */
 const ASSISTANT_HIDDEN = [
   "/assistant", "/bienvenue", "/connexion", "/connexion-telephone", "/inscription", "/mot-de-passe-oublie", "/reinitialiser-mot-de-passe",
-  "/admin", "/studio-live", "/live/", "/story/", "/creer/camera", "/creer/montage", "/creer/story",
+  "/admin", "/studio-live", "/live/", "/story/", "/creer/camera", "/creer/montage", "/creer/story", "/creer/publier",
 ];
 
 const under = (pathname: string, base: string) => (base.endsWith("/") ? pathname.startsWith(base) : pathname === base || pathname.startsWith(`${base}/`));

@@ -38,7 +38,7 @@ describe("Assistant IA", () => {
     for (const path of ["/assistant", "/connexion", "/inscription", "/bienvenue", "/live/abc", "/creer/camera", "/admin"]) {
       expect(assistantPlacement(path).visible).toBe(false);
     }
-    for (const path of ["/", "/communication", "/profil", "/sport", "/parametres/appels", "/live", "/creer/publier"]) {
+    for (const path of ["/", "/communication", "/profil", "/sport", "/parametres/appels", "/live"]) {
       expect(assistantPlacement(path).visible).toBe(true);
     }
   });

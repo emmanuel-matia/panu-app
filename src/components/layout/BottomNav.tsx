@@ -12,7 +12,7 @@ export function BottomNav() {
         {HOME_DESTINATIONS.map((item, index) => {
           const Icon = icons[index];
           if (!Icon) return null;
-          const create = item.to === "/creer";
+          const create = item.to === "/creer/publier";
           return <Link key={item.to} to={item.to} activeOptions={{ exact: item.to === "/" }} activeProps={{ className: "text-electric" }}
             className="group relative flex min-w-0 flex-col items-center gap-1.5 py-3 text-muted-foreground transition-colors">
             <span className={cn("flex size-7 items-center justify-center", create && "-mt-5 size-14 rounded-full bg-brand text-primary-foreground shadow-glow transition-transform active:scale-95")}><Icon className={cn("size-6", create && "size-8")} strokeWidth={create ? 2.5 : 1.75} /></span>
