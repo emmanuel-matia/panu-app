@@ -820,6 +820,13 @@
       "when": 1798809142315,
       "tag": "0116_quiet_mode_hides_counters",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1798809898845,
+      "tag": "0117_community_groups",
+      "breakpoints": true
     }
   ]
 }

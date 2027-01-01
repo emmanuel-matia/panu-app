@@ -1849,6 +1849,136 @@ export type Database = {
           },
         ]
       }
+      group_members: {
+        Row: {
+          group_id: string
+          joined_at: string
+          permissions: string[]
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          group_id: string
+          joined_at?: string
+          permissions?: string[]
+          role?: string
+          user_id: string
+        }
+        Update: {
+          group_id?: string
+          joined_at?: string
+          permissions?: string[]
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_requests: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          group_id: string
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          group_id: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          group_id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_requests_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_requests_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      groups: {
+        Row: {
+          avatar_path: string | null
+          category: string
+          cover_path: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          join_mode: string
+          name: string
+          privacy: string
+          rules: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_path?: string | null
+          category?: string
+          cover_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          join_mode?: string
+          name: string
+          privacy?: string
+          rules?: string
+        }
+        Update: {
+          avatar_path?: string | null
+          category?: string
+          cover_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          join_mode?: string
+          name?: string
+          privacy?: string
+          rules?: string
+        }
+        Relationships: []
+      }
       integrity_challenges: {
         Row: {
           created_at: string
@@ -3467,6 +3597,7 @@ export type Database = {
           actor_id: string | null
           created_at: string
           gift_send_id: string | null
+          group_id: string | null
           id: string
           live_id: string | null
           post_id: string | null
@@ -3479,6 +3610,7 @@ export type Database = {
           actor_id?: string | null
           created_at?: string
           gift_send_id?: string | null
+          group_id?: string | null
           id?: string
           live_id?: string | null
           post_id?: string | null
@@ -3490,6 +3622,7 @@ export type Database = {
           actor_id?: string | null
           created_at?: string
           gift_send_id?: string | null
+          group_id?: string | null
           id?: string
           live_id?: string | null
           post_id?: string | null
@@ -3510,6 +3643,13 @@ export type Database = {
             columns: ["gift_send_id"]
             isOneToOne: false
             referencedRelation: "gift_sends"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
             referencedColumns: ["id"]
           },
           {
@@ -4435,6 +4575,7 @@ export type Database = {
           expires_at: string | null
           followers_notified_at: string | null
           format: string
+          group_id: string | null
           hidden_at: string | null
           hidden_by: string | null
           hidden_reason: string | null
@@ -4474,6 +4615,7 @@ export type Database = {
           expires_at?: string | null
           followers_notified_at?: string | null
           format?: string
+          group_id?: string | null
           hidden_at?: string | null
           hidden_by?: string | null
           hidden_reason?: string | null
@@ -4512,6 +4654,7 @@ export type Database = {
           expires_at?: string | null
           followers_notified_at?: string | null
           format?: string
+          group_id?: string | null
           hidden_at?: string | null
           hidden_by?: string | null
           hidden_reason?: string | null
@@ -4548,6 +4691,13 @@ export type Database = {
             columns: ["contest_winner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
             referencedColumns: ["id"]
           },
           {
@@ -6395,6 +6545,7 @@ export type Database = {
         Returns: undefined
       }
       can_join_live: { Args: { _id: string }; Returns: boolean }
+      can_view_group: { Args: { _group: string }; Returns: boolean }
       can_view_post: {
         Args: {
           _author: string
@@ -6547,6 +6698,26 @@ export type Database = {
       disable_push_device: { Args: { _id: string }; Returns: undefined }
       expire_single_private_call: { Args: { _id: string }; Returns: undefined }
       founder_id: { Args: Record<PropertyKey, never>; Returns: string }
+      get_group: {
+        Args: { _id: string }
+        Returns: {
+          avatar_path: string
+          can_view: boolean
+          category: string
+          cover_path: string
+          created_at: string
+          description: string
+          id: string
+          join_mode: string
+          members_count: number
+          my_pending: string
+          my_permissions: string[]
+          my_role: string
+          name: string
+          privacy: string
+          rules: string
+        }[]
+      }
       get_live_public: {
         Args: { _id?: string }
         Returns: {
@@ -6669,6 +6840,82 @@ export type Database = {
           _target: string
         }
         Returns: Json
+      }
+      group_can: {
+        Args: { _cap: string; _group: string; _user: string }
+        Returns: boolean
+      }
+      group_create: {
+        Args: {
+          _avatar?: string
+          _category: string
+          _cover?: string
+          _description: string
+          _join_mode: string
+          _name: string
+          _privacy: string
+          _rules: string
+        }
+        Returns: string
+      }
+      group_image_ok: {
+        Args: { _current: string; _path: string }
+        Returns: boolean
+      }
+      group_invite: { Args: { _group: string; _user: string }; Returns: string }
+      group_join: { Args: { _group: string }; Returns: string }
+      group_leave: { Args: { _group: string }; Returns: undefined }
+      group_notify: {
+        Args: {
+          _actor: string
+          _group: string
+          _post?: string
+          _type: string
+          _user: string
+        }
+        Returns: undefined
+      }
+      group_notify_staff: {
+        Args: { _actor: string; _group: string; _type: string }
+        Returns: undefined
+      }
+      group_rank: { Args: { _role: string }; Returns: number }
+      group_remove_member: {
+        Args: { _group: string; _user: string }
+        Returns: undefined
+      }
+      group_remove_post: { Args: { _post: string }; Returns: undefined }
+      group_review_request: {
+        Args: { _accept: boolean; _group: string; _user: string }
+        Returns: undefined
+      }
+      group_role: { Args: { _group: string; _user: string }; Returns: string }
+      group_set_role: {
+        Args: {
+          _group: string
+          _permissions?: string[]
+          _role: string
+          _user: string
+        }
+        Returns: undefined
+      }
+      group_transfer_ownership: {
+        Args: { _confirm_name: string; _group: string; _user: string }
+        Returns: undefined
+      }
+      group_update: {
+        Args: {
+          _avatar: string
+          _category: string
+          _cover: string
+          _description: string
+          _group: string
+          _join_mode: string
+          _name: string
+          _privacy: string
+          _rules: string
+        }
+        Returns: undefined
       }
       has_admin_permission: {
         Args: { _perm: string; _uid: string }
@@ -6796,6 +7043,86 @@ export type Database = {
           username: string
         }[]
       }
+      list_group_members: {
+        Args: { _group: string; _limit?: number; _offset?: number }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          joined_at: string
+          permissions: string[]
+          role: string
+          user_id: string
+          username: string
+        }[]
+      }
+      list_group_posts: {
+        Args: { _group: string; _limit?: number; _offset?: number }
+        Returns: {
+          allow_remix: boolean
+          author_avatar_url: string
+          author_display_name: string
+          author_id: string
+          author_location: string
+          author_username: string
+          caption: string
+          category: string
+          comments_count: number
+          cover_path: string
+          created_at: string
+          id: string
+          kind: string
+          liked_by_me: boolean
+          likes_count: number
+          media_duration: number
+          media_path: string
+          overlay_text: string
+          remix_of: string
+          remix_of_title: string
+          remix_of_username: string
+          saved_by_me: boolean
+          saves_count: number
+          score: number
+          shares_count: number
+          source: string
+          title: string
+          trim_end: number
+          trim_start: number
+          views_count: number
+          volume: number
+        }[]
+      }
+      list_group_requests: {
+        Args: { _group: string }
+        Returns: {
+          actor_username: string
+          avatar_url: string
+          created_at: string
+          display_name: string
+          kind: string
+          user_id: string
+          username: string
+        }[]
+      }
+      list_groups: {
+        Args: {
+          _limit?: number
+          _offset?: number
+          _q?: string
+          _scope?: string
+        }
+        Returns: {
+          avatar_path: string
+          category: string
+          description: string
+          id: string
+          join_mode: string
+          members_count: number
+          my_pending: string
+          my_role: string
+          name: string
+          privacy: string
+        }[]
+      }
       list_live_comments: {
         Args: { _id: string }
         Returns: {
@@ -6839,6 +7166,8 @@ export type Database = {
           actor_id: string
           actor_username: string
           created_at: string
+          group_id: string
+          group_name: string
           id: string
           live_id: string
           live_title: string

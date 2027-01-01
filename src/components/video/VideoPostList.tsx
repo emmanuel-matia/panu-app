@@ -59,6 +59,7 @@ import { publicInteraction } from "@/lib/public-interactions.functions";
 import { isReplay,newViewVisit } from "@/lib/view-rules";
 import { isLiveReplay, LIVE_REPLAY_BADGE } from "@/lib/live-replay-rules";
 import { PostExtrasView } from './PostExtrasView';
+import { fetchGroupPosts } from '@/lib/groups.functions';
 import { recordPostConsultation } from '@/lib/post-views.functions';
 import { PostViews } from './PostViews';
 import { useDataMode } from "@/hooks/useDataMode";
@@ -137,7 +138,7 @@ function RailButton({
   );
 }
 
-function VideoPostCard({ post, social = false, preview: previewProp = false, upNext = false, onActive, onExclude }: { post: VideoPost; social?: boolean; /** Fil multiformat : la vidéo est une carte qui ouvre le lecteur immersif. */ preview?: boolean; upNext?: boolean; onActive: (id: string) => void; onExclude: () => void }) {
+function VideoPostCard({ post, social = false, preview: previewProp = false, upNext = false, moderate = false, onActive, onExclude }: { post: VideoPost; social?: boolean; /** Groupe : modération des publications des autres membres. */ moderate?: boolean; /** Fil multiformat : la vidéo est une carte qui ouvre le lecteur immersif. */ preview?: boolean; upNext?: boolean; onActive: (id: string) => void; onExclude: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -462,6 +463,16 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
     toast.success(post.premiumOnly ? "Publication ouverte à tous" : "Publication réservée aux abonnés Premium");
     await queryClient.invalidateQueries({ queryKey: ["posts"] });
   }
+  async function removeFromGroup() {
+    if (!window.confirm("Retirer cette publication du groupe ? Elle sera supprimée.")) return;
+    setDeleting(true);
+    const { error: removeError } = await supabase.rpc("group_remove_post", { _post: post.id });
+    setDeleting(false);
+    setMenuOpen(false);
+    if (removeError) { setError("Retrait impossible. Réessayez."); return; }
+    await queryClient.invalidateQueries({ queryKey: ["posts"] });
+  }
+
   async function handleDelete() {
     setMenuOpen(false);
     if (!window.confirm("Supprimer définitivement cette publication ?")) return;
@@ -681,6 +692,11 @@ function VideoPostCard({ post, social = false, preview: previewProp = false, upN
                   >
                     <Flag className="size-4" /> Signaler
                   </button>
+                  {moderate ? (
+                    <button type="button" disabled={deleting} onClick={() => void removeFromGroup()} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-destructive hover:bg-muted">
+                      <Trash2 className="size-4" /> Retirer du groupe
+                    </button>
+                  ) : null}
                   <Link to="/parametres/$section" params={{ section: "donnees" }} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-foreground hover:bg-muted">
                     <Gauge className="size-4" /> Économie de données
                   </Link>
@@ -896,6 +912,8 @@ type FeedPage = { posts: VideoPost[]; done: boolean };
 export function VideoPostList({
   authorId,
   postId,
+  groupId,
+  canModerate = false,
   mode = "recent",
   filter,
   emptyTitle,
@@ -906,6 +924,10 @@ export function VideoPostList({
 }: {
   authorId?: string | undefined;
   postId?: string | undefined;
+  /** Fil d'un groupe : publications de ce groupe uniquement. */
+  groupId?: string | undefined;
+  /** Dans un groupe : la personne peut retirer les publications des autres membres. */
+  canModerate?: boolean;
   mode?: FeedMode;
   /** Compact home presentation with unchanged playback and interaction handlers. */
   social?: boolean;
@@ -956,7 +978,7 @@ export function VideoPostList({
 
   const pageSize = postId ? VIDEO_FEED_PAGE : FEED_PAGE_SIZE;
   const query = useInfiniteQuery({
-    queryKey: [...videoPostsKey(authorId), mode, postId ?? "", "pages"],
+    queryKey: groupId ? ["posts", "group", groupId, "pages"] : [...videoPostsKey(authorId), mode, postId ?? "", "pages"],
     // Les liens des médias restent valides 6 h : on les garde pour ne pas retélécharger les mêmes images.
     staleTime: 5 * 60 * 1000,
     initialPageParam: 0,
@@ -970,6 +992,10 @@ export function VideoPostList({
         if (pageParam === 0 && opened.length === 0) return { posts: [], done: true };
         return { posts: [...opened, ...feed.posts], done: feed.done };
       }
+      if (groupId) {
+        const rows = await fetchGroupPosts({ data: { groupId, offset: pageParam, limit: FEED_PAGE_SIZE } });
+        return { posts: rows, done: !feedHasMore(rows.length, FEED_PAGE_SIZE) };
+      }
       const posts = await listPosts({ data: { mode, ...(authorId ? { authorId } : {}), offset: pageParam, limit: FEED_PAGE_SIZE } });
       return { posts, done: !feedHasMore(posts.length, FEED_PAGE_SIZE) };
     },
@@ -978,7 +1004,7 @@ export function VideoPostList({
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
 
   const loaded = dedupeById(query.data?.pages.flatMap((page) => page.posts) ?? []);
-  const byPrefs = authorId || postId ? loaded : loaded.filter((p) => postMatchesFeedPrefs(prefs, p, user?.id));
+  const byPrefs = authorId || postId || groupId ? loaded : loaded.filter((p) => postMatchesFeedPrefs(prefs, p, user?.id));
   const visiblePosts = byPrefs.filter((post) => !excluded.has(post.id));
   const posts = filter ? visiblePosts.filter(filter) : visiblePosts;
   const activeIndex = activeId ? posts.findIndex((p) => p.id === activeId) : -1;
@@ -1026,7 +1052,7 @@ export function VideoPostList({
     <div className="flex flex-col">
       {posts.map((post, index) => (
         <Fragment key={post.id}>
-        <VideoPostCard post={post} social={social} preview={preview} upNext={post.id === upNextId} onActive={setActiveId} onExclude={() => setExcluded(excludeFeedPost(viewerKey, post.id))} />
+        <VideoPostCard post={post} social={social} preview={preview} moderate={canModerate} upNext={post.id === upNextId} onActive={setActiveId} onExclude={() => setExcluded(excludeFeedPost(viewerKey, post.id))} />
         {interlude && index === Math.min(1, posts.length - 1) ? interlude : null}
         </Fragment>
       ))}
