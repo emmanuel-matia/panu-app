@@ -727,3 +727,10 @@ Demande en 25 parties. Construction par étapes, chacune soumise à validation.
 - [x] Essais réels dans Chromium (compte du fondateur, publications privées supprimées ensuite) : sondage + vote, article lu, concours, question, autodestruction enregistrée puis annulée. Essais en base annulés ensuite : programmation puis mise en ligne, notification des 39 abonnés, tirage au sort, suppression à l'échéance.
 - [ ] Non vérifié : le déclenchement automatique à l'heure exacte (programmation, autodestruction) sur une vraie publication, et l'affichage du mode calme vu depuis un second compte. À confirmer avec une première publication programmée réelle.
 - [ ] Brouillon d'un sondage, d'un article ou d'un concours : seul le texte est gardé. Réglage « ne pas recevoir les nouvelles publications » dans Paramètres : non construit (la base le respecte déjà).
+
+# Groupes — phase 1 (1 janv. 2027, interrompue faute de crédits)
+- [x] Base et règles : groupes, membres, rôles et permissions, invitations, demandes, transfert de propriété, publications de groupe, notifications ; essais en base (annulés ensuite) réussis pour création, adhésion, invitations, rôles, confidentialité et permissions.
+- [x] Écrans : rubrique Communautés du menu (Découvrir, Mes groupes, Invitations, recherche), formulaire « Créer un groupe », espace du groupe (couverture, photo, description, règles, nombre de membres, Rejoindre / Quitter, fil).
+- [ ] Écrans restants : liste des membres et des administrateurs, « Inviter des personnes », demandes d'adhésion, nomination des rôles et permissions, transfert de propriété, modification du groupe.
+- [ ] Publier dans un groupe depuis « Créer une publication » (la base est prête, l'écran n'envoie pas encore le groupe).
+- [ ] Libellés des notifications de groupe dans la cloche ; retirer l'accès sans compte aux trois lectures de groupes ; essais réels dans le navigateur des écrans de groupes.

@@ -61,6 +61,9 @@ import { Route as PPostIdRouteImport } from './routes/p.$postId'
 import { Route as SportIndexRouteImport } from './routes/sport.index'
 import { Route as SportMatchIdRouteImport } from './routes/sport.$matchId'
 import { Route as StoryStoryIdRouteImport } from './routes/story.$storyId'
+import { Route as AuthenticatedCommunautesIndexRouteImport } from './routes/_authenticated/communautes.index'
+import { Route as AuthenticatedCommunautesGroupIdRouteImport } from './routes/_authenticated/communautes.$groupId'
+import { Route as AuthenticatedCommunautesCreerRouteImport } from './routes/_authenticated/communautes.creer'
 import { Route as AuthenticatedCommunicationParametresRouteImport } from './routes/_authenticated/communication_.parametres'
 import { Route as AuthenticatedCreerApercuRouteImport } from './routes/_authenticated/creer_.apercu'
 import { Route as AuthenticatedCreerCameraRouteImport } from './routes/_authenticated/creer_.camera'
@@ -368,6 +371,24 @@ const StoryStoryIdRoute = StoryStoryIdRouteImport.update({
   path: '/story/$storyId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedCommunautesIndexRoute =
+  AuthenticatedCommunautesIndexRouteImport.update({
+    id: '/communautes/',
+    path: '/communautes/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCommunautesGroupIdRoute =
+  AuthenticatedCommunautesGroupIdRouteImport.update({
+    id: '/communautes/$groupId',
+    path: '/communautes/$groupId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCommunautesCreerRoute =
+  AuthenticatedCommunautesCreerRouteImport.update({
+    id: '/communautes/creer',
+    path: '/communautes/creer',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCommunicationParametresRoute =
   AuthenticatedCommunicationParametresRouteImport.update({
     id: '/communication_/parametres',
@@ -658,6 +679,8 @@ export interface FileRoutesByFullPath {
   '/story/$storyId': typeof StoryStoryIdRoute
   '/modeles/': typeof ModelesIndexRoute
   '/sport/': typeof SportIndexRoute
+  '/communautes/$groupId': typeof AuthenticatedCommunautesGroupIdRoute
+  '/communautes/creer': typeof AuthenticatedCommunautesCreerRoute
   '/communication/parametres': typeof AuthenticatedCommunicationParametresRoute
   '/creer/apercu': typeof AuthenticatedCreerApercuRoute
   '/creer/camera': typeof AuthenticatedCreerCameraRoute
@@ -684,6 +707,7 @@ export interface FileRoutesByFullPath {
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/marketplace/boutique/$slug': typeof MarketplaceBoutiqueSlugRoute
   '/marketplace/produit/$id': typeof MarketplaceProduitIdRoute
+  '/communautes/': typeof AuthenticatedCommunautesIndexRoute
   '/admin/audience/$liste': typeof AuthenticatedAdminAudienceListeRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/marketplace/vendre/produit': typeof AuthenticatedMarketplaceVendreProduitRoute
@@ -753,6 +777,8 @@ export interface FileRoutesByTo {
   '/story/$storyId': typeof StoryStoryIdRoute
   '/modeles': typeof ModelesIndexRoute
   '/sport': typeof SportIndexRoute
+  '/communautes/$groupId': typeof AuthenticatedCommunautesGroupIdRoute
+  '/communautes/creer': typeof AuthenticatedCommunautesCreerRoute
   '/communication/parametres': typeof AuthenticatedCommunicationParametresRoute
   '/creer/apercu': typeof AuthenticatedCreerApercuRoute
   '/creer/camera': typeof AuthenticatedCreerCameraRoute
@@ -779,6 +805,7 @@ export interface FileRoutesByTo {
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/marketplace/boutique/$slug': typeof MarketplaceBoutiqueSlugRoute
   '/marketplace/produit/$id': typeof MarketplaceProduitIdRoute
+  '/communautes': typeof AuthenticatedCommunautesIndexRoute
   '/admin/audience/$liste': typeof AuthenticatedAdminAudienceListeRoute
   '/creer/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/marketplace/vendre/produit': typeof AuthenticatedMarketplaceVendreProduitRoute
@@ -850,6 +877,8 @@ export interface FileRoutesById {
   '/story/$storyId': typeof StoryStoryIdRoute
   '/modeles/': typeof ModelesIndexRoute
   '/sport/': typeof SportIndexRoute
+  '/_authenticated/communautes/$groupId': typeof AuthenticatedCommunautesGroupIdRoute
+  '/_authenticated/communautes/creer': typeof AuthenticatedCommunautesCreerRoute
   '/_authenticated/communication_/parametres': typeof AuthenticatedCommunicationParametresRoute
   '/_authenticated/creer_/apercu': typeof AuthenticatedCreerApercuRoute
   '/_authenticated/creer_/camera': typeof AuthenticatedCreerCameraRoute
@@ -876,6 +905,7 @@ export interface FileRoutesById {
   '/api/public/live-leave': typeof ApiPublicLiveLeaveRoute
   '/marketplace_/boutique/$slug': typeof MarketplaceBoutiqueSlugRoute
   '/marketplace_/produit/$id': typeof MarketplaceProduitIdRoute
+  '/_authenticated/communautes/': typeof AuthenticatedCommunautesIndexRoute
   '/_authenticated/admin_/audience/$liste': typeof AuthenticatedAdminAudienceListeRoute
   '/_authenticated/creer_/modele/$slug': typeof AuthenticatedCreerModeleSlugRoute
   '/_authenticated/marketplace_/vendre_/produit': typeof AuthenticatedMarketplaceVendreProduitRoute
@@ -947,6 +977,8 @@ export interface FileRouteTypes {
     | '/story/$storyId'
     | '/modeles/'
     | '/sport/'
+    | '/communautes/$groupId'
+    | '/communautes/creer'
     | '/communication/parametres'
     | '/creer/apercu'
     | '/creer/camera'
@@ -973,6 +1005,7 @@ export interface FileRouteTypes {
     | '/api/public/live-leave'
     | '/marketplace/boutique/$slug'
     | '/marketplace/produit/$id'
+    | '/communautes/'
     | '/admin/audience/$liste'
     | '/creer/modele/$slug'
     | '/marketplace/vendre/produit'
@@ -1042,6 +1075,8 @@ export interface FileRouteTypes {
     | '/story/$storyId'
     | '/modeles'
     | '/sport'
+    | '/communautes/$groupId'
+    | '/communautes/creer'
     | '/communication/parametres'
     | '/creer/apercu'
     | '/creer/camera'
@@ -1068,6 +1103,7 @@ export interface FileRouteTypes {
     | '/api/public/live-leave'
     | '/marketplace/boutique/$slug'
     | '/marketplace/produit/$id'
+    | '/communautes'
     | '/admin/audience/$liste'
     | '/creer/modele/$slug'
     | '/marketplace/vendre/produit'
@@ -1138,6 +1174,8 @@ export interface FileRouteTypes {
     | '/story/$storyId'
     | '/modeles/'
     | '/sport/'
+    | '/_authenticated/communautes/$groupId'
+    | '/_authenticated/communautes/creer'
     | '/_authenticated/communication_/parametres'
     | '/_authenticated/creer_/apercu'
     | '/_authenticated/creer_/camera'
@@ -1164,6 +1202,7 @@ export interface FileRouteTypes {
     | '/api/public/live-leave'
     | '/marketplace_/boutique/$slug'
     | '/marketplace_/produit/$id'
+    | '/_authenticated/communautes/'
     | '/_authenticated/admin_/audience/$liste'
     | '/_authenticated/creer_/modele/$slug'
     | '/_authenticated/marketplace_/vendre_/produit'
@@ -1600,6 +1639,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoryStoryIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/communautes/': {
+      id: '/_authenticated/communautes/'
+      path: '/communautes'
+      fullPath: '/communautes/'
+      preLoaderRoute: typeof AuthenticatedCommunautesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/communautes/$groupId': {
+      id: '/_authenticated/communautes/$groupId'
+      path: '/communautes/$groupId'
+      fullPath: '/communautes/$groupId'
+      preLoaderRoute: typeof AuthenticatedCommunautesGroupIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/communautes/creer': {
+      id: '/_authenticated/communautes/creer'
+      path: '/communautes/creer'
+      fullPath: '/communautes/creer'
+      preLoaderRoute: typeof AuthenticatedCommunautesCreerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/communication_/parametres': {
       id: '/_authenticated/communication_/parametres'
       path: '/communication/parametres'
@@ -1917,6 +1977,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProfilRoute: typeof AuthenticatedProfilRoute
   AuthenticatedStudioLiveRoute: typeof AuthenticatedStudioLiveRoute
   AuthenticatedTableauDeBordRoute: typeof AuthenticatedTableauDeBordRoute
+  AuthenticatedCommunautesGroupIdRoute: typeof AuthenticatedCommunautesGroupIdRoute
+  AuthenticatedCommunautesCreerRoute: typeof AuthenticatedCommunautesCreerRoute
   AuthenticatedCommunicationParametresRoute: typeof AuthenticatedCommunicationParametresRoute
   AuthenticatedCreerApercuRoute: typeof AuthenticatedCreerApercuRoute
   AuthenticatedCreerCameraRoute: typeof AuthenticatedCreerCameraRoute
@@ -1940,6 +2002,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMarketplaceVendreRoute: typeof AuthenticatedMarketplaceVendreRoute
   AuthenticatedParametresSectionRoute: typeof AuthenticatedParametresSectionRoute
   AuthenticatedProfilModifierRoute: typeof AuthenticatedProfilModifierRoute
+  AuthenticatedCommunautesIndexRoute: typeof AuthenticatedCommunautesIndexRoute
   AuthenticatedAdminAudienceListeRoute: typeof AuthenticatedAdminAudienceListeRoute
   AuthenticatedCreerModeleSlugRoute: typeof AuthenticatedCreerModeleSlugRoute
   AuthenticatedMarketplaceVendreProduitRoute: typeof AuthenticatedMarketplaceVendreProduitRoute
@@ -1965,6 +2028,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProfilRoute: AuthenticatedProfilRoute,
   AuthenticatedStudioLiveRoute: AuthenticatedStudioLiveRoute,
   AuthenticatedTableauDeBordRoute: AuthenticatedTableauDeBordRoute,
+  AuthenticatedCommunautesGroupIdRoute: AuthenticatedCommunautesGroupIdRoute,
+  AuthenticatedCommunautesCreerRoute: AuthenticatedCommunautesCreerRoute,
   AuthenticatedCommunicationParametresRoute:
     AuthenticatedCommunicationParametresRoute,
   AuthenticatedCreerApercuRoute: AuthenticatedCreerApercuRoute,
@@ -1997,6 +2062,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMarketplaceVendreRoute: AuthenticatedMarketplaceVendreRoute,
   AuthenticatedParametresSectionRoute: AuthenticatedParametresSectionRoute,
   AuthenticatedProfilModifierRoute: AuthenticatedProfilModifierRoute,
+  AuthenticatedCommunautesIndexRoute: AuthenticatedCommunautesIndexRoute,
   AuthenticatedAdminAudienceListeRoute: AuthenticatedAdminAudienceListeRoute,
   AuthenticatedCreerModeleSlugRoute: AuthenticatedCreerModeleSlugRoute,
   AuthenticatedMarketplaceVendreProduitRoute:

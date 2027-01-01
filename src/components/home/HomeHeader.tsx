@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bell, Search, Menu, User, Settings } from "lucide-react";
+import { Bell, Search, Menu, User, Settings, Users, Plus } from "lucide-react";
 
 import { HomeAccessMenu } from "./HomeShortcuts";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -36,6 +36,10 @@ export function HomeHeader() {
             <DropdownMenuLabel>Menu PANU</DropdownMenuLabel>
             <DropdownMenuItem asChild><Link to={session ? "/profil" : "/connexion"}><User />Mon profil</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/parametres"><Settings />Paramètres et confidentialité</Link></DropdownMenuItem>
+            <DropdownMenuLabel>Communautés</DropdownMenuLabel>
+            <DropdownMenuItem asChild><Link to="/communautes"><Users />Découvrir les groupes</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/communautes" search={{ vue: "mes" }}><Users />Mes groupes</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/communautes/creer"><Plus />Créer un groupe</Link></DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="PANU — accueil">
